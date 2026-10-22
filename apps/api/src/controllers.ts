@@ -181,7 +181,7 @@ export class AuthController {
 
   @Authenticated()
   @Get('me')
-  me(@Req() req: RequestWithAuth) {
+  async me(@Req() req: RequestWithAuth) {
     const ctx = ctxOf(req);
     return {
       user: {
@@ -198,6 +198,8 @@ export class AuthController {
             permissions: [...ctx.organization.permissions].sort(),
           }
         : null,
+      // Only asked when there is no workspace: where access was lost, if it was.
+      lostAccess: ctx.organization ? null : await this.orgs.lostAccess(ctx.userId),
     };
   }
 
@@ -424,6 +426,32 @@ export class InvitationsController {
     @Inject(INVITATIONS_SERVICE) private readonly invitations: InvitationsService,
     @Inject(SESSION_SERVICE) private readonly sessions: SessionService,
   ) {}
+
+  /**
+   * For a signed-in person with no workspace: invitations waiting for their own email.
+   * Needs a verified email, because the email is the only proof they own the invitation.
+   */
+  @Authenticated()
+  @Get('auth/my-invitations')
+  async mine(@Req() req: RequestWithAuth) {
+    const ctx = ctxOf(req);
+    if (!ctx.emailVerified) return { invitations: [] };
+    return { invitations: await this.invitations.listForEmail(ctx.userEmail) };
+  }
+
+  @Authenticated()
+  @Post('auth/my-invitations/:id/accept')
+  async acceptMine(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    const ctx = ctxOf(req);
+    if (!ctx.emailVerified) throw ApiError.notFound('Invitation');
+    const result = await this.invitations.acceptForEmail({
+      invitationId: parse(UuidParam, id),
+      userId: ctx.userId,
+      userEmail: ctx.userEmail,
+    });
+    await this.sessions.setActiveOrganization(ctx.sessionToken, result.organizationId);
+    return result;
+  }
 
   @RequirePermission('users.read')
   @Get('organization/invitations')

@@ -33,9 +33,20 @@ export interface OrganizationSettings {
   readonly autoAdvanceMeetsAll: boolean;
 }
 
+/** Where a person with no workspace lost access, for the one plain line that says so. */
+export interface LostAccess {
+  readonly organizationName: string;
+  readonly reason: 'removed' | 'suspended';
+}
+
 export interface OrganizationsService {
   /** Organizations the user belongs to, with their role in each (ADR-005). */
   listForUser(userId: string): Promise<readonly OrganizationSummary[]>;
+  /**
+   * The workspace this person most recently lost access to: suspended there, or removed from it.
+   * Null when there is none, or when they are an active member of that workspace again.
+   */
+  lostAccess(userId: string): Promise<LostAccess | null>;
 
   /** Create an organization; the creator becomes Owner. */
   create(params: {
@@ -128,6 +139,30 @@ export function createOrganizationsService(
         status: r.status,
         roleKey: r.role_key,
       }));
+    },
+
+    async lostAccess(userId) {
+      const rows = await withActorContext(database.db, userId, async (tx) =>
+        tx.execute<{ name: string; reason: 'removed' | 'suspended' }>(sql`
+          select o.name, 'suspended' as reason, m.updated_at as at
+          from organization_memberships m
+          join organizations o on o.id = m.organization_id
+          where m.user_id = ${userId} and m.status = 'suspended'
+          union all
+          select o.name, d.reason, d.created_at as at
+          from workspace_departures d
+          join organizations o on o.id = d.organization_id
+          where d.user_id = ${userId}
+            and not exists (
+              select 1 from organization_memberships m2
+              where m2.user_id = ${userId} and m2.organization_id = d.organization_id
+            )
+          order by at desc
+          limit 1
+        `),
+      );
+      const row = rows[0];
+      return row ? { organizationName: row.name, reason: row.reason } : null;
     },
 
     async create({ userId, name, slug }) {

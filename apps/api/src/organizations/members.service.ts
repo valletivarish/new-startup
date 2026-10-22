@@ -334,6 +334,12 @@ export function createMembersService(
             where id = ${membershipId}
               and organization_id = ${actor.organizationId}
           `);
+          // So the person's next screen can say where they lost access.
+          await tx.execute(sql`
+            insert into workspace_departures (user_id, organization_id, reason)
+            values (${target.user_id}, ${actor.organizationId}, 'removed')
+            on conflict (user_id, organization_id) do update set created_at = now()
+          `);
           return target.user_id;
         },
       );

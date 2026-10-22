@@ -31,20 +31,20 @@ const SPEC: [StateDomain, string, string, string, string][] = [
   ['call', 'transferring', 'Handing to your team', 'live', 'PhoneForwarded'],
   ['call', 'results_pending', 'Writing up the call', 'live', 'FileClock'],
   ['call', 'ready_for_review', 'Ready for review', 'review', 'FileCheckCorner'],
-  ['call', 'no_answer', "Didn't connect · Rang out", 'failed', 'PhoneMissed'],
-  ['call', 'busy', "Didn't connect", 'failed', 'PhoneMissed'],
-  ['call', 'voicemail', "Didn't connect · Voicemail", 'failed', 'Voicemail'],
-  ['call', 'failed', "Didn't connect", 'failed', 'TriangleAlert'],
-  ['call', 'line_not_connected', "Didn't connect · Number not reachable", 'failed', 'Unplug'],
-  ['call', 'invalid_number', "Didn't connect · Number not reachable", 'failed', 'TriangleAlert'],
-  ['call', 'carrier_blocked', "Didn't connect", 'failed', 'TriangleAlert'],
-  ['call', 'network', "Didn't connect", 'failed', 'TriangleAlert'],
-  ['call', 'unknown', "Didn't connect", 'failed', 'TriangleAlert'],
+  ['call', 'no_answer', "Didn’t connect · Rang out", 'failed', 'PhoneMissed'],
+  ['call', 'busy', "Didn’t connect", 'failed', 'PhoneMissed'],
+  ['call', 'voicemail', "Didn’t connect · Voicemail", 'failed', 'Voicemail'],
+  ['call', 'failed', "Didn’t connect", 'failed', 'TriangleAlert'],
+  ['call', 'line_not_connected', "Didn’t connect · Number not reachable", 'failed', 'Unplug'],
+  ['call', 'invalid_number', "Didn’t connect · Number not reachable", 'failed', 'TriangleAlert'],
+  ['call', 'carrier_blocked', "Didn’t connect", 'failed', 'TriangleAlert'],
+  ['call', 'network', "Didn’t connect", 'failed', 'TriangleAlert'],
+  ['call', 'unknown', "Didn’t connect", 'failed', 'TriangleAlert'],
   ['voice', 'connecting', 'Connecting', 'live', 'PhoneOutgoing'],
   ['voice', 'listening', 'Listening', 'live', 'Ear'],
   ['voice', 'speaking', 'Speaking', 'live', 'LiveBars'],
   ['voice', 'completed', 'Call ended', 'decided', 'PhoneOff'],
-  ['voice', 'failed', "Didn't connect", 'failed', 'TriangleAlert'],
+  ['voice', 'failed', "Didn’t connect", 'failed', 'TriangleAlert'],
   ['job', 'draft', 'Draft', 'decided', 'PenLine'],
   ['job', 'open', 'Active', 'live', 'Radio'],
   ['job', 'closed', 'Closed', 'decided', 'Archive'],
@@ -131,7 +131,7 @@ describe('legacy maps follow the state map', () => {
       not_called: 'Not called yet',
       calling: 'On the phone',
       completed: 'Call ended',
-      failed: "Didn't connect",
+      failed: "Didn’t connect",
     });
     expect(JOB_STATUS_LABEL.open).toBe('Active');
     expect(AGENT_STATUS_LABEL.paused).toBe('Paused');
@@ -163,9 +163,9 @@ describe('one vocabulary (redesign slice 1)', () => {
   });
 
   it('a call that did not connect names its reason from stored states only', () => {
-    expect(STATE_MAP.call.no_answer!.label).toBe("Didn't connect · Rang out");
-    expect(STATE_MAP.call.voicemail!.label).toBe("Didn't connect · Voicemail");
-    expect(STATE_MAP.call.line_not_connected!.label).toBe("Didn't connect · Number not reachable");
+    expect(STATE_MAP.call.no_answer!.label).toBe("Didn’t connect · Rang out");
+    expect(STATE_MAP.call.voicemail!.label).toBe("Didn’t connect · Voicemail");
+    expect(STATE_MAP.call.line_not_connected!.label).toBe("Didn’t connect · Number not reachable");
     expect(STATE_MAP.call.not_called!.label).toBe('Not called yet');
   });
 

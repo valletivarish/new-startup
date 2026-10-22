@@ -163,7 +163,7 @@ describe('status badges', () => {
     );
     expect(html(h(StatusTag, { domain: 'call', value: 'completed', stage: 'reviewed' }))).toContain('Call ended');
     expect(html(h(StatusTag, { domain: 'call', value: 'failed', failureReason: 'voicemail' }))).toContain(
-      "Didn&#x27;t connect · Voicemail",
+      "Didn’t connect · Voicemail",
     );
   });
 

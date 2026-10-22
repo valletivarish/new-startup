@@ -23,7 +23,7 @@ import { OfflineBanner } from '@/components/ui/offline-banner';
 import { openCommandMenu, searchTitle } from '@/components/layout/CommandMenu';
 import { UserMenu } from '@/components/layout/app-shell/account';
 import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile';
-import { buildNav, isActive, isAppPath } from '@/components/layout/app-shell/nav';
+import { buildNav, isActive, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
 
@@ -83,7 +83,11 @@ export function AppShell({ children, ...header }: AppShellProps) {
  */
 function Frame({ children, pathname }: { children: ReactNode; pathname: string }) {
   const [header, setHeader] = useState<Header | null>(null);
-  const { profile: pageProfile = null, title, breadcrumb, actions } = header ?? {};
+  const { profile: pageProfile = null, actions } = header ?? {};
+  // The page's own words win; until it speaks (the server's HTML, the first client render) the route's.
+  const fixed = routeHeader(pathname);
+  const title = header?.title ?? fixed.title;
+  const breadcrumb = header?.breadcrumb ?? fixed.breadcrumb;
   const main = useRef<HTMLDivElement>(null);
   // Pages share one scroll box now, so each starts at the top.
   useEffect(() => {

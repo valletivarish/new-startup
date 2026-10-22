@@ -47,6 +47,19 @@ export function gate<T extends { permission?: string }>(
 const APP_ROOTS = new Set(['jobs', 'people', 'reports', 'calls', 'settings', 'agents', 'admin']);
 export const isAppPath = (pathname: string): boolean => APP_ROOTS.has(pathname.split('/')[1] ?? '');
 
+/**
+ * What the header says on routes whose heading doesn't depend on loaded data, so the server's HTML
+ * already has it. The page can still pass its own (AppShell title, breadcrumb), which wins; these
+ * must match what those pages pass, or the header would change after hydration.
+ */
+export function routeHeader(pathname: string): { title?: string; breadcrumb?: { label: string; href?: string }[] } {
+  if (pathname === '/admin/costs') return { title: 'Costs' };
+  if (pathname === '/admin/support') return { title: 'Support inbox' };
+  if (pathname === '/agents') return { title: 'Agents' };
+  if (pathname === '/agents/new') return { breadcrumb: [{ label: 'Agents', href: '/agents' }, { label: 'Set up an agent' }] };
+  return {};
+}
+
 /** Active on its own page and every page under it: Jobs is active on /jobs/abc/candidates. */
 export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

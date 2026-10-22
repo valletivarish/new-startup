@@ -30,6 +30,7 @@ import { toPublicId } from '@/lib/public-id';
 import { useMe } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
 import { JobList } from './job-list';
+import { LiveCalls } from './live-calls';
 import { NeedsYou } from './needs-you';
 
 /*
@@ -126,6 +127,7 @@ function JobsPageInner() {
           />
         ) : (
           <>
+            <LiveCalls enabled={can('calls.read')} />
             {home.data ? <NeedsYou snapshot={home.data} can={can} /> : null}
             <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
           </>

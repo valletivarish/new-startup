@@ -79,7 +79,6 @@ export type CandidateDetailSheetProps = {
   callingCandidateId: string | null;
   liveOutbound: CandidateLiveOutbound | undefined;
   onOutbound: (candidateId: string) => void | Promise<void>;
-  agentPublished: boolean;
   outboundPhone: boolean;
   screenCandidate: { id: string; fullName: string } | null;
   setScreenCandidate: (value: { id: string; fullName: string } | null) => void;
@@ -122,7 +121,6 @@ export function CandidateDetailSheet({
   callingCandidateId,
   liveOutbound,
   onOutbound,
-  agentPublished,
   outboundPhone,
   screenCandidate,
   setScreenCandidate,
@@ -369,7 +367,7 @@ export function CandidateDetailSheet({
                 <VoiceTestPanel
                   agentId={job.agentId}
                   canTest={canScreen}
-                  agentPublished={agentPublished}
+                  agentPublished
                   jobId={jobId}
                   candidateId={row.candidateId}
                   candidateName={name}
@@ -380,13 +378,7 @@ export function CandidateDetailSheet({
                 />
               ) : canScreen && !can('calls.initiate') ? (
                 <p className="m-0 text-body text-text-2">
-                  Test calls work once this job has a call setup.{' '}
-                  <Link
-                    href={`/jobs/${toPublicId(job.id)}/setup`}
-                    className="font-medium text-text underline underline-offset-4"
-                  >
-                    Add one in Set up
-                  </Link>
+                  This job isn’t ready for test calls yet. Reload the page and try again.
                 </p>
               ) : null}
 

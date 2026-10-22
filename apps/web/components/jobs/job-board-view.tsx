@@ -655,44 +655,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       : 'Add must-ask questions in Set up, so every call covers them.';
 
   let readiness: ReactNode;
-  const { agentPublished } = panel;
-  if (job.agentId && agentPublished === null) {
-    readiness = (
-      <span
-        aria-hidden
-        className="inline-block h-3 w-72 max-w-full rounded-pill bg-muted align-middle motion-safe:animate-pulse"
-      />
-    );
-  } else if (!job.agentId) {
-    readiness = (
-      <Readiness icon={CircleAlert} tone="text-status-warning-text">
-        No call setup on this job yet.{' '}
-        <Link href={`/jobs/${jobPublicId}/setup`} className={INLINE_LINK}>
-          Add one in Set up
-        </Link>{' '}
-        before calling anyone.
-      </Readiness>
-    );
-  } else if (agentPublished === 'unknown') {
-    readiness = (
-      <Readiness icon={CircleAlert} tone="text-status-warning-text">
-        Couldn’t check whether the call setup is ready. Reload the page to check again.
-      </Readiness>
-    );
-  } else if (!agentPublished) {
-    readiness = (
-      <Readiness icon={CircleAlert} tone="text-status-warning-text">
-        The call setup isn’t ready yet.{' '}
-        <Link href={`/agents/${toPublicId(job.agentId)}`} className={INLINE_LINK}>
-          Publish it
-        </Link>{' '}
-        before calling anyone.
-      </Readiness>
-    );
-  } else if (!canScreen) {
+  if (!canScreen) {
     readiness = (
       <Readiness icon={CircleCheck} tone="text-status-success-text">
-        The call setup is ready for this job.
+        This job is ready for calls.
       </Readiness>
     );
   } else if (telephonyFailed) {

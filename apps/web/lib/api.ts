@@ -27,6 +27,9 @@ export const SCREENING_LANGUAGE_LABEL = {
   pa: 'Punjabi',
 } as const;
 export type ScreeningLanguage = keyof typeof SCREENING_LANGUAGE_LABEL;
+
+/** The two approved call voices (docs/voice-selection.md), in the words HR uses. */
+export const VOICE_LABEL: Record<VoicePersona, string> = { kore: 'Female', iapetus: 'Male' };
 export const isScreeningLanguage = (v: unknown): v is ScreeningLanguage =>
   typeof v === 'string' && v in SCREENING_LANGUAGE_LABEL;
 
@@ -866,11 +869,13 @@ export const draftJobRequirements = (jobId: string) =>
 
 export interface OrganizationSettings {
   autoAdvanceMeetsAll: boolean;
+  /** The voice new jobs start with. */
+  defaultVoice: VoicePersona;
 }
 
 export const getOrganizationSettings = () => call<OrganizationSettings>('/backend/organization/settings');
 
-export const updateOrganizationSettings = (input: OrganizationSettings) =>
+export const updateOrganizationSettings = (input: Partial<OrganizationSettings>) =>
   call<OrganizationSettings>('/backend/organization/settings', {
     method: 'PUT',
     body: JSON.stringify(input),
@@ -983,9 +988,9 @@ export const getCallCheck = (jobId: string, candidateId: string) =>
 export const createJob = (input: {
   title: string;
   description?: string;
-  agentId?: string;
   mustAskQuestions?: string[];
   screeningLanguage?: ScreeningLanguage;
+  voicePersona?: VoicePersona;
 }) =>
   call<{ id: string }>('/backend/jobs', {
     method: 'POST',
@@ -998,9 +1003,10 @@ export const updateJob = (
     title?: string;
     description?: string;
     status?: 'draft' | 'open' | 'closed';
-    agentId?: string | null;
     mustAskQuestions?: string[];
     screeningLanguage?: ScreeningLanguage;
+    /** null = follow the workspace's default voice. */
+    voicePersona?: VoicePersona | null;
   },
 ) =>
   call(`/backend/jobs/${id}`, {

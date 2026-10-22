@@ -12,6 +12,8 @@ describe('staticRedirects', () => {
       '/knowledge': '/settings/company?moved=knowledge',
       '/tools': '/jobs?moved=tools',
       '/status': '/',
+      // Agents are platform-admin only: /agents, /agents/new and /agents/<id> all move.
+      '/agents/:path*': '/admin/agents/:path*',
     });
     expect(staticRedirects().every((r) => r.permanent === false)).toBe(true);
   });

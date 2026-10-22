@@ -128,7 +128,7 @@ export function WorkspaceSection({ profile }: { profile: Me }) {
   return (
     <div className="space-y-4">
       <WorkspaceName profile={profile} canRename={can('organization.update')} />
-      <CallingNumber canTest={can('agents.read')} />
+      <CallingNumber canTest={can('calls.initiate') || can('agents.test')} />
       {can('organization.read') ? <AutoAdvance canEdit={can('organization.update')} /> : null}
     </div>
   );
@@ -404,9 +404,9 @@ export function CallingNumber({ canTest }: { canTest: boolean }) {
           <p className="m-0 text-text-2">{state.text}</p>
           {canTest && !data.openOutbound ? (
             <Button asChild variant="secondary" size="sm" className="mt-2">
-              <Link href="/agents">
+              <Link href="/jobs">
                 <PhoneCall aria-hidden strokeWidth={1.5} />
-                Try a test call
+                Open a job to try a test call
               </Link>
             </Button>
           ) : null}

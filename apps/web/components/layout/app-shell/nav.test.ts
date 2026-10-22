@@ -18,7 +18,7 @@ describe('app shell nav', () => {
     expect(adminLinks.map((i) => [i.href, i.label])).toEqual([
       ['/admin/costs', 'Costs'],
       ['/admin/support', 'Support inbox'],
-      ['/agents', 'Agents'],
+      ['/admin/agents', 'Agents'],
     ]);
     expect(gate(adminLinks, ['candidates.read'])).toEqual([]);
     expect(gate(adminLinks, ['platform.admin'])).toHaveLength(3);

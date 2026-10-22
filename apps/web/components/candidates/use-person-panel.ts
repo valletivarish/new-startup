@@ -12,7 +12,6 @@ import { toast } from 'sonner';
 import { SHEET_TOASTER } from '@/components/ui/toaster';
 import {
   formatApiError,
-  getAgent,
   listCandidateStageHistory,
   reconcileVoiceSession,
   startOutboundCall,
@@ -32,31 +31,6 @@ import type { Decision } from './save-decisions';
 export function defaultSheetTab(row: JobCandidateAssignment | undefined, canScreen: boolean): CandidateSheetTab {
   const called = row?.callStatus === 'completed' || row?.callStatus === 'failed' || row?.callStatus === 'calling';
   return called ? 'results' : canScreen ? 'screen' : 'overview';
-}
-
-/** Whether the job's call setup is published. null until known; 'unknown' when it couldn't be read. */
-export function useAgentPublished(agentId: string | null | undefined): boolean | 'unknown' | null {
-  const [published, setPublished] = useState<boolean | 'unknown' | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (!agentId) {
-        if (!cancelled) setPublished(false);
-        return;
-      }
-      try {
-        const agent = await getAgent(agentId);
-        if (!cancelled) setPublished(agent.status === 'published');
-      } catch {
-        if (!cancelled) setPublished('unknown');
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [agentId]);
-  return published;
 }
 
 type Notice = { kind: 'ok' | 'err'; text: string };
@@ -96,7 +70,6 @@ export function usePersonPanel({
 }) {
   const telephony = useTelephony({ enabled: canScreen });
   const outboundPhone = telephony.data?.outboundPhone ?? false;
-  const agentPublished = useAgentPublished(job?.agentId);
 
   // null: the tab follows the person (results once called, else calling).
   const [sheetTab, setSheetTab] = useState<CandidateSheetTab | null>(initialTab ?? null);
@@ -196,7 +169,7 @@ export function usePersonPanel({
     if (!job?.agentId) {
       setCallNoticeByCandidate((prev) => ({
         ...prev,
-        [id]: { kind: 'err', text: 'This job has no call setup yet. Add one in Set up, then call.' },
+        [id]: { kind: 'err', text: 'This job isn’t ready to call yet. Reload the page and try again.' },
       }));
       return;
     }
@@ -288,7 +261,6 @@ export function usePersonPanel({
     onSavePhone,
     callingCandidateId,
     onOutbound,
-    agentPublished: agentPublished === true,
     outboundPhone,
     screenCandidate,
     setScreenCandidate,
@@ -303,6 +275,5 @@ export function usePersonPanel({
     callNoticeFor: (id: string) => callNoticeByCandidate[id],
     liveOutboundFor: (id: string) => liveOutboundByCandidate[id],
     outboundPhone,
-    agentPublished,
   };
 }

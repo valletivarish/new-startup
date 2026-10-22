@@ -25,7 +25,7 @@ export function buildNav(labels: UseCaseDefinition['labels']): { main: NavItem[]
 export const adminLinks: NavItem[] = [
   { href: '/admin/costs', label: 'Costs', icon: IndianRupee, permission: 'platform.admin' },
   { href: '/admin/support', label: 'Support inbox', icon: Inbox, permission: 'platform.admin' },
-  { href: '/agents', label: 'Agents', icon: AudioLines, permission: 'platform.admin' },
+  { href: '/admin/agents', label: 'Agents', icon: AudioLines, permission: 'platform.admin' },
 ];
 
 /**

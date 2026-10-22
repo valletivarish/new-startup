@@ -346,7 +346,7 @@ export const ERROR_INFO: Record<string, { status: number; meaning: string }> = {
   gone: { status: 410, meaning: 'The candidate link was used or has expired.' },
   validation_failed: { status: 422, meaning: 'A field is missing or wrong; errors[] names each one.' },
   consent_required: { status: 422, meaning: 'Candidates need "consent": true before they can be added.' },
-  agent_required: { status: 409, meaning: 'Your company needs one published hiring voice before jobs can be created.' },
+  agent_required: { status: 409, meaning: 'Kept for older integrations. A job no longer needs an agent: calls use your workspace’s own setup.' },
   idempotency_in_progress: { status: 409, meaning: 'A request with the same Idempotency-Key is still running. Retry shortly.' },
   delivery_in_progress: { status: 409, meaning: 'That webhook delivery is still being retried.' },
   rate_limited: { status: 429, meaning: 'Too many requests for this key. Wait and retry.' },

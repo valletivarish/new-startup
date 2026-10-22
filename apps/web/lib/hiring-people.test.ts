@@ -139,9 +139,9 @@ describe('homeSnapshotFromSummary', () => {
 
 describe('needsSetup', () => {
   const ready: HomeSnapshot = { agents: 1, jobs: 1, openJobs: 1, firstJobId: 'a', candidates: 1, queues: null };
-  it('asks for setup while an agent, a job or a candidate is missing', () => {
+  it('asks for setup while a job or a candidate is missing, never for an agent', () => {
     expect(needsSetup(ready)).toBe(false);
-    expect(needsSetup({ ...ready, agents: 0 })).toBe(true);
+    expect(needsSetup({ ...ready, agents: 0 })).toBe(false);
     expect(needsSetup({ ...ready, jobs: 0 })).toBe(true);
     expect(needsSetup({ ...ready, candidates: 0 })).toBe(true);
   });

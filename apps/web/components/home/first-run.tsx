@@ -5,7 +5,6 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
-  AudioLines,
   BriefcaseBusiness,
   Check,
   ChevronRight,
@@ -75,15 +74,6 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
   const canCall = can('calls.initiate');
   const telephony = useTelephony({ enabled: canCall });
   const steps: Step[] = [
-    {
-      title: 'Set up the call',
-      detail: 'Pick a voice and publish the call setup, so HRVoice can place calls.',
-      icon: <AudioLines />,
-      done: snapshot.agents === null ? null : snapshot.agents > 0,
-      action: 'Set up the call',
-      href: '/agents/new?returnTo=%2Fjobs',
-      blocked: can('agents.create') ? undefined : askAdmin,
-    },
     {
       title: `Create a ${job}`,
       detail: 'Add the job description and the questions to ask.',

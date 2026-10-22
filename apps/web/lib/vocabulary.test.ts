@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The old job/fit words must not come back (redesign spec, "Stages and words").
-// Agent-domain "Live" (app/agents/**) stays; so do the stored values (`check`, `not_screened`).
+// Agent-domain "Live" (app/admin/agents/**) stays; so do the stored values (`check`, `not_screened`).
 const OLD_WORDS: [string, RegExp][] = [
   ['Open for calls', /Open for calls/],
   ['Open · test calls only', /Open · test/],
@@ -24,7 +24,7 @@ const root = join(__dirname, '..');
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    if (e.isDirectory()) return e.name === 'node_modules' || p === join(root, 'app/agents') ? [] : sources(p);
+    if (e.isDirectory()) return e.name === 'node_modules' || p === join(root, 'app/admin/agents') ? [] : sources(p);
     return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
   });
 }

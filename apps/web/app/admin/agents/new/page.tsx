@@ -42,7 +42,7 @@ const STEPS: { key: Step; label: string }[] = [
 ];
 
 const CARD = 'max-w-2xl rounded-card border border-border bg-canvas p-5 sm:p-6';
-const CRUMBS = [{ label: 'Agents', href: '/agents' }, { label: 'Set up an agent' }];
+const CRUMBS = [{ label: 'Agents', href: '/admin/agents' }, { label: 'Set up an agent' }];
 
 
 export default function NewAgentPage() {
@@ -190,7 +190,7 @@ export default function NewAgentPage() {
             description="Ask a workspace admin to set one up, or to give you access."
             action={
               <Button asChild variant="secondary">
-                <Link href="/agents">All agents</Link>
+                <Link href="/admin/agents">All agents</Link>
               </Button>
             }
           />
@@ -286,7 +286,7 @@ export default function NewAgentPage() {
             <div className="flex flex-wrap gap-2">
               <Button type="submit">Continue</Button>
               <Button asChild variant="tertiary">
-                <Link href="/agents">Cancel</Link>
+                <Link href="/admin/agents">Cancel</Link>
               </Button>
             </div>
           </form>
@@ -359,7 +359,7 @@ export default function NewAgentPage() {
                   </Link>
                 </Button>
                 <Button asChild variant="secondary">
-                  <Link href={`/agents/${toPublicId(createdId)}`}>Open its settings</Link>
+                  <Link href={`/admin/agents/${toPublicId(createdId)}`}>Open its settings</Link>
                 </Button>
               </div>
             </section>

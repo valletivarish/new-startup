@@ -44,6 +44,8 @@ export function staticRedirects(): Redirect[] {
     { source: '/analytics', destination: to('/reports', 'analytics'), permanent: false },
     { source: '/knowledge', destination: to('/settings/company', 'knowledge'), permanent: false },
     { source: '/tools', destination: to('/jobs', 'tools'), permanent: false },
+    // Agents are platform-admin only now; anyone else lands on a normal "not found".
+    { source: '/agents/:path*', destination: '/admin/agents/:path*', permanent: false },
     // The public status page is gone; status shows inside the app (Get help).
     { source: '/status', destination: '/', permanent: false },
     // /settings used to be one page with ?section= tabs. Real redirects, so they work before any

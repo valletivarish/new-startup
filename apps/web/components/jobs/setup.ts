@@ -1,4 +1,4 @@
-import { SCREENING_LANGUAGE_LABEL, type Job, type JobKnowledgeSource, type KnowledgeWarning } from '../../lib/api';
+import { SCREENING_LANGUAGE_LABEL, VOICE_LABEL, type Job, type JobKnowledgeSource, type KnowledgeWarning } from '../../lib/api';
 import { requirementLines } from '../candidates/fit';
 
 /**
@@ -31,21 +31,18 @@ export interface Readiness {
   questions: number;
   /** How many requirements calls are checked against (optional). */
   requirements: number;
-  /** checking: the agent's status hasn't loaded yet. */
-  agent: 'live' | 'not-live' | 'missing' | 'checking';
   /** The workspace's calling number, as the telephony status reports it. unknown: it couldn't be read. */
   line: 'connected' | 'not-connected' | 'checking' | 'unknown';
   status: string;
-  /** The description is in and the agent is live: test calls can start. */
+  /** The description is in: test calls can start. */
   ready: boolean;
   /** Ready, and the calling number is connected: phone calls can start too. */
   phoneReady: boolean;
 }
 
 export function jobReadiness(
-  job: Pick<Job, 'description' | 'hasJdDocs' | 'agentId' | 'status' | 'screeningQuestions' | 'requirements'>,
+  job: Pick<Job, 'description' | 'hasJdDocs' | 'status' | 'screeningQuestions' | 'requirements'>,
   sources: readonly Pick<JobKnowledgeSource, 'readyDocs' | 'pendingDocs'>[],
-  agentLive: boolean | null,
   line: Readiness['line'] = 'checking',
 ): Readiness {
   const description =
@@ -54,13 +51,11 @@ export function jobReadiness(
       : sources.some((s) => s.pendingDocs > 0)
         ? 'preparing'
         : 'missing';
-  const agent = !job.agentId ? 'missing' : agentLive === null ? 'checking' : agentLive ? 'live' : 'not-live';
-  const ready = description === 'saved' && agent === 'live';
+  const ready = description === 'saved';
   return {
     description,
     questions: job.screeningQuestions?.length ?? 0,
     requirements: requirementLines(job.requirements).length,
-    agent,
     line,
     status: job.status,
     ready,
@@ -68,25 +63,16 @@ export function jobReadiness(
   };
 }
 
-/**
- * The job's "The call" card: whether the call setup is ready (its caller is published), not the
- * agent's publish state, and no "agent" in the words. badge is null while it isn't known.
- */
-export function callCard(
-  hasAgent: boolean,
-  agentLive: boolean | null,
-  line: Readiness['line'],
-): { badge: 'Ready' | 'Not ready' | 'Not chosen' | null; text: string } {
-  if (!hasAgent) return { badge: 'Not chosen', text: 'Choose a call setup for this job.' };
-  if (agentLive === null) return { badge: null, text: 'Checking the call setup…' };
-  if (!agentLive) return { badge: 'Not ready', text: 'Not ready yet. Publish it in the call settings before calling.' };
-  return { badge: 'Ready', text: line === 'connected' ? 'Ready to call.' : 'Ready for test calls in your browser.' };
+/** What the job's "The call" card says about readiness. */
+export function callCardText(line: Readiness['line']): string {
+  return line === 'connected' ? 'Ready to call.' : 'Ready for test calls in your browser.';
 }
 
-/** "Kore · English": the voice (when the job has one) and language of the call. Never the agent record's name. */
+/** "Female · English": the voice and language of the call, in the words HR uses. */
 export function callVoiceLine(job: Pick<Job, 'voicePersona' | 'screeningLanguage'>): string {
-  const voice = job.voicePersona ? job.voicePersona.charAt(0).toUpperCase() + job.voicePersona.slice(1) : '';
-  return [voice, SCREENING_LANGUAGE_LABEL[job.screeningLanguage]].filter(Boolean).join(' · ');
+  return [job.voicePersona ? VOICE_LABEL[job.voicePersona] : '', SCREENING_LANGUAGE_LABEL[job.screeningLanguage]]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function joinAnd(parts: string[]): string {
@@ -100,7 +86,7 @@ export function jobStatusLabel(r: Pick<Readiness, 'status' | 'line'>): string | 
 
 /** One line for the job's header. Null while the agent or the line is still being checked, so it never flips. */
 export function readinessLine(r: Readiness): string | null {
-  if (r.agent === 'checking' || r.line === 'checking') return null;
+  if (r.line === 'checking') return null;
   if (r.status === 'closed') return 'This job is closed.';
   if (r.phoneReady) {
     return r.status === 'open' ? 'Ready for calls.' : 'Set up for calls. Make the job active when you start calling.';
@@ -115,8 +101,6 @@ export function readinessLine(r: Readiness): string | null {
   const todo: string[] = [];
   if (r.description === 'missing') todo.push('add the job description');
   if (r.description === 'preparing') todo.push('wait for the description file to be read');
-  if (r.agent === 'missing') todo.push('choose a call setup');
-  if (r.agent === 'not-live') todo.push('publish the call setup');
   return `Before calling, ${joinAnd(todo)}.`;
 }
 

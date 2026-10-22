@@ -1062,7 +1062,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                   aria-label={`${labels.contact.many} on ${job.title}`}
                   aria-busy={listBusy || undefined}
                   // Compact: name, fit, mobile and status sit together; the spare width is on the right.
-                  columns={`${selectable ? 'auto ' : ''}minmax(12rem,17rem)${hasRequirements ? ' minmax(0,1fr)' : ''}${pii ? ' auto' : ''} auto${hasRequirements ? '' : ' minmax(0,1fr)'}`}
+                  columns={`${selectable ? 'auto ' : ''}minmax(9rem,17rem)${hasRequirements ? ' minmax(7rem,1fr)' : ''}${pii ? ' auto' : ''} auto${hasRequirements ? '' : ' minmax(0,1fr)'}`}
                   header={
                     <>
                       {selectable ? (
@@ -1106,6 +1106,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         avatar={<UserInitials name={row.candidate.fullName} />}
                         title={row.candidate.fullName}
                         tag={sourceTag(row.candidate.source)}
+                        tagHiddenMidWidth
                         onOpen={() => openCandidate(row.candidateId)}
                       />
                       {hasRequirements ? (
@@ -1115,7 +1116,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         </ListCell>
                       ) : null}
                       {pii ? (
-                        <ListCell className="tabular-nums max-md:hidden">
+                        <ListCell className="min-w-[7.5rem] whitespace-nowrap tabular-nums max-md:hidden">
                           {row.candidate.phone?.trim() ? (
                             formatPhone(row.candidate.phone)
                           ) : (

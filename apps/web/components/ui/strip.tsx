@@ -170,6 +170,8 @@ export interface ListRowPrimaryProps extends Omit<ListRowTitleProps, 'children' 
   meta?: ReactNode;
   /** A small muted tag on the name's own line, after it. */
   tag?: ReactNode;
+  /** Drop the tag between md and lg, where the row's columns leave the name too little room. */
+  tagHiddenMidWidth?: boolean;
   /** Leading avatar slot, usually <UserInitials name={person.name} /> (components/shared/user-initials). */
   avatar?: ReactNode;
   /** Let the secondary line wrap instead of cutting it off: when it is the row's description. */
@@ -182,6 +184,7 @@ export function ListRowPrimary({
   title,
   meta,
   tag,
+  tagHiddenMidWidth = false,
   avatar,
   wrapMeta = false,
   href,
@@ -204,7 +207,14 @@ export function ListRowPrimary({
             <ListRowTitle href={href} onOpen={onOpen} className="min-w-0 max-w-none shrink">
               {title}
             </ListRowTitle>
-            <span className="shrink-0 whitespace-nowrap rounded-pill bg-subtle px-2 text-caption text-text-3">{tag}</span>
+            <span
+              className={cn(
+                'shrink-0 whitespace-nowrap rounded-pill bg-subtle px-2 text-caption text-text-3',
+                tagHiddenMidWidth && 'md:max-lg:hidden',
+              )}
+            >
+              {tag}
+            </span>
           </div>
         ) : (
           <ListRowTitle href={href} onOpen={onOpen}>

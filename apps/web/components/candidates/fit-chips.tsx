@@ -54,31 +54,34 @@ export function FitChips({
       className={cn("flex min-w-0 flex-wrap items-center gap-1.5", className)}
     >
       <FitChip fit={fit} />
-      {chips.map((item) => {
-        const Icon = VERDICT[item.verdict].icon;
-        return (
-          <span
-            key={item.requirement}
-            title={chipText(item)}
-            className="inline-flex h-6 max-w-[12rem] items-center gap-1 rounded-xs border border-border bg-canvas px-1.5 text-caption text-text-2"
-          >
-            <Icon
-              aria-hidden
-              strokeWidth={2}
-              className={cn("size-3 shrink-0", VERDICT_ICON_TONE[item.verdict])}
-            />
-            <span className="min-w-0 truncate">
-              {shortName(item)}
-              <span className="sr-only">
-                : {VERDICT[item.verdict].label.toLowerCase()}
+      {/* The per-requirement chips need a wide row; below xl the verdict alone fits, the drawer has the rest. */}
+      <span className="hidden min-w-0 flex-wrap items-center gap-1.5 xl:contents">
+        {chips.map((item) => {
+          const Icon = VERDICT[item.verdict].icon;
+          return (
+            <span
+              key={item.requirement}
+              title={chipText(item)}
+              className="inline-flex h-6 max-w-[12rem] items-center gap-1 rounded-xs border border-border bg-canvas px-1.5 text-caption text-text-2"
+            >
+              <Icon
+                aria-hidden
+                strokeWidth={2}
+                className={cn("size-3 shrink-0", VERDICT_ICON_TONE[item.verdict])}
+              />
+              <span className="min-w-0 truncate">
+                {shortName(item)}
+                <span className="sr-only">
+                  : {VERDICT[item.verdict].label.toLowerCase()}
+                </span>
               </span>
             </span>
-          </span>
-        );
-      })}
-      {more > 0 ? (
-        <span className="text-caption tabular-nums text-text-3">+{more}</span>
-      ) : null}
+          );
+        })}
+        {more > 0 ? (
+          <span className="text-caption tabular-nums text-text-3">+{more}</span>
+        ) : null}
+      </span>
     </span>
   );
 }

@@ -89,9 +89,40 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
   const title = header?.title ?? fixed.title;
   const breadcrumb = header?.breadcrumb ?? fixed.breadcrumb;
   const main = useRef<HTMLDivElement>(null);
-  // Pages share one scroll box now, so each starts at the top.
+  // Pages share one scroll box, so the frame does what the browser does per page: a new page starts at the
+  // top; Back and Forward return to where that page was (waiting for its content to be tall enough).
+  const positions = useRef(new Map<string, number>());
+  const here = useRef(pathname);
+  const popped = useRef(false);
   useEffect(() => {
-    main.current?.scrollTo(0, 0);
+    const onPop = () => (popped.current = true);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useLayoutEffect(() => {
+    here.current = pathname;
+    const box = main.current;
+    const want = popped.current ? (positions.current.get(pathname) ?? 0) : 0;
+    popped.current = false;
+    if (!box) return;
+    box.scrollTop = 0;
+    if (!want) return;
+    let tries = 0;
+    const stop = () => {
+      window.clearInterval(timer);
+      box.removeEventListener('wheel', stop);
+      box.removeEventListener('touchstart', stop);
+      box.removeEventListener('keydown', stop);
+    };
+    const timer = window.setInterval(() => {
+      box.scrollTop = want;
+      if (Math.abs(box.scrollTop - want) < 2 || ++tries > 40) stop();
+    }, 50);
+    // Someone scrolling for themselves wins.
+    box.addEventListener('wheel', stop, { passive: true });
+    box.addEventListener('touchstart', stop, { passive: true });
+    box.addEventListener('keydown', stop);
+    return stop;
   }, [pathname]);
   const queryClient = useQueryClient();
   // The frame hydrates before the page under it. If it fetched /me itself, the answer could land before the
@@ -193,6 +224,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
             <div
               id="main-content"
               ref={main}
+              onScroll={(event) => positions.current.set(here.current, event.currentTarget.scrollTop)}
               tabIndex={-1}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
             >

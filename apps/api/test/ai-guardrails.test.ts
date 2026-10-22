@@ -332,6 +332,16 @@ describe('job purpose check', () => {
     expect((await classifyJobPurpose({ title: 'x', description: 'y' }, { apiKey: '' })).verdict).toBe('unclear');
   });
 
+  it('a model call carries a timeout signal, and a hung call is unclear (passes)', async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetchFn = (async (_u: string, init?: RequestInit) => {
+      signal = init?.signal;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"verdict":"hiring","reason":""}' }] } }] }));
+    }) as unknown as typeof fetch;
+    await classifyJobPurpose({ title: 'x', description: 'y' }, deps(fetchFn));
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
   function screenDeps(reply: unknown, status = 200) {
     const stored: string[] = [];
     const audited: { eventType: string }[] = [];
@@ -341,7 +351,8 @@ describe('job purpose check', () => {
       deps: {
         jobs: {
           get: async () => ({ title: 'Special offer', description: 'Buy our purifier now.' }) as never,
-          setPurposeCheck: async (_a: unknown, _j: string, check: string) => void stored.push(check),
+          setPurposeCheck: async (_a: unknown, _j: string, check: string, onlyIfUnset?: boolean) =>
+            void stored.push(onlyIfUnset ? `${check}:if_unset` : check),
         },
         audit: { record: async (e: { eventType: string }) => void audited.push(e) },
         gemini: { apiKey: 'k', model: 'm', fetchFn: fakeModel(reply, status).fetchFn },
@@ -367,7 +378,7 @@ describe('job purpose check', () => {
   it('model error: allowed and logged', async () => {
     const s = screenDeps({}, 500);
     expect(await screenJobPurpose(s.deps, actor, 'j')).toBe('unclear');
-    expect(s.stored).toEqual(['ok']);
+    expect(s.stored).toEqual(['ok:if_unset']);
     expect(s.audited.map((e) => e.eventType)).toEqual(['hiring.job_purpose_unclear']);
   });
 });

@@ -124,6 +124,8 @@ export async function geminiJson(prompt: string, schema: unknown, deps: GeminiDe
   const res = await (deps.fetchFn ?? fetch)(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': deps.apiKey },
+    // A hung model call must not hold the save: the timeout lands in each caller's catch.
+    signal: AbortSignal.timeout(4_000),
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 4096, responseMimeType: 'application/json', responseSchema: schema },

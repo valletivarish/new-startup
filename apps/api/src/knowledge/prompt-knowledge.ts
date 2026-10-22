@@ -45,6 +45,22 @@ export async function loadCompanySourceIds(tx: Tx, organizationId: string): Prom
   return rows.map((r) => r.source_id);
 }
 
+/**
+ * Saving the job description in the dashboard also files it as `job-description.txt`. The job's own
+ * description is already first in the prompt, so for a job's sources that copy is left out (and not
+ * reported) whenever the job has a description. Files HR uploaded under any other name stay.
+ */
+const AUTO_JD_COPY = sql`
+  and not (
+    d.name = 'job-description.txt' and d.content_type = 'text/plain'
+    and exists (
+      select 1 from job_knowledge_sources jks
+      join jobs j on j.id = jks.job_id and j.organization_id = jks.organization_id
+      where jks.source_id = d.source_id and jks.organization_id = d.organization_id
+        and length(btrim(j.description)) > 0
+    )
+  )`;
+
 /** Ready chunks of these sources joined by document name, up to `maxChars`, plus what was left out. */
 export async function loadPromptKnowledge(
   tx: Tx,
@@ -65,6 +81,7 @@ export async function loadPromptKnowledge(
     where d.organization_id = ${organizationId}
       and d.source_id in (${inList(sourceIds)})
       and d.status <> 'deleted'
+      ${scope === 'job' ? AUTO_JD_COPY : sql``}
     group by d.id, d.name, d.status
     order by d.name
   `);
@@ -78,6 +95,7 @@ export async function loadPromptKnowledge(
       and d.status = 'ready'
       and d.indexed_version = c.document_version
       and c.source_id in (${inList(sourceIds)})
+      ${scope === 'job' ? AUTO_JD_COPY : sql``}
     order by d.name, c.chunk_index
     limit ${CHUNK_ROW_LIMIT}
   `);

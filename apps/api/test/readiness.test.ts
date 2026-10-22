@@ -15,6 +15,7 @@ import {
 } from '../src/hiring/readiness/readiness.js';
 import { createReadinessService } from '../src/hiring/readiness/readiness.service.js';
 import { callingNumberStep, NO_CALLING_NUMBER } from '../src/hiring/readiness/steps/calling-number.js';
+import { NOT_A_HIRING_ROLE, purposeStep } from '../src/hiring/readiness/steps/purpose.js';
 import { descriptionStep } from '../src/hiring/readiness/steps/description.js';
 
 const job = { id: 'j1', description: '', hasJdDocs: false, agentId: null, voiceEngine: 'elevenlabs_agent' } as unknown as JobRow;
@@ -211,5 +212,24 @@ describe('the readiness service gate', () => {
     });
     await s.check({ ...job, voiceEngine: 'own_loop_google_voice' } as JobRow, viewer());
     expect(engines).toEqual(['own_loop_google_voice']);
+  });
+});
+
+describe('purpose step', () => {
+  const asJob = (purposeCheck: string | null) => ({ ...job, purposeCheck }) as unknown as JobRow;
+  const r = async (purposeCheck: string | null) => toReadiness(await runSteps(asJob(purposeCheck), [purposeStep], viewer()));
+
+  it('a flagged job is not ready for real calls and says why', async () => {
+    const out = await r('flagged');
+    expect(out.canCallForReal).toBe(false);
+    expect(out.steps[0]).toMatchObject({ id: 'purpose', done: false, detail: NOT_A_HIRING_ROLE });
+  });
+
+  it('an ok or unchecked job passes and the step is not listed', async () => {
+    for (const check of ['ok', null]) {
+      const out = await r(check);
+      expect(out.canCallForReal).toBe(true);
+      expect(out.steps).toEqual([]);
+    }
   });
 });

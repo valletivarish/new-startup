@@ -45,7 +45,6 @@ import type { ReadinessService } from './readiness/readiness.service.js';
 import { viewerOf } from './readiness/viewer.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
 import { assistJobDescription } from './jd-assist.js';
-import { screenJobPurpose } from './job-purpose.js';
 import { JobRequirements, draftRequirements, redactFit } from './requirements.js';
 import {
   answerReviewQuestionWithLlm,
@@ -227,19 +226,6 @@ export class JobsController {
     @Inject(READINESS_SERVICE) private readonly readiness: ReadinessService,
   ) {}
 
-  /** Is this a real hiring role? Flags the job when not (it then can't place real calls). Never throws. */
-  private screenPurpose(actor: ReturnType<typeof actorOf>, jobId: string) {
-    return screenJobPurpose(
-      {
-        jobs: this.jobs,
-        audit: this.audit,
-        gemini: { apiKey: this.env.GEMINI_API_KEY, model: this.env.GEMINI_MODEL, baseUrl: this.env.GEMINI_BASE_URL },
-      },
-      actor,
-      jobId,
-    );
-  }
-
   private async auditTranscriptAccess(req: RequestWithAuth): Promise<void> {
     const actor = actorOf(req);
     await this.audit.record({
@@ -279,9 +265,7 @@ export class JobsController {
   @HttpCode(201)
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
     const actor = actorOf(req);
-    const created = await this.jobs.create(actor, parse(CreateJob, body));
-    await this.screenPurpose(actor, created.id);
-    return created;
+    return this.jobs.create(actor, parse(CreateJob, body));
   }
 
   /** One tap removes the Sample job (404 for any other job). */
@@ -289,7 +273,16 @@ export class JobsController {
   @Delete(':id/sample')
   @HttpCode(204)
   async deleteSample(@Req() req: RequestWithAuth, @Param('id') id: string) {
-    await this.jobs.deleteSample(actorOf(req), parse(Uuid, id));
+    const actor = actorOf(req);
+    const jobId = parse(Uuid, id);
+    await this.jobs.deleteSample(actor, jobId);
+    await this.audit.record({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      eventType: 'hiring.sample_job_deleted',
+      resourceType: 'job',
+      resourceId: jobId,
+    });
   }
 
   @RequirePermission('jobs.read')
@@ -309,10 +302,6 @@ export class JobsController {
     const jobId = parse(Uuid, id);
     const input = parse(UpdateJob, body);
     await this.jobs.update(actor, jobId, input);
-    // Saved text or set Active (status 'open'): check it is a hiring role.
-    if (input.title !== undefined || input.description !== undefined || input.status === 'open') {
-      await this.screenPurpose(actor, jobId);
-    }
     return { updated: true };
   }
 
@@ -437,7 +426,6 @@ export class JobsController {
 
     // Persist on the job row — reopen + Jobs list read this field.
     await this.jobs.update(actor, jobUuid, { description: input.text });
-    await this.screenPurpose(actor, jobUuid);
 
     const attached = await this.jobs.listKnowledge(actor, jobUuid);
     let sourceId = attached[0]?.id;

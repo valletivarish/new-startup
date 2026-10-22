@@ -176,8 +176,14 @@ export function createOrganizationsService(
 
       try {
         await onCreated?.({ organizationId: id, userId });
-      } catch {
-        // The workspace is usable without its starter content.
+      } catch (err) {
+        // The workspace is usable without its starter content, but a half-made one (an orphan agent) must be visible.
+        await audit.record({
+          organizationId: id,
+          actorUserId: userId,
+          eventType: 'organization.starter_content_failed',
+          metadata: { error: (err instanceof Error ? err.message : String(err)).slice(0, 300) },
+        });
       }
 
       return { id, slug: finalSlug };

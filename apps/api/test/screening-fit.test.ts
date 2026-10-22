@@ -355,6 +355,20 @@ describe('fit after a call', () => {
     expect(results.body.results.fit.overall).toBe('meets_all');
   });
 
+  it('counts follow the call status the list is filtered by, so a Review-style list adds up', async () => {
+    const { jobId, vsId, orgId } = await screenedCandidate();
+    await recordCallFit(fitDeps(ALL_MET), orgId, vsId);
+    await json('POST', '/candidates', { jobId, fullName: 'Not Called', phone: `98${Math.floor(1e7 + Math.random() * 9e7)}`, countryCode: '+91' });
+    type List = { candidates: unknown[]; totals: { all: number; new: number }; fitTotals: Record<string, number> };
+    const everyone = await json<List>('GET', `/jobs/${jobId}/candidates`);
+    expect(everyone.body.totals.all).toBe(2);
+    expect(everyone.body.fitTotals).toMatchObject({ meets_all: 1, not_screened: 1 });
+    const answered = await json<List>('GET', `/jobs/${jobId}/candidates?call=completed`);
+    expect(answered.body.candidates).toHaveLength(1);
+    expect(answered.body.totals).toMatchObject({ all: 1, new: 1 });
+    expect(answered.body.fitTotals).toEqual({ meets_all: 1, check: 0, doesnt_meet: 0, not_screened: 0 });
+  });
+
   it('auto-advance moves a Meets-all candidate forward, audited as automatic with the fit', async () => {
     await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: true });
     try {

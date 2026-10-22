@@ -85,8 +85,8 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     body = (
       <EmptyState
         icon={<Lock />}
-        title="No hiring system can be connected here"
-        description="When one is available for this workspace, it shows up on this page."
+        title="No hiring system to connect here"
+        description="This workspace has none set up to connect."
       />
     );
   } else if (hasOrg) {

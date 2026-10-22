@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callCard, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, lineState, readinessLine, sameQuestions } from './setup';
+import { callCard, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, knowledgeWarningLines, lineState, readinessLine, sameQuestions } from './setup';
 
 const job = {
   description: '',
@@ -80,5 +80,26 @@ describe('job readiness', () => {
   it('compares questions as they will be saved', () => {
     expect(sameQuestions([' Notice period? ', ''], ['Notice period?'])).toBe(true);
     expect(sameQuestions(['A', 'B'], ['B', 'A'])).toBe(false);
+  });
+});
+
+describe('knowledgeWarningLines', () => {
+  it('says plainly what will not reach the call', () => {
+    expect(
+      knowledgeWarningLines([
+        { document: 'Handbook.pdf', reason: 'too_long', scope: 'company' },
+        { document: 'Role pack.docx', reason: 'processing', scope: 'job' },
+        { document: 'Scan.pdf', reason: 'failed', scope: 'job' },
+      ]),
+    ).toEqual([
+      'Part of your documents won’t reach the call: Handbook.pdf is too long. Shorten it or split it.',
+      'Role pack.docx is still being read. Calls placed now won’t use it.',
+      'Scan.pdf couldn’t be read. Calls placed now won’t use it. Try uploading it again.',
+    ]);
+  });
+
+  it('says nothing when everything reaches the call', () => {
+    expect(knowledgeWarningLines([])).toEqual([]);
+    expect(knowledgeWarningLines(undefined)).toEqual([]);
   });
 });

@@ -116,7 +116,7 @@ const MustAskQuestions = z.array(z.string().trim().min(1).max(300)).max(30);
 const CreateJob = z
   .object({
     title: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(5000).optional(),
+    description: z.string().trim().max(20_000).optional(),
     agentId: z.string().uuid().optional(),
     mustAskQuestions: MustAskQuestions.optional(),
     screeningLanguage: z.enum(SCREENING_LANGUAGES).optional(),
@@ -126,7 +126,7 @@ const CreateJob = z
 const UpdateJob = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
-    description: z.string().trim().max(5000).optional(),
+    description: z.string().trim().max(20_000).optional(),
     status: z.enum(['draft', 'open', 'closed']).optional(),
     agentId: z.string().uuid().nullable().optional(),
     mustAskQuestions: MustAskQuestions.optional(),
@@ -154,7 +154,7 @@ const JdAssistBody = z
 
 const JdTextBody = z
   .object({
-    text: z.string().trim().min(20).max(40_000),
+    text: z.string().trim().min(20).max(20_000),
   })
   .strict();
 

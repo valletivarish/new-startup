@@ -123,7 +123,7 @@ export async function jobKnowledgeIssues(
   const comp = await loadPromptKnowledge(tx, organizationId, company, COMPANY_DOCS_PROMPT_MAX, 'company');
   const jd: KnowledgeIssue[] =
     description.length > JD_PROMPT_MAX
-      ? [{ document: 'The job description', reason: 'too_long', scope: 'job' }]
+      ? [{ document: 'the job description', reason: 'too_long', scope: 'job' }]
       : [];
   return [...jd, ...job.issues, ...comp.issues];
 }

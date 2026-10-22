@@ -833,6 +833,8 @@ export interface Job {
   requirements?: JobRequirements | null;
   /** The demo job a new workspace starts with. */
   isSample?: boolean;
+  /** From GET /jobs/:id: documents a call placed now would cut or skip. */
+  knowledgeWarnings?: KnowledgeWarning[];
 }
 
 export type WorkMode = 'on_site' | 'hybrid' | 'remote';
@@ -903,6 +905,13 @@ export const updateOrganizationSettings = (input: OrganizationSettings) =>
     method: 'PUT',
     body: JSON.stringify(input),
   });
+
+export interface KnowledgeWarning {
+  /** Document name; "the job description" when that is the part that is too long. */
+  document: string;
+  reason: 'too_long' | 'processing' | 'failed';
+  scope: 'job' | 'company';
+}
 
 export interface JobKnowledgeSource {
   id: string;

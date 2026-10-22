@@ -180,6 +180,22 @@ describe('documents in the call prompt', () => {
     );
   });
 
+  it('accepts a pasted job description up to 20,000 characters, as /v1 does', async () => {
+    const ok = await post('/jobs', { title: 'Long JD', description: 'x'.repeat(20_000) });
+    expect(ok.statusCode, ok.body).toBe(201);
+    const tooLong = await post('/jobs', { title: 'Longer JD', description: 'x'.repeat(20_001) });
+    expect(tooLong.statusCode).toBe(422);
+    const patch = await api.request({
+      method: 'PATCH',
+      url: `/jobs/${jobId}`,
+      cookie: owner.cookie,
+      payload: { description: 'y'.repeat(6000) },
+    });
+    expect(patch.statusCode, patch.body).toBe(200);
+    const text = await post(`/jobs/${jobId}/jd/text`, { text: 'z'.repeat(20_000) });
+    expect(text.statusCode, text.body).toBe(201);
+  });
+
   it('cuts the later document, never the first, when over the budget', async () => {
     const chunk = (name: string, content: string, id: string) => ({ document_id: id, document_name: name, content });
     const rows = [chunk('A.txt', 'a'.repeat(60), 'a'), chunk('B.txt', 'b'.repeat(60), 'b')];

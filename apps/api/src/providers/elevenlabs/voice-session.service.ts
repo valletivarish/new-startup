@@ -692,7 +692,7 @@ export function createVoiceSessionService(
       // searchable copy is still being filed.
       if (savedJobDescription.length >= 20) {
         if (savedJobDescription.length > JD_PROMPT_MAX) {
-          knowledgeIssues.unshift({ document: 'The job description', reason: 'too_long', scope: 'job' });
+          knowledgeIssues.unshift({ document: 'the job description', reason: 'too_long', scope: 'job' });
         }
         const block = `## Role description\n${savedJobDescription.slice(0, JD_PROMPT_MAX)}`;
         knowledgeSnapshot = knowledgeSnapshot

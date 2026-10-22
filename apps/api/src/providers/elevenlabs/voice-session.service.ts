@@ -53,6 +53,7 @@ import {
   type KnowledgeIssue,
 } from '../../knowledge/prompt-knowledge.js';
 import { JOB_PURPOSE_BLOCKED_MESSAGE } from '../../hiring/job-purpose.js';
+import type { RecordingStore } from '../own-loop/recordings.js';
 import { buildVoiceProvisionSnapshot } from './provision-snapshot.js';
 import type { CostService } from '../../costs/costs.service.js';
 import type { ExotelClient } from '../exotel/exotel.js';
@@ -315,6 +316,8 @@ export function createVoiceSessionService(
   exotel?: ExotelClient,
   /** Call ended: emits the client webhook event. Must not throw. */
   onCallEnded: (organizationId: string, voiceSessionId: string) => Promise<void> = async () => {},
+  /** Own-loop calls keep their audio here; the provider's calls are fetched from the provider. */
+  recordings?: Pick<RecordingStore, 'read' | 'has'>,
 ): VoiceSessionService {
   /** Ledger writes never break a call flow; the dashboard can be re-derived. */
   async function recordCost(organizationId: string, voiceSessionId: string): Promise<void> {
@@ -1738,6 +1741,11 @@ export function createVoiceSessionService(
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => loadVoiceSession(tx, actor, voiceSessionId),
       );
+      if (vs.provider === 'own_loop') {
+        const own = await recordings?.read(actor, voiceSessionId);
+        if (!own) throw ApiError.notFound('Call recording');
+        return own;
+      }
       if (!vs.external_conversation_id) {
         throw ApiError.notFound('Call recording');
       }
@@ -1764,6 +1772,7 @@ export function createVoiceSessionService(
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => loadVoiceSession(tx, actor, voiceSessionId),
       );
+      if (vs.provider === 'own_loop') return (await recordings?.has(actor, voiceSessionId)) ?? false;
       const id = vs.external_conversation_id;
       if (!id) return false;
       const known = recordingChecks.get(id);

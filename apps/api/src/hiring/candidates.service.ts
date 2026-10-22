@@ -1,6 +1,7 @@
 import { sql, withTenantContext, type Database } from '@platform/db';
 
 import { ApiError } from '../errors.js';
+import type { RecordingStore } from '../providers/own-loop/recordings.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { extractPhonesFromText } from './phone-extract.js';
 import {
@@ -189,7 +190,11 @@ function resolveCreateFields(input: {
   ]);
 }
 
-export function createCandidatesService(database: Database): CandidatesService {
+export function createCandidatesService(
+  database: Database,
+  /** A deleted person's call recordings are deleted with them. */
+  recordings?: Pick<RecordingStore, 'erase'>,
+): CandidatesService {
   async function loadCandidate(
     tx: Parameters<Parameters<typeof withTenantContext>[2]>[0],
     actor: Actor,
@@ -432,6 +437,15 @@ export function createCandidatesService(database: Database): CandidatesService {
     },
 
     async delete(actor, candidateId) {
+      // Voice is personal data: the recordings go with the person (the calls' rows are kept, unlinked).
+      await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => {
+          await loadCandidate(tx, actor, candidateId);
+        },
+      );
+      await recordings?.erase(actor, { candidateId });
       await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },

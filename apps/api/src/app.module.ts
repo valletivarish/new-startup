@@ -51,6 +51,7 @@ import {
   INTELLIGENCE_PROVIDER,
   KNOWLEDGE_SERVICE,
   OBJECT_STORAGE,
+  RECORDING_STORE,
   SESSIONS_SERVICE,
   SESSION_SERVICE,
   TOOLS_SERVICE,
@@ -116,6 +117,7 @@ import { HiringSummaryController } from './hiring/summary.controller.js';
 import { PeopleController } from './hiring/people.controller.js';
 import { createVoiceSessionAdapter, createStubVoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { createVoiceSessionService } from './providers/elevenlabs/voice-session.service.js';
+import { createRecordingStorage, createRecordingStore } from './providers/own-loop/recordings.js';
 import { createJobsService } from './hiring/jobs.service.js';
 import { createSampleJob } from './hiring/sample-job.js';
 import { recordCallFit } from './hiring/call-fit.js';
@@ -403,11 +405,19 @@ export class AppModule {
           useFactory: () => createCostService(deps.database, deps.env),
         },
         {
+          provide: RECORDING_STORE,
+          useFactory: () =>
+            createRecordingStore(deps.database, deps.env, createRecordingStorage(deps.env), {
+              warn: (message) => deps.logger.warn(message),
+            }),
+        },
+        {
           provide: OWN_LOOP_SERVICE,
-          inject: [COST_SERVICE, VOICE_SESSION_SERVICE],
+          inject: [COST_SERVICE, VOICE_SESSION_SERVICE, RECORDING_STORE],
           useFactory: (
             costs: ReturnType<typeof createCostService>,
             voice: ReturnType<typeof createVoiceSessionService>,
+            recordings: ReturnType<typeof createRecordingStore>,
           ) => {
             const phoneLine = createPhoneLineClient(deps.env);
             return createOwnLoopService(
@@ -417,16 +427,18 @@ export class AppModule {
               phoneLine.isConfigured() ? phoneLineCarrier(phoneLine) : null,
               onCallEnded,
               { voice },
+              recordings,
             );
           },
         },
         {
           provide: VOICE_SESSION_SERVICE,
-          inject: [AUDIT_SERVICE, VOICE_SESSION_ADAPTER, COST_SERVICE],
+          inject: [AUDIT_SERVICE, VOICE_SESSION_ADAPTER, COST_SERVICE, RECORDING_STORE],
           useFactory: (
             audit: ReturnType<typeof createAuditService>,
             adapter: ReturnType<typeof createVoiceSessionAdapter>,
             costs: ReturnType<typeof createCostService>,
+            recordings: ReturnType<typeof createRecordingStore>,
           ) =>
             createVoiceSessionService(
               deps.database,
@@ -436,6 +448,7 @@ export class AppModule {
               costs,
               createPhoneLineClient(deps.env),
               onCallEnded,
+              recordings,
             ),
         },
         {
@@ -523,12 +536,15 @@ export class AppModule {
         },
         {
           provide: JOBS_SERVICE,
-          inject: [AUDIT_SERVICE],
-          useFactory: (audit: ReturnType<typeof createAuditService>) => createJobsService(deps.database, { audit, gemini }),
+          inject: [AUDIT_SERVICE, RECORDING_STORE],
+          useFactory: (audit: ReturnType<typeof createAuditService>, recordings: ReturnType<typeof createRecordingStore>) =>
+            createJobsService(deps.database, { audit, gemini }, recordings),
         },
         {
           provide: CANDIDATES_SERVICE,
-          useFactory: () => createCandidatesService(deps.database),
+          inject: [RECORDING_STORE],
+          useFactory: (recordings: ReturnType<typeof createRecordingStore>) =>
+            createCandidatesService(deps.database, recordings),
         },
         {
           // Every readiness step, collected in one list: a new check adds a file and a line there.

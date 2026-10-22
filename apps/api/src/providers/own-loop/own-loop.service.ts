@@ -29,6 +29,7 @@ import { ApiError } from '../../errors.js';
 import type { CostService, LoopUsage } from '../../costs/costs.service.js';
 import { extractScreeningResult } from '../../hiring/screening-extract.js';
 import type { VoiceSessionService } from '../elevenlabs/voice-session.service.js';
+import type { RecordingStore } from './recordings.js';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 /** A stream must open within this long of the dial, or the call id is stale. */
@@ -60,6 +61,8 @@ export interface CallPlan {
   sttProvider: 'deepgram' | 'google';
   questions: { id: string; label: string }[];
   maxCallSeconds: number;
+  /** Record both sides and upload the audio when the call ends (VOICE_RECORDING_ENABLED). */
+  record: boolean;
 }
 
 export type EndedReason =
@@ -80,6 +83,8 @@ export interface CallResult {
 export interface OwnLoopService {
   getCallPlan(callId: string): Promise<CallPlan>;
   saveCallResult(callId: string, result: CallResult): Promise<void>;
+  /** The call's audio, uploaded by apps/voice after its result. Ignored while recording is off. */
+  saveRecording(callId: string, audio: { body: Buffer; contentType: string }): Promise<void>;
   refreshCarrier(callId: string): Promise<void>;
   placeTestCall(
     actor: { organizationId: string; userId: string },
@@ -111,6 +116,7 @@ export function createOwnLoopService(
   /** Call ended: emits the client webhook event. Must not throw. */
   onCallEnded: (organizationId: string, voiceSessionId: string) => Promise<void> = async () => {},
   testLine: TestLine | null = null,
+  recordings: Pick<RecordingStore, 'enabled' | 'save'> | null = null,
 ): OwnLoopService {
   async function lookup(callId: string): Promise<SessionRow | null> {
     if (!callId.trim()) return null;
@@ -176,6 +182,7 @@ export function createOwnLoopService(
           .map((c) => ({ id: String(c['id'] ?? ''), label: String(c['label'] ?? '') }))
           .filter((q) => q.id && q.label),
         maxCallSeconds: env.VOICE_MAX_CALL_SECONDS,
+        record: Boolean(recordings?.enabled),
       };
     },
 
@@ -216,6 +223,17 @@ export function createOwnLoopService(
       await costs.recordCallCost(row.organization_id, row.id, { usage: result.usage });
       await onCallEnded(row.organization_id, row.id);
       await priceWithCarrier(row, callId);
+    },
+
+    async saveRecording(callId, audio) {
+      const row = await lookup(callId);
+      if (!row) throw ApiError.notFound('Call');
+      if (!recordings?.enabled) return;
+      try {
+        await recordings.save({ organizationId: row.organization_id, voiceSessionId: row.id }, audio);
+      } catch {
+        throw ApiError.validation([{ field: 'audio', message: 'The recording could not be stored.' }]);
+      }
     },
 
     async placeTestCall(actor, { jobId, candidateId }) {

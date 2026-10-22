@@ -295,6 +295,13 @@
       "when": 1791600010000,
       "tag": "0041_candidate_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1791600020000,
+      "tag": "0042_call_recordings",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { jobKnowledgeIssues, type KnowledgeIssue } from '../knowledge/prompt-kno
 import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
 import { deleteSampleJob } from './sample-job.js';
+import type { RecordingStore } from '../providers/own-loop/recordings.js';
 import { computeFitPercent } from './fit-percent.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { criteriaFromProvisionSnapshot } from '../providers/elevenlabs/provision-snapshot.js';
@@ -424,7 +425,12 @@ export interface PurposeScreenDeps {
   readonly gemini: GeminiDeps;
 }
 
-export function createJobsService(database: Database, purpose?: PurposeScreenDeps): JobsService {
+export function createJobsService(
+  database: Database,
+  purpose?: PurposeScreenDeps,
+  /** Recordings of a deleted sample job's calls go with it. */
+  recordings?: Pick<RecordingStore, 'erase'>,
+): JobsService {
   async function updateCandidateStatuses(
     actor: Actor,
     jobId: string,
@@ -603,6 +609,8 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
     },
 
     async deleteSample(actor, jobId) {
+      // Recordings first: the delete unlinks the calls from the job, and the audio is personal data.
+      await recordings?.erase(actor, { jobId });
       await deleteSampleJob(database, actor, jobId);
     },
 
@@ -1126,13 +1134,14 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
             structured_answers: unknown;
             cost_credits: string | null;
             external_conversation_id: string | null;
+            recording_key: string | null;
             started_at: string;
             duration_seconds: number | null;
             provision_snapshot: unknown;
             fit: unknown;
           }>(sql`
             select vs.id, vs.status, vs.transcript, vs.summary, vs.structured_answers,
-                   vs.cost_credits::text, vs.external_conversation_id,
+                   vs.cost_credits::text, vs.external_conversation_id, vs.recording_key,
                    vs.started_at::text, vs.duration_seconds, vs.provision_snapshot, vs.fit
             from voice_sessions vs
             join agent_sessions s on s.id = vs.session_id
@@ -1172,9 +1181,10 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
               structuredAnswers,
               costCredits:
                 row.cost_credits !== null ? Number(row.cost_credits) : null,
+              // An own-loop call keeps its own file; the provider's calls are fetched by conversation id.
               recordingAvailable:
-                Boolean(row.external_conversation_id) &&
-                (row.status === 'ended' || row.status === 'active'),
+                Boolean(row.recording_key) ||
+                (Boolean(row.external_conversation_id) && (row.status === 'ended' || row.status === 'active')),
               fitPercent: computeFitPercent(criteria, structuredAnswers),
               fit: parseStoredFit(row.fit),
               startedAt: row.started_at,

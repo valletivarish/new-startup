@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Geist, Instrument_Serif } from 'next/font/google';
 import { AppProviders } from '../components/layout/AppProviders';
 import { BRAND } from '../lib/brand';
+import { SITE } from '../lib/seo';
 import './globals.css';
 
 // Display and UI face, variable weight.
@@ -23,7 +24,14 @@ const accentSerif = Instrument_Serif({
   display: 'swap',
 });
 
+export const viewport: Viewport = { themeColor: '#050505' };
+
 export const metadata: Metadata = {
+  // Share-card and canonical addresses resolve against the real site, not whatever host built the page.
+  metadataBase: new URL(SITE),
+  // Everything is kept out of search results unless a page opts in (the public pages do, with publicPage()).
+  // The app's screens, invite and reset links, and candidate links are never listed.
+  robots: { index: false, follow: false },
   title: {
     default: `${BRAND.name} | AI phone screening for hiring teams`,
     template: `%s | ${BRAND.name}`,

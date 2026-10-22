@@ -17,7 +17,8 @@ import {
   takeSessionEndedNotice,
 } from '../../lib/api';
 import { safeReturnPath } from '../../lib/auth-redirect';
-import { toUserMessage, type UserMessage } from '../../lib/errors';
+import { authErrorMessage } from '../../lib/auth-errors';
+import { ApiClientError, type UserMessage } from '../../lib/errors';
 import { Button } from '@/components/ui/button';
 import { Field, Input, PasswordInput } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
@@ -104,7 +105,16 @@ function LoginForm() {
         return;
       }
       if (mode === 'register') {
-        await signUp({ email, password, name });
+        try {
+          await signUp({ email, password, name });
+        } catch (e) {
+          // An earlier try may have made the account and then failed on the company. The same
+          // email and password finish that signup instead of dead-ending on "already exists".
+          if (!(e instanceof ApiClientError) || !e.code.startsWith('USER_ALREADY_EXISTS')) throw e;
+          await signIn({ email, password }).catch(() => {
+            throw e;
+          });
+        }
         if (!joiningViaInvite) {
           await ensureOrganization(company.trim() || `${name.trim()}'s company`);
         }
@@ -121,7 +131,7 @@ function LoginForm() {
       // Busy until the next page replaces this one, so a second press can't send it again.
       router.push(nextPath);
     } catch (e) {
-      setError(toUserMessage(e));
+      setError(authErrorMessage(e, mode));
       setBusy(false);
     }
   }

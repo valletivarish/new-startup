@@ -10,6 +10,7 @@ import { sql, withTenantContext, withoutTenantContext, type Database } from '@pl
 import { ApiError } from '../errors.js';
 import type { JobsService } from '../hiring/jobs.service.js';
 import { assertNotSampleForRealCall } from '../hiring/sample-job.js';
+import type { ReadinessService } from '../hiring/readiness/readiness.service.js';
 import type { CallJob, JobQueue } from '../jobs/queue.js';
 import { toE164Phone } from '../providers/elevenlabs/phone-e164.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
@@ -56,6 +57,8 @@ export interface CallRequestsDeps {
   database: Database;
   voice: Pick<VoiceSessionService, 'startOutboundPhoneCall'>;
   jobs: Pick<JobsService, 'get' | 'getCandidateResults'>;
+  /** When set, a live API request for a job that cannot place phone calls is refused at once (409). */
+  readiness?: Pick<ReadinessService, 'assertCanCallForReal'>;
   /** enqueueWebhook delivers `call.failed` for requests that end without a call. */
   queue: (Pick<JobQueue, 'enqueueCall'> & Partial<Pick<JobQueue, 'enqueueWebhook'>>) | null;
   dnd?: DndChecker;
@@ -149,6 +152,11 @@ export function createCallRequestsService(deps: CallRequestsDeps): CallRequestsS
       await assertNotClosedInZoho(database, actor, input.candidateId);
       // Test calls are free and never counted, so only live calls are limited.
       if (!actor.isTest) await assertWithinLimits(database, actor.organizationId, now());
+      // An integration hears "not connected" now, not from a failed call later. Link, embed and
+      // Zoho requests keep their own paths: they queue, and place() fails them with the reason.
+      if (!actor.isTest && input.source === 'api') {
+        await deps.readiness?.assertCanCallForReal({ ...actor, permissions: new Set() }, input.jobId);
+      }
 
       const row = await tenant(actor, async (tx) => {
         // A test key only calls test jobs and a live key only live ones.

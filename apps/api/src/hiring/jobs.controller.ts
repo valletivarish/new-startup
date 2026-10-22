@@ -27,6 +27,7 @@ import {
   CANDIDATES_SERVICE,
   JOBS_SERVICE,
   KNOWLEDGE_SERVICE,
+  READINESS_SERVICE,
   VOICE_SESSION_SERVICE,
 } from '../tokens.more.js';
 import type { AuditService } from '../audit/audit.service.js';
@@ -40,6 +41,8 @@ import {
   type JobsService,
 } from './jobs.service.js';
 import type { CandidatesService } from './candidates.service.js';
+import type { ReadinessService } from './readiness/readiness.service.js';
+import { viewerOf } from './readiness/viewer.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
 import { assistJobDescription } from './jd-assist.js';
 import { screenJobPurpose } from './job-purpose.js';
@@ -221,6 +224,7 @@ export class JobsController {
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Inject(ENV) private readonly env: Env,
     @Inject(KNOWLEDGE_SERVICE) private readonly knowledge: KnowledgeService,
+    @Inject(READINESS_SERVICE) private readonly readiness: ReadinessService,
   ) {}
 
   /** Is this a real hiring role? Flags the job when not (it then can't place real calls). Never throws. */
@@ -798,6 +802,7 @@ export class JobsController {
         'Link a hiring agent to this job before placing a phone call.',
       );
     }
+    await this.readiness.assertCanCallForReal(viewerOf(req), job.id);
     return this.voice.startOutboundPhoneCall(actor, job.agentId, {
       jobId: job.id,
       candidateId: parse(Uuid, candidateId),

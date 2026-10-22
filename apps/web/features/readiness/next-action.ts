@@ -1,4 +1,3 @@
-import type { Readiness } from '../../components/jobs/setup';
 import type { JobFunnel } from '../../lib/hiring-people';
 
 export type JobTabKey = 'setup' | 'people' | 'review';
@@ -21,11 +20,23 @@ export const ALL_CAUGHT_UP = 'All caught up';
 /** A Draft job opens on Set up, every other job on People. Stateless: no cookie, no memory. */
 export const openingTab = (status: JobStatus | string): 'setup' | 'people' => (status === 'draft' ? 'setup' : 'people');
 
-/** The one thing to do next on a job, in priority order. `jobId` is the id used in URLs. */
-export function nextAction(r: Readiness, counts: JobCounts, jobId = ''): NextAction {
+/** The server's `{job}` stands for the job's id in the URL. */
+export function resolveHref(href: string, jobId: string): string {
+  return href.replace('{job}', jobId);
+}
+
+/**
+ * The one thing to do next on a job, in priority order. `setup` is the first unfinished step that
+ * stops a test call, from the server's readiness (null when there is none); the rest reads the
+ * job's funnel. `jobId` is the id used in URLs.
+ */
+export function nextAction(
+  setup: { label: string; href: string } | null,
+  counts: JobCounts,
+  jobId = '',
+): NextAction {
   const to = (label: string, tab: JobTabKey): NextAction => ({ label, href: `/jobs/${jobId}/${tab}`, tab });
-  if (r.description === 'missing') return to('Add the job description', 'setup');
-  if (r.description === 'preparing' || r.agent !== 'live') return to('Finish setting up the call', 'setup');
+  if (setup) return { label: setup.label, href: resolveHref(setup.href, jobId), tab: 'setup' };
   if (counts.total === 0) return to('Add people', 'people');
   if (counts.toReview > 0) return to(`Review ${counts.toReview} ${counts.toReview === 1 ? 'answer' : 'answers'}`, 'review');
   if (counts.notConnected > 0) {

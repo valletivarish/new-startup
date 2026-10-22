@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   ArrowRight,
@@ -20,7 +20,9 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { Agent } from '@/components/brand/agent';
-import { callCard, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, lineState, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { callCard, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { lineOf } from '@/features/readiness/model';
+import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
 import { requirementsDirty, toForm, type RequirementsForm } from '@/components/jobs/requirements';
 import { RequirementsEditor, RequirementsSummary } from '@/components/jobs/requirements-form';
 import { CareersPagePanel } from '@/components/jobs/careers-page-panel';
@@ -45,7 +47,6 @@ import {
   formatApiError,
   getAgent,
   getJob,
-  getTelephonyStatus,
   isScreeningLanguage,
   JOB_SOURCE_DESCRIPTION,
   listAgents,
@@ -105,6 +106,7 @@ export function JobSetupView() {
 
 function JobSetup({ publicId }: { publicId: string }) {
   const jobId = fromPublicId(publicId) ?? publicId;
+  const queryClient = useQueryClient();
   const me = useMe();
   const { labels } = useUseCase();
 
@@ -155,6 +157,8 @@ function JobSetup({ publicId }: { publicId: string }) {
       const j = await getJob(jobId);
       setJob(j);
       setLoadError(null);
+      // Whatever changed (description, call setup, status) changes the server's readiness answer.
+      void queryClient.invalidateQueries({ queryKey: jobReadinessQueryKey(jobId) });
       // The editors take the saved values once; later reloads never overwrite work in progress.
       if (!hydrated.current) {
         hydrated.current = true;
@@ -175,7 +179,7 @@ function JobSetup({ publicId }: { publicId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [jobId, reloadJobKnowledge]);
+  }, [jobId, queryClient, reloadJobKnowledge]);
 
   useEffect(() => {
     void reload();
@@ -261,9 +265,7 @@ function JobSetup({ publicId }: { publicId: string }) {
     agentStatus === null || agentStatus === 'unknown' ? null : agentStatus === 'published';
   const otherAgents = agents?.filter((a) => a.id !== job?.agentId) ?? [];
   // The same calling-number check as Settings and the candidates board.
-  const canCheckLine = permissions.includes('calls.initiate') || permissions.includes('agents.test');
-  const telephony = useQuery({ queryKey: ['telephony-status'], queryFn: getTelephonyStatus, enabled: canCheckLine });
-  const line = lineState(telephony.data?.outboundPhone, telephony.isError || (me.data != null && !canCheckLine));
+  const line = lineOf(useJobReadiness(publicId).readiness);
   const showSkeleton = useHeldLoading(loading && !job);
   const card = callCard(Boolean(job?.agentId), agentLive, line);
 
@@ -503,7 +505,6 @@ function JobSetup({ publicId }: { publicId: string }) {
           jobId={toPublicId(jobId)}
           title={job.title}
           status={job.status}
-          testCallsOnly={jobStatusLabel(readiness) !== null}
           current="setup"
           readiness={readinessLine(readiness)}
           workItemLabel={labels.workItem.many}

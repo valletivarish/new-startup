@@ -974,6 +974,23 @@ export const getJob = (id: string) => call<Job>(`/backend/jobs/${id}`);
 
 /** DELETE /jobs/:id/sample removes the Sample job, its person and its calls (404 for any other job). */
 export const deleteSampleJob = (id: string) => call(`/backend/jobs/${id}/sample`, { method: 'DELETE' });
+/** GET /jobs/:id/readiness: the one server answer to "can this job call?". `{job}` in an href is the job's URL id. */
+export interface JobReadiness {
+  steps: {
+    id: string;
+    title: string;
+    done: boolean;
+    /** What it stops while unfinished: test calls (and so real calls), real phone calls only, or nothing. */
+    blocks: 'test' | 'phone' | null;
+    detail?: string;
+    action?: { label: string; href: string };
+  }[];
+  nextAction: { label: string; href: string } | null;
+  canTestCall: boolean;
+  canCallForReal: boolean;
+}
+
+export const getJobReadiness = (id: string) => call<JobReadiness>(`/backend/jobs/${id}/readiness`);
 
 export const createJob = (input: {
   title: string;

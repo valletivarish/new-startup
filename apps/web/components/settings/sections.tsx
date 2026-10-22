@@ -9,13 +9,13 @@ import {
   ApiClientError,
   changePassword,
   getOrganizationSettings,
-  getTelephonyStatus,
   myOrganizations,
   updateOrganizationSettings,
   updateOrganization,
   updateUser,
   type Me,
 } from '@/lib/api';
+import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { meQueryKey } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
@@ -340,7 +340,7 @@ export function WorkspaceName({ profile, canRename }: { profile: Me; canRename: 
 }
 
 export function CallingNumber({ canTest }: { canTest: boolean }) {
-  const status = useQuery({ queryKey: ['telephony-status'], queryFn: getTelephonyStatus });
+  const status = useTelephony();
   const data = status.data;
   const people = useUseCase().labels.contact.many.toLowerCase();
 

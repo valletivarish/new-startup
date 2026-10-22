@@ -26,10 +26,14 @@ export function jobCardNext(job: Job, ctx: JobCardContext): NextAction | null {
     : ctx.agents
       ? ctx.agents.some((a) => a.id === job.agentId && a.status === 'published')
       : null;
+  // ponytail: the list has no per-job readiness, so a card reads description and call setup from
+  // the data it holds. GET /jobs carries Next itself in slice 4, which deletes this.
   const r = jobReadiness(job, [], agentLive);
-  if (r.description === 'missing') return nextAction(r, NO_PEOPLE, id);
+  const setup = { label: 'Add the job description', href: '/jobs/{job}/setup' };
+  const finish = { label: 'Finish setting up the call', href: '/jobs/{job}/setup' };
+  if (r.description === 'missing') return nextAction(setup, NO_PEOPLE, id);
   if (r.agent === 'checking') return { label: 'Open the job', href: `/jobs/${id}`, tab: 'people' };
-  if (r.agent !== 'live') return nextAction(r, NO_PEOPLE, id);
+  if (r.agent !== 'live') return nextAction(finish, NO_PEOPLE, id);
   if (!ctx.funnel) return { label: 'Open the job', href: `/jobs/${id}`, tab: 'people' };
-  return nextAction(r, ctx.funnel, id);
+  return nextAction(null, ctx.funnel, id);
 }

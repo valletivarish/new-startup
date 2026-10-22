@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callCard, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, lineState, readinessLine, sameQuestions } from './setup';
+import { callCard, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, readinessLine, sameQuestions } from './setup';
 
 const job = {
   description: '',
@@ -33,7 +33,7 @@ describe('job readiness', () => {
   });
 
   it('never says ready for calls while the calling number isn’t connected', () => {
-    const r = jobReadiness({ ...job, description: longText }, [], true, lineState(false));
+    const r = jobReadiness({ ...job, description: longText }, [], true, 'not-connected');
     expect(r.ready).toBe(true);
     expect(r.phoneReady).toBe(false);
     expect(readinessLine(r)).toBe(
@@ -41,8 +41,7 @@ describe('job readiness', () => {
     );
     expect(jobStatusLabel(r)).toBe('Active · browser test calls only');
     expect(jobStatusLabel({ ...r, line: 'connected' })).toBeNull();
-    expect(readinessLine(jobReadiness({ ...job, description: longText }, [], true, lineState(null)))).toBeNull();
-    expect(lineState(undefined, true)).toBe('unknown');
+    expect(readinessLine(jobReadiness({ ...job, description: longText }, [], true, 'checking'))).toBeNull();
   });
 
   it('names every missing step', () => {

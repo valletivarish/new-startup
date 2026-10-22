@@ -42,15 +42,6 @@ export interface Readiness {
   phoneReady: boolean;
 }
 
-/**
- * Whether the workspace can place phone calls: telephony status outboundPhone. null while loading.
- * unknown when it couldn't be read, or this person may not check it: nothing then claims either way.
- */
-export function lineState(outboundPhone: boolean | null | undefined, failed = false): Readiness['line'] {
-  if (failed) return 'unknown';
-  return outboundPhone == null ? 'checking' : outboundPhone ? 'connected' : 'not-connected';
-}
-
 export function jobReadiness(
   job: Pick<Job, 'description' | 'hasJdDocs' | 'agentId' | 'status' | 'screeningQuestions' | 'requirements'>,
   sources: readonly Pick<JobKnowledgeSource, 'readyDocs' | 'pendingDocs'>[],

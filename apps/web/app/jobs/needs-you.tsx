@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, FileCheckCorner, PhoneOff, UsersRound, type LucideIcon } from 'lucide-react';
 import { Queues } from '../../components/home/queues';
 import { callGate } from '../../components/home/copy';
 import { Button } from '../../components/ui/button';
-import { getTelephonyStatus } from '../../lib/api';
+import { useTelephony } from '../../features/telephony/use-telephony';
 import type { HomeSnapshot } from '../../lib/hiring-people';
 import { needsYouTasks, type Task } from './needs-you-tasks';
 
@@ -27,7 +26,7 @@ const ICONS: Record<Task['kind'], LucideIcon> = {
 export function NeedsYou({ snapshot, can }: { snapshot: HomeSnapshot; can: (permission: string) => boolean }) {
   const [all, setAll] = useState(false);
   const canCall = can('calls.initiate');
-  const telephony = useQuery({ queryKey: ['telephony-status'], queryFn: getTelephonyStatus, enabled: canCall });
+  const telephony = useTelephony({ enabled: canCall });
   // The expanded queues say it themselves, so the card stops repeating it.
   const gate = all ? 'ready' : callGate(canCall, telephony.data, telephony.isError);
   const tasks = needsYouTasks(snapshot, gate);

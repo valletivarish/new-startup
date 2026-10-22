@@ -191,6 +191,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const tabParam = searchParams.get('tab');
   const listRef = useRef<HTMLDivElement>(null);
   const listSeq = useRef(0);
+  // Which filters the list on screen was loaded with, and whether to open its first person once it matches.
+  const shownFor = useRef('');
+  const [openFirstFor, setOpenFirstFor] = useState<'not_called' | 'failed' | null>(null);
 
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
@@ -273,6 +276,23 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     q.delete('tab');
     router.replace(`${basePath}?${q.toString()}`, { scroll: false });
   }
+
+  // The Next line's button on this tab: the people it counts, and the first of them opened to call.
+  // Those are the people nobody has decided on yet (the Next line counts no one else).
+  function openFirstWhoNeedCalling(call: 'not_called' | 'failed') {
+    if (pipelineFilter !== 'new') setUrlFilter('stage', 'new');
+    if (callFilter !== call) changeCallFilter(call);
+    setOpenFirstFor(call);
+  }
+
+  // Opens once the list on screen is the one asked for, so a half-changed filter never picks the person.
+  useEffect(() => {
+    if (!openFirstFor || listBusy || !listLoaded) return;
+    if (shownFor.current !== `new|${fitFilter}|${openFirstFor}|${peopleQuery}`) return;
+    setOpenFirstFor(null);
+    const first = assignments[0];
+    if (first) openCandidate(first.candidateId, { tab: defaultSheetTab(first, canScreen) });
+  }, [openFirstFor, listBusy, listLoaded, assignments]);
 
   function closeCandidate() {
     const q = new URLSearchParams(searchParams.toString());
@@ -439,6 +459,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       setPipelineTotals(res.totals);
       setFitTotals(res.fitTotals ?? null);
       setNextPeopleCursor(res.nextCursor);
+      shownFor.current = `${pipelineFilter}|${fitFilter}|${callFilter}|${peopleQuery}`;
     },
     [jobId, pipelineFilter, fitFilter, callFilter, peopleQuery],
   );
@@ -774,6 +795,16 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     />
   );
 
+  // On People the Next line can be done right here; on Review it is the page itself.
+  const nextHere =
+    mode === 'people' && canScreen && canReadCandidates && !listError && next?.href === `/jobs/${jobPublicId}/people`
+      ? next.label === 'Start calling'
+        ? { label: 'Start calling', onClick: () => openFirstWhoNeedCalling('not_called') }
+        : next.label.startsWith('Retry')
+          ? { label: 'Retry calls', onClick: () => openFirstWhoNeedCalling('failed') }
+          : undefined
+      : undefined;
+
   function clearFilters() {
     setPeopleQueryDraft('');
     setPeopleQuery('');
@@ -799,6 +830,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           readiness={readiness}
           // An empty job carries these in its empty state: one main action on screen.
           actions={canCreate ? addActions : undefined}
+          nextHere={nextHere}
           workItemLabel={labels.workItem.many}
         />
 

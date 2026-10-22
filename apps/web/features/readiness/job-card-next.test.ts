@@ -39,8 +39,8 @@ describe('jobCardNext', () => {
     expect(r?.href).toBe(`/jobs/${id}/review`);
   });
   it('calls that did not connect: Retry N calls, after review and before calling', () => {
-    expect(jobCardNext(ready, funnel({ total: 9, notCalled: 2, notConnected: 5 }))?.label).toBe("Retry 5 calls that didn't connect");
-    expect(jobCardNext(ready, funnel({ total: 9, notConnected: 1 }))?.label).toBe("Retry 1 call that didn't connect");
+    expect(jobCardNext(ready, funnel({ total: 9, notCalled: 2, notConnected: 5 }))?.label).toBe("Retry 5 calls that didn’t connect");
+    expect(jobCardNext(ready, funnel({ total: 9, notConnected: 1 }))?.label).toBe("Retry 1 call that didn’t connect");
     expect(jobCardNext(ready, funnel({ total: 9, notConnected: 5, toReview: 1 }))?.label).toBe('Review 1 answer');
   });
   it('the card and the job banner read one funnel, so they say the same thing, exact above 100', () => {
@@ -49,7 +49,7 @@ describe('jobCardNext', () => {
     expect(nextAction(null, f, id).label).toBe('Review 130 answers');
     const retry = funnel({ total: 400, notConnected: 5 });
     expect(jobCardNext(ready, retry)).toEqual(nextAction(null, retry, id));
-    expect(nextAction(null, retry, id).label).toBe("Retry 5 calls that didn't connect");
+    expect(nextAction(null, retry, id).label).toBe("Retry 5 calls that didn’t connect");
   });
   it('not called: Start calling', () => {
     expect(jobCardNext(ready, funnel({ total: 4, notCalled: 4 }))?.label).toBe('Start calling');

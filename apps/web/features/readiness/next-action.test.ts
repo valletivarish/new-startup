@@ -31,7 +31,7 @@ describe('nextAction', () => {
 
   it('then for retrying calls that did not connect, ahead of calling', () => {
     expect(nextAction(null, counts({ total: 10, notCalled: 3, notConnected: 5 }), 'abc')).toEqual({
-      label: "Retry 5 calls that didn't connect",
+      label: "Retry 5 calls that didn’t connect",
       href: '/jobs/abc/people',
       tab: 'people',
     });

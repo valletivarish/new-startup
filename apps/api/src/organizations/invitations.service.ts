@@ -21,6 +21,7 @@ import {
   sql,
   withInvitationContext,
   withTenantContext,
+  withoutTenantContext,
   type Database,
 } from '@platform/db';
 import { canAssignRole, isSystemRole } from '@platform/permissions';
@@ -42,6 +43,15 @@ export interface InvitationRow {
   readonly invitedByName: string;
 }
 
+/** An invitation waiting for the signed-in person's own email. */
+export interface PendingInvitation {
+  readonly id: string;
+  readonly organizationName: string;
+  readonly roleName: string;
+  readonly invitedByName: string;
+  readonly expiresAt: string;
+}
+
 interface Actor {
   readonly organizationId: string;
   readonly userId: string;
@@ -61,6 +71,17 @@ export interface InvitationsService {
    */
   accept(params: {
     readonly token: string;
+    readonly userId: string;
+    readonly userEmail: string;
+  }): Promise<{ readonly organizationId: string }>;
+  /**
+   * Invitations waiting for this exact email, for a signed-in person with no workspace.
+   * The caller passes only the session's own VERIFIED email; nothing here takes an email from a request.
+   */
+  listForEmail(email: string): Promise<readonly PendingInvitation[]>;
+  /** Accept one of those by id (no token: the verified email is the proof). */
+  acceptForEmail(params: {
+    readonly invitationId: string;
     readonly userId: string;
     readonly userEmail: string;
   }): Promise<{ readonly organizationId: string }>;
@@ -131,6 +152,114 @@ export function createInvitationsService(
       async (tx) => tx.execute<{ name: string }>(sql`select name from users where id = ${actor.userId} limit 1`),
     );
     return rows[0]?.name?.trim() || undefined;
+  }
+
+  async function acceptByHash(
+    tokenHash: string,
+    userId: string,
+    userEmail: string,
+  ): Promise<{ readonly organizationId: string }> {
+    // Step 1 — resolve the invitation through the token-hash policy. Only
+    // the single matching row is visible; no organization context exists.
+    const invitation = await withInvitationContext(
+      database.db,
+      tokenHash,
+      async (tx) => {
+        const rows = await tx.execute<{
+          id: string;
+          organization_id: string;
+          email: string;
+          role_id: string;
+          status: string;
+          expired: boolean;
+        }>(sql`
+          select id, organization_id, email, role_id, status,
+                 (expires_at < now()) as expired
+          from organization_invitations
+          where token_hash = ${tokenHash}
+        `);
+        return rows[0] ?? null;
+      },
+    );
+
+    // Unknown token and wrong-email both end here with the same error —
+    // an invitation's existence is not probeable.
+    if (!invitation) throw ApiError.notFound('Invitation');
+    if (invitation.email.toLowerCase() !== userEmail.toLowerCase()) {
+      throw ApiError.notFound('Invitation');
+    }
+    if (invitation.status !== 'pending') {
+      throw ApiError.gone('This invitation is no longer valid');
+    }
+    if (invitation.expired) {
+      await withInvitationContext(database.db, tokenHash, async (tx) => {
+        await tx.execute(sql`
+          update organization_invitations
+          set status = 'expired', updated_at = now()
+          where id = ${invitation.id} and status = 'pending'
+        `);
+      });
+      throw ApiError.gone('This invitation has expired');
+    }
+
+    // Step 2 — inside the invitation's organization context (the WITH CHECK
+    // requires it), atomically: flip pending→accepted, then insert the
+    // membership. The conditional update is the replay guard — a concurrent
+    // accept loses the race and updates zero rows.
+    await withTenantContext(
+      database.db,
+      { organizationId: invitation.organization_id, userId },
+      async (tx) => {
+        const claimed = await tx.execute(sql`
+          update organization_invitations
+          set status = 'accepted', accepted_at = now(), updated_at = now()
+          where id = ${invitation.id}
+            and status = 'pending'
+            and expires_at > now()
+        `);
+        if ((claimed.count ?? 0) === 0) {
+          throw ApiError.gone('This invitation is no longer valid');
+        }
+
+        try {
+          await tx.execute(sql`
+            insert into organization_memberships
+              (organization_id, user_id, role_id, invited_by_user_id)
+            values (${invitation.organization_id}, ${userId}, ${invitation.role_id},
+                    (select invited_by_user_id from organization_invitations where id = ${invitation.id}))
+          `);
+        } catch (error) {
+          if ((error as { cause?: { code?: string } }).cause?.code === '23505') {
+            throw ApiError.conflict('You are already a member of this company');
+          }
+          throw error;
+        }
+      },
+    );
+
+    await audit.record({
+      organizationId: invitation.organization_id,
+      actorUserId: userId,
+      eventType: 'invitation.accepted',
+      resourceType: 'invitation',
+      resourceId: invitation.id,
+    });
+
+    return { organizationId: invitation.organization_id };
+  }
+
+  async function pendingForEmail(email: string) {
+    return withoutTenantContext(database.db, async (tx) =>
+      tx.execute<{
+        id: string;
+        organization_id: string;
+        organization_name: string;
+        role_name: string | null;
+        invited_by_name: string | null;
+        expires_at: string;
+        token_hash: string;
+      }>(sql`select * from pending_invitations_for_email(${email})`),
+    );
   }
 
   return {
@@ -261,96 +390,27 @@ export function createInvitationsService(
     },
 
     async accept({ token, userId, userEmail }) {
-      const tokenHash = hashToken(token);
-
-      // Step 1 — resolve the invitation through the token-hash policy. Only
-      // the single matching row is visible; no organization context exists.
-      const invitation = await withInvitationContext(
-        database.db,
-        tokenHash,
-        async (tx) => {
-          const rows = await tx.execute<{
-            id: string;
-            organization_id: string;
-            email: string;
-            role_id: string;
-            status: string;
-            expired: boolean;
-          }>(sql`
-            select id, organization_id, email, role_id, status,
-                   (expires_at < now()) as expired
-            from organization_invitations
-            where token_hash = ${tokenHash}
-          `);
-          return rows[0] ?? null;
-        },
-      );
-
-      // Unknown token and wrong-email both end here with the same error —
-      // an invitation's existence is not probeable.
-      if (!invitation) throw ApiError.notFound('Invitation');
-      if (invitation.email.toLowerCase() !== userEmail.toLowerCase()) {
-        throw ApiError.notFound('Invitation');
-      }
-      if (invitation.status !== 'pending') {
-        throw ApiError.gone('This invitation is no longer valid');
-      }
-      if (invitation.expired) {
-        await withInvitationContext(database.db, tokenHash, async (tx) => {
-          await tx.execute(sql`
-            update organization_invitations
-            set status = 'expired', updated_at = now()
-            where id = ${invitation.id} and status = 'pending'
-          `);
-        });
-        throw ApiError.gone('This invitation has expired');
-      }
-
-      // Step 2 — inside the invitation's organization context (the WITH CHECK
-      // requires it), atomically: flip pending→accepted, then insert the
-      // membership. The conditional update is the replay guard — a concurrent
-      // accept loses the race and updates zero rows.
-      await withTenantContext(
-        database.db,
-        { organizationId: invitation.organization_id, userId },
-        async (tx) => {
-          const claimed = await tx.execute(sql`
-            update organization_invitations
-            set status = 'accepted', accepted_at = now(), updated_at = now()
-            where id = ${invitation.id}
-              and status = 'pending'
-              and expires_at > now()
-          `);
-          if ((claimed.count ?? 0) === 0) {
-            throw ApiError.gone('This invitation is no longer valid');
-          }
-
-          try {
-            await tx.execute(sql`
-              insert into organization_memberships
-                (organization_id, user_id, role_id, invited_by_user_id)
-              values (${invitation.organization_id}, ${userId}, ${invitation.role_id},
-                      (select invited_by_user_id from organization_invitations where id = ${invitation.id}))
-            `);
-          } catch (error) {
-            if ((error as { cause?: { code?: string } }).cause?.code === '23505') {
-              throw ApiError.conflict('You are already a member of this company');
-            }
-            throw error;
-          }
-        },
-      );
-
-      await audit.record({
-        organizationId: invitation.organization_id,
-        actorUserId: userId,
-        eventType: 'invitation.accepted',
-        resourceType: 'invitation',
-        resourceId: invitation.id,
-      });
-
-      return { organizationId: invitation.organization_id };
+      return acceptByHash(hashToken(token), userId, userEmail);
     },
+
+    async listForEmail(email) {
+      const rows = await pendingForEmail(email);
+      return rows.map((r) => ({
+        id: r.id,
+        organizationName: r.organization_name,
+        roleName: r.role_name ?? 'Member',
+        invitedByName: r.invited_by_name ?? '',
+        expiresAt: new Date(r.expires_at).toISOString(),
+      }));
+    },
+
+    async acceptForEmail({ invitationId, userId, userEmail }) {
+      const mine = (await pendingForEmail(userEmail)).find((r) => r.id === invitationId);
+      // Not yours, gone or expired: the same answer, so nobody can probe for invitations.
+      if (!mine) throw ApiError.notFound('Invitation');
+      return acceptByHash(mine.token_hash, userId, userEmail);
+    },
+
 
     async preview(token) {
       const tokenHash = hashToken(token);

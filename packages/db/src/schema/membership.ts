@@ -121,3 +121,25 @@ export const organizationInvitations = pgTable(
     index('organization_invitations_email_idx').on(t.email),
   ],
 );
+
+/**
+ * Who was removed from which workspace (migration 0042), so the person's
+ * "no workspace" screen can say where they lost access. Readable by that person
+ * (`user_id = current_actor_id()`) and by the workspace that removed them.
+ */
+export const workspaceDepartures = pgTable(
+  'workspace_departures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** removed */
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('workspace_departures_user_org_unique').on(t.userId, t.organizationId)],
+);

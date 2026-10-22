@@ -4,6 +4,7 @@ export { roles, permissions, rolePermissions } from './authz.js';
 export {
   organizationMemberships,
   organizationInvitations,
+  workspaceDepartures,
 } from './membership.js';
 export { auditEvents } from './audit.js';
 export {
@@ -53,6 +54,7 @@ export const RLS_EXEMPT_TABLES = [
 export const RLS_BOOTSTRAP_TABLES = [
   'organization_memberships',
   'organization_invitations',
+  'workspace_departures',
   'roles',
 ] as const;
 

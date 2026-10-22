@@ -93,16 +93,6 @@ describe('cross-tenant access through the API', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it("B cannot append events to A's session", async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: `/sessions/${sessionA}/events`,
-      cookie: orgB.owner.cookie,
-      payload: { type: 'UserMessageReceived', payload: { content: 'intrusion' } },
-    });
-    expect(res.statusCode).toBe(404);
-  });
-
   it("B's agent list never contains A's agents", async () => {
     const res = await api.request({ method: 'GET', url: '/agents', cookie: orgB.owner.cookie });
     const { agents } = JSON.parse(res.body) as { agents: { id: string }[] };
@@ -233,7 +223,7 @@ describe('agent permission enforcement', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('a Viewer cannot start or drive a session', async () => {
+  it('a Viewer cannot start a session', async () => {
     const create = await api.request({
       method: 'POST',
       url: '/sessions',
@@ -241,14 +231,6 @@ describe('agent permission enforcement', () => {
       payload: { agentId: orgA.agentId },
     });
     expect(create.statusCode).toBe(403);
-
-    const ingest = await api.request({
-      method: 'POST',
-      url: `/sessions/${sessionA}/events`,
-      cookie: viewer.cookie,
-      payload: { type: 'UserMessageReceived', payload: { content: 'hi' } },
-    });
-    expect(ingest.statusCode).toBe(403);
   });
 
   it('reading session events is audited as sensitive access', async () => {

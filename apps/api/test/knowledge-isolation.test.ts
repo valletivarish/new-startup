@@ -1,11 +1,9 @@
 /**
- * Phase 3 — adversarial tenant isolation for knowledge and vector retrieval.
+ * Phase 3 — tenant isolation for knowledge.
  *
- * Organization knowledge is potentially confidential, and a vector search is
- * an unusually attractive way to exfiltrate it: it returns CONTENT, not just
- * ids. These tests attack it directly — forged tenant ids, foreign chunk and
- * document ids, retrieval with no context, and cross-tenant similarity —
- * against real PostgreSQL as the real non-owner role.
+ * Organization knowledge is potentially confidential. These tests attack it directly
+ * (foreign source, document and chunk ids, no tenant context) against real PostgreSQL
+ * as the real non-owner role.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -157,112 +155,6 @@ describe('cross-tenant knowledge access through the API', () => {
 
 // ---------------------------------------------------------------------------
 
-describe('adversarial vector retrieval', () => {
-  it("B's search never returns A's content, even querying A's exact secret", async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgB.actor.cookie,
-      payload: { query: orgA.secret, topK: 50, minSimilarity: 0 },
-    });
-    expect(res.statusCode).toBe(201);
-    const body = JSON.parse(res.body) as {
-      chunks: { documentId: string; content: string }[];
-    };
-    for (const chunk of body.chunks) {
-      expect(chunk.documentId).not.toBe(orgA.documentId);
-      expect(chunk.content).not.toContain('Ironbark');
-    }
-    expect(res.body).not.toContain('Ironbark');
-  });
-
-  it("A's search never returns B's content either — isolation is symmetric", async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgA.actor.cookie,
-      payload: { query: orgB.secret, topK: 50, minSimilarity: 0 },
-    });
-    expect(res.body).not.toContain('severance');
-  });
-
-  it('a forged organization id in the body is ignored, not honoured', async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgB.actor.cookie,
-      payload: {
-        query: 'acquisition target',
-        organizationId: orgA.organizationId,
-        organization_id: orgA.organizationId,
-        topK: 50,
-        minSimilarity: 0,
-      },
-    });
-    expect(res.body).not.toContain('Ironbark');
-  });
-
-  it('a forged organization id in headers or query is ignored', async () => {
-    const viaHeader = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgB.actor.cookie,
-      headers: { 'x-organization-id': orgA.organizationId },
-      payload: { query: 'acquisition target', topK: 50, minSimilarity: 0 },
-    });
-    const viaQuery = await api.request({
-      method: 'POST',
-      url: `/knowledge/search?organizationId=${orgA.organizationId}`,
-      cookie: orgB.actor.cookie,
-      payload: { query: 'acquisition target', topK: 50, minSimilarity: 0 },
-    });
-    expect(viaHeader.body).not.toContain('Ironbark');
-    expect(viaQuery.body).not.toContain('Ironbark');
-  });
-
-  it("narrowing by A's source id from B's session returns nothing", async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgB.actor.cookie,
-      payload: {
-        query: 'acquisition target',
-        sourceIds: [orgA.sourceId],
-        topK: 50,
-        minSimilarity: 0,
-      },
-    });
-    const body = JSON.parse(res.body) as { chunks: unknown[] };
-    expect(body.chunks).toEqual([]);
-  });
-
-  it("narrowing by A's document id from B's session returns nothing", async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      cookie: orgB.actor.cookie,
-      payload: {
-        query: 'acquisition target',
-        documentIds: [orgA.documentId],
-        topK: 50,
-        minSimilarity: 0,
-      },
-    });
-    expect((JSON.parse(res.body) as { chunks: unknown[] }).chunks).toEqual([]);
-  });
-
-  it('anonymous retrieval is refused outright', async () => {
-    const res = await api.request({
-      method: 'POST',
-      url: '/knowledge/search',
-      payload: { query: 'acquisition target' },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-});
-
-// ---------------------------------------------------------------------------
-
 describe('knowledge isolation at the DATABASE layer', () => {
   it('every knowledge table returns zero rows with NO tenant context', async () => {
     for (const table of [
@@ -280,18 +172,6 @@ describe('knowledge isolation at the DATABASE layer', () => {
       );
       expect(rows[0]?.n, `${table} leaked rows with no tenant context`).toBe('0');
     }
-  });
-
-  it('a vector similarity scan with no tenant context returns nothing', async () => {
-    // The most direct exfiltration attempt: run the scan itself unscoped.
-    const rows = await withoutTenantContext(db.db, async (tx) =>
-      tx.execute(sql`
-        select content from knowledge_chunks
-        order by embedding <=> (select embedding from knowledge_chunks limit 1)
-        limit 50
-      `),
-    );
-    expect(rows.length).toBe(0);
   });
 
   it("A's tenant context cannot read B's chunks by explicit id", async () => {
@@ -392,7 +272,6 @@ describe('knowledge permission enforcement', () => {
     const denied = await Promise.all([
       api.request({ method: 'GET', url: '/knowledge/sources', cookie: viewer.cookie }),
       api.request({ method: 'GET', url: '/knowledge/documents', cookie: viewer.cookie }),
-      api.request({ method: 'POST', url: '/knowledge/search', cookie: viewer.cookie, payload: { query: 'anything' } }),
       api.request({ method: 'POST', url: '/knowledge/sources', cookie: viewer.cookie, payload: { name: 'nope' } }),
     ]);
     for (const res of denied) expect(res.statusCode).toBe(403);

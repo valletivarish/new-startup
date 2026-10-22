@@ -15,6 +15,14 @@ export function staticRedirects(): Redirect[] {
   return [
     { source: '/dashboard', destination: '/jobs', permanent: false },
     { source: '/candidates', destination: '/people', permanent: false },
+    // /calls is gone: a person's call history is on their own page, the live calls are on Jobs.
+    {
+      source: '/calls',
+      has: [{ type: 'query', key: 'candidateId', value: '(?<id>.+)' }],
+      destination: '/people/:id',
+      permanent: false,
+    },
+    { source: '/calls', destination: '/people', permanent: false },
     { source: '/analytics', destination: '/reports', permanent: false },
     { source: '/knowledge', destination: '/settings/company', permanent: false },
     { source: '/tools', destination: '/jobs', permanent: false },

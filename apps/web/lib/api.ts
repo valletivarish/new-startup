@@ -444,23 +444,6 @@ export interface AgentVersion {
   publishedAt: string | null;
 }
 
-export interface AgentSession {
-  id: string;
-  agentId: string;
-  agentVersion: number;
-  status: string;
-  startedAt: string;
-  endedReason: string | null;
-}
-
-export interface SessionEvent {
-  id: string;
-  sequence: number;
-  type: string;
-  direction: string;
-  payload: Record<string, unknown>;
-}
-
 export interface WizardField {
   key: string;
   label: string;
@@ -510,23 +493,6 @@ export const publishVersion = (agentId: string, versionId: string) =>
 
 export const agentAction = (agentId: string, action: 'publish' | 'pause' | 'archive') =>
   call(`/backend/agents/${agentId}/${action}`, { method: 'POST', body: '{}' });
-
-export const listSessions = (agentId?: string) =>
-  call<{ sessions: AgentSession[] }>(
-    `/backend/sessions${agentId ? `?agentId=${agentId}` : ''}`,
-  );
-export const createSession = (agentId: string) =>
-  call<AgentSession>('/backend/sessions', {
-    method: 'POST',
-    body: JSON.stringify({ agentId }),
-  });
-export const listSessionEvents = (sessionId: string) =>
-  call<{ events: SessionEvent[] }>(`/backend/sessions/${sessionId}/events`);
-export const sendSessionMessage = (sessionId: string, content: string) =>
-  call(`/backend/sessions/${sessionId}/events`, {
-    method: 'POST',
-    body: JSON.stringify({ type: 'UserMessageReceived', payload: { content } }),
-  });
 
 // --- Knowledge (Phase 3) ----------------------------------------------------
 
@@ -645,18 +611,6 @@ export interface Tool {
   version: number;
 }
 
-export interface ToolExecution {
-  id: string;
-  sessionId: string;
-  toolName: string;
-  callId: string;
-  status: string;
-  denialReason: string | null;
-  durationMs: number | null;
-  outputChars: number | null;
-  createdAt: string;
-}
-
 export const listTools = () => call<{ tools: Tool[] }>('/backend/tools');
 export const installBuiltInTools = () =>
   call<{ tools: Tool[] }>('/backend/tools/install-builtins', {
@@ -678,11 +632,6 @@ export const grantAgentTool = (agentId: string, toolId: string) =>
   });
 export const revokeAgentTool = (agentId: string, toolId: string) =>
   call(`/backend/agents/${agentId}/tools/${toolId}`, { method: 'DELETE' });
-
-export const listToolExecutions = (sessionId: string) =>
-  call<{ executions: ToolExecution[] }>(
-    `/backend/sessions/${sessionId}/tool-executions`,
-  );
 
 // --- Voice sessions (browser demo + outbound phone) -------------------------
 
@@ -835,6 +784,12 @@ export interface Job {
   isSample?: boolean;
   /** From GET /jobs/:id: documents a call placed now would cut or skip. */
   knowledgeWarnings?: KnowledgeWarning[];
+  /**
+   * From GET /jobs: the first Set up step still to finish (the one the job page's checklist
+   * leads with), computed on the server from the readiness steps. null when test calls can start
+   * or the job is closed.
+   */
+  setupNext?: { label: string; href: string } | null;
 }
 
 export type WorkMode = 'on_site' | 'hybrid' | 'remote';
@@ -1147,11 +1102,36 @@ export interface HiringSummary {
   >;
 }
 
+/** GET /hiring/summary → HiringSummary, in one request however many jobs there are (apps/api hiring/summary.ts). */
+export const getHiringSummary = () => call<HiringSummary>('/backend/hiring/summary');
+
+/** One person on one job, as GET /people lists them. `phone` only comes with candidates.read_pii. */
+export interface PersonListRow {
+  candidateId: string;
+  fullName: string;
+  jobId: string;
+  jobTitle: string;
+  status: string;
+  callStatus: NonNullable<JobCandidateAssignment['callStatus']>;
+  /** Why the latest call didn't connect, when known. */
+  failureReason: string | null;
+  source: string;
+  phone?: string | null;
+}
+
 /**
- * GET /hiring/summary → HiringSummary, in one request instead of one per job (audit H8).
- * apps/api serves it (hiring/summary.ts). Optional: NotAvailableError on older backends; load per job.
+ * GET /people: everyone on the open jobs, newest first, in one request however many jobs there
+ * are (apps/api hiring/people.ts). `q` matches name, job title and (with permission) mobile.
  */
-export const getHiringSummary = () => call<HiringSummary>('/backend/hiring/summary', undefined, OPTIONAL);
+export const listPeople = (opts?: { q?: string; jobId?: string; limit?: number; cursor?: string }) => {
+  const params = new URLSearchParams();
+  if (opts?.q?.trim()) params.set('q', opts.q.trim());
+  if (opts?.jobId) params.set('jobId', opts.jobId);
+  if (opts?.limit != null) params.set('limit', String(opts.limit));
+  if (opts?.cursor) params.set('cursor', opts.cursor);
+  const qs = params.toString();
+  return call<{ people: PersonListRow[]; nextCursor: string | null }>(`/backend/people${qs ? `?${qs}` : ''}`);
+};
 
 export type CandidateImportIssue =
   | 'missing_full_name'

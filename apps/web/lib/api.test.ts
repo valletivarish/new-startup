@@ -139,7 +139,7 @@ describe('optional endpoints', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 405 }));
     await expect(api.sendMemberPasswordReset('m1')).rejects.toBeInstanceOf(api.NotAvailableError);
     fetchMock.mockResolvedValueOnce(new Response('<html>404</html>', { status: 404 }));
-    await expect(api.getHiringSummary()).rejects.toBeInstanceOf(api.NotAvailableError);
+    await expect(api.previewInvitation('t1')).rejects.toBeInstanceOf(api.NotAvailableError);
   });
 
   it('a named 404 is a real miss, not a missing route', async () => {

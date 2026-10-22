@@ -77,23 +77,3 @@ export async function startSession(
   }
   return (JSON.parse(res.body) as { id: string }).id;
 }
-
-/** Send a user message through the runtime. */
-export async function sendMessage(
-  api: ApiHarness,
-  world: AgentWorld,
-  sessionId: string,
-  content: string,
-  idempotencyKey?: string,
-) {
-  return api.request({
-    method: 'POST',
-    url: `/sessions/${sessionId}/events`,
-    cookie: world.owner.cookie,
-    payload: {
-      type: 'UserMessageReceived',
-      payload: { content },
-      ...(idempotencyKey ? { idempotencyKey } : {}),
-    },
-  });
-}

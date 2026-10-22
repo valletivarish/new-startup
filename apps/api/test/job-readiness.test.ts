@@ -202,6 +202,64 @@ describe('GET /jobs/:id/readiness', () => {
   });
 });
 
+describe('GET /jobs carries the next step of each job', () => {
+  type Listed = { id: string; title: string; status: string; setupNext: { label: string; href: string } | null };
+  const list = async (o: Org, who: TestActor = o.owner) => {
+    const res = await o.api.request({ method: 'GET', url: '/jobs', cookie: who.cookie });
+    expect(res.statusCode, res.body).toBe(200);
+    return (JSON.parse(res.body) as { jobs: Listed[] }).jobs;
+  };
+  const newJob = async (o: Org, title: string, extra: object = {}) => {
+    const res = await o.api.request({ method: 'POST', url: '/jobs', cookie: o.owner.cookie, payload: { title, ...extra } });
+    expect(res.statusCode, res.body).toBe(201);
+    return (JSON.parse(res.body) as { id: string }).id;
+  };
+  const describeJob = (o: Org, id: string) =>
+    o.api.request({
+      method: 'POST',
+      url: `/jobs/${id}/jd/text`,
+      cookie: o.owner.cookie,
+      payload: { text: 'Pick and pack orders on the night shift in our Pune warehouse.' },
+    });
+
+  it('names the first unfinished step that stops a test call, as the job page does', async () => {
+    const o = await setupOrg(connected, 'ready-list');
+    const draftAgent = await o.api.request({
+      method: 'POST',
+      url: '/agents',
+      cookie: o.owner.cookie,
+      payload: { name: 'Unpublished', purpose: 'Screen', description: 'calls', agentType: 'hiring' },
+    });
+    const described = await newJob(o, 'Described', { agentId: o.agentId });
+    expect((await describeJob(o, described)).statusCode).toBe(201);
+    const unpublished = await newJob(o, 'Unpublished setup', { agentId: (JSON.parse(draftAgent.body) as { id: string }).id });
+    expect((await describeJob(o, unpublished)).statusCode).toBe(201);
+    const closed = await newJob(o, 'Closed one');
+    await o.api.request({ method: 'PATCH', url: `/jobs/${closed}`, cookie: o.owner.cookie, payload: { status: 'closed' } });
+
+    const jobs = Object.fromEntries((await list(o)).map((j) => [j.title, j]));
+    expect(jobs['Picker']?.setupNext).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
+    expect(jobs['Described']?.setupNext).toBeNull();
+    expect(jobs['Unpublished setup']?.setupNext).toEqual({ label: 'Finish setting up the call', href: '/jobs/{job}/setup' });
+    expect(jobs['Closed one']?.setupNext).toBeNull();
+    // The same answer as each job's own readiness.
+    for (const j of Object.values(jobs).filter((x) => x.status !== 'closed')) {
+      const own = (await get(o, o.owner, j.id)).body;
+      const gap = own?.steps.find((s) => !s.done && s.blocks === 'test' && s.action)?.action ?? null;
+      expect(j.setupNext, j.title).toEqual(gap);
+    }
+  });
+
+  it('is the same for a viewer who cannot read people, and leaks no names', async () => {
+    const o = await setupOrg(connected, 'ready-list-viewer');
+    const viewer = await join(o, 'viewer');
+    await addPerson(o, 'Secret Name');
+    const text = JSON.stringify(await list(o, viewer));
+    expect(text).not.toContain('Secret Name');
+    expect((await list(o, viewer))[0]?.setupNext).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
+  });
+});
+
 describe('the viewer context', () => {
   it('a member without candidates.read sees no people step and no names', async () => {
     const manager = await join(on, 'knowledge_manager');

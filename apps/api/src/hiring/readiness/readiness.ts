@@ -34,6 +34,24 @@ export interface ReadinessStep {
    * `action` replaces the step's own when this state needs a different next move.
    */
   check(job: JobRow, ctx: ViewerContext): Promise<StepResult>;
+  /**
+   * The same answers for many jobs in one pass (a list of jobs). A step that reads the database
+   * provides it, so the list costs one query however many jobs it has; a step that only looks at
+   * the job row needs none and is checked job by job. It must agree with `check` for each job.
+   */
+  checkMany?(jobs: readonly JobRow[], ctx: ViewerContext): Promise<ReadonlyMap<string, StepResult>>;
+}
+
+/** A step that answers for many jobs in one pass, and for one job through that same pass. */
+export function batched(
+  many: (jobs: readonly JobRow[], ctx: ViewerContext) => Promise<ReadonlyMap<string, StepResult>>,
+): Pick<ReadinessStep, 'check' | 'checkMany'> {
+  return {
+    checkMany: many,
+    async check(job, ctx) {
+      return (await many([job], ctx)).get(job.id) ?? { done: false };
+    },
+  };
 }
 
 export interface StepResult {
@@ -75,20 +93,35 @@ export async function runSteps(
   steps: readonly ReadinessStep[],
   ctx: ViewerContext,
 ): Promise<EvaluatedStep[]> {
+  return (await runStepsForJobs([job], steps, ctx)).get(job.id) ?? [];
+}
+
+/** runSteps for many jobs: each step reads once for all of them where it can (`checkMany`). */
+export async function runStepsForJobs(
+  jobs: readonly JobRow[],
+  steps: readonly ReadinessStep[],
+  ctx: ViewerContext,
+): Promise<Map<string, EvaluatedStep[]>> {
   const ordered = [...steps].sort((a, b) => a.order - b.order);
-  const out: EvaluatedStep[] = [];
+  const out = new Map<string, EvaluatedStep[]>(jobs.map((j) => [j.id, []]));
+  if (jobs.length === 0) return out;
   for (const step of ordered) {
     const visible = !step.anyPermission || step.anyPermission.some((p) => ctx.permissions.has(p));
     // A step that blocks nothing and is hidden is never run: it must not touch data the viewer can't read.
     if (!visible && step.blocks === null) continue;
-    const r = await step.check(job, ctx);
-    out.push({
-      step,
-      visible,
-      done: r.done,
-      ...(r.detail ? { detail: r.detail } : {}),
-      ...(r.action ? { action: r.action } : {}),
-    });
+    const results = step.checkMany
+      ? await step.checkMany(jobs, ctx)
+      : new Map(await Promise.all(jobs.map(async (j) => [j.id, await step.check(j, ctx)] as const)));
+    for (const job of jobs) {
+      const r = results.get(job.id) ?? { done: false };
+      out.get(job.id)!.push({
+        step,
+        visible,
+        done: r.done,
+        ...(r.detail ? { detail: r.detail } : {}),
+        ...(r.action ? { action: r.action } : {}),
+      });
+    }
   }
   return out;
 }
@@ -113,4 +146,13 @@ export function toReadiness(evaluated: readonly EvaluatedStep[]): JobReadiness {
     canTestCall: open.every((e) => e.step.blocks !== 'test'),
     canCallForReal: open.every((e) => e.step.blocks === null),
   };
+}
+
+/**
+ * The first unfinished step that stops a test call, as the one thing to do next in Set up (what a
+ * job card's Next line says when setup isn't done). null when test calls can start.
+ */
+export function setupGap(r: JobReadiness): { label: string; href: string } | null {
+  const step = r.steps.find((s) => !s.done && s.blocks === 'test' && s.action);
+  return step?.action ? { ...step.action } : null;
 }

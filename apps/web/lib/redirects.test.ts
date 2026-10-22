@@ -16,6 +16,14 @@ describe('staticRedirects', () => {
     expect(staticRedirects().every((r) => r.permanent === false)).toBe(true);
   });
 
+  it('sends /calls to People, and /calls?candidateId= to that person', () => {
+    const calls = staticRedirects().filter((r) => r.source === '/calls');
+    // The person's rule comes first, so it wins over the plain one.
+    expect(calls[0]).toMatchObject({ destination: '/people/:id', has: [{ type: 'query', key: 'candidateId', value: '(?<id>.+)' }] });
+    expect(calls[1]).toMatchObject({ destination: '/people' });
+    expect(calls[1]).not.toHaveProperty('has');
+  });
+
   it('sends every old /settings?section= link to its page, and bare /settings to Company', () => {
     const settings = staticRedirects().filter((r) => r.source === '/settings');
     for (const [legacy, slug] of Object.entries(LEGACY_SECTION)) {

@@ -8,6 +8,8 @@ import { ApiError } from '../src/errors.js';
 import type { JobRow } from '../src/hiring/jobs.service.js';
 import {
   runSteps,
+  runStepsForJobs,
+  setupGap,
   toReadiness,
   type Blocks,
   type ReadinessStep,
@@ -158,8 +160,8 @@ describe('the viewer context', () => {
 });
 
 describe('the description step', () => {
-  const files = (readyDocs: number, pendingDocs: number) => ({
-    listKnowledge: async () => [{ id: 's', name: 'n', readyDocs, pendingDocs, failedDocs: 0 }],
+  const files = (ready: number, pending: number) => ({
+    docCounts: async (_ctx: ViewerContext, ids: readonly string[]) => new Map(ids.map((id) => [id, { ready, pending }])),
   });
   const check = (j: Partial<JobRow>, jobs = files(0, 0)) =>
     descriptionStep(jobs).check({ ...job, ...j } as JobRow, viewer());
@@ -177,6 +179,71 @@ describe('the description step', () => {
       detail: 'Your file is still being read.',
       action: { label: 'Finish setting up the call', href: '/jobs/{job}/setup' },
     });
+  });
+});
+
+describe('many jobs at once', () => {
+  const jobs = Array.from({ length: 30 }, (_, i) => ({ ...job, id: `j${i}` }) as unknown as JobRow);
+
+  it('asks a batching step once for every job, not once per job', async () => {
+    let calls = 0;
+    const batched = step('people', 10, null, true, {
+      checkMany: async (list) => {
+        calls += 1;
+        return new Map(list.map((j) => [j.id, { done: j.id !== 'j3' }]));
+      },
+    });
+    const out = await runStepsForJobs(jobs, [batched], viewer());
+    expect(calls).toBe(1);
+    expect(out.size).toBe(30);
+    expect(out.get('j3')?.[0]?.done).toBe(false);
+    expect(out.get('j4')?.[0]?.done).toBe(true);
+  });
+
+  it('a step that only checks one job still works, once per job', async () => {
+    let calls = 0;
+    const single = step('a', 10, 'test', true, {
+      check: async () => {
+        calls += 1;
+        return { done: true };
+      },
+    });
+    const out = await runStepsForJobs(jobs, [single], viewer());
+    expect(calls).toBe(30);
+    expect([...out.values()].every((steps) => steps[0]?.done)).toBe(true);
+  });
+
+  it('gives each job the same answer as checking it alone', async () => {
+    const mixed = [
+      step('desc', 10, 'test', true, { checkMany: async (list) => new Map(list.map((j) => [j.id, { done: j.id === 'j0' }])) }),
+      step('number', 20, 'phone', false),
+    ];
+    const many = await runStepsForJobs(jobs.slice(0, 3), mixed, viewer());
+    for (const j of jobs.slice(0, 3)) {
+      const alone = await runSteps(j, mixed, viewer());
+      expect(many.get(j.id)).toEqual(alone);
+    }
+  });
+
+  it('never runs a hidden step that blocks nothing, for any job', async () => {
+    let ran = 0;
+    const hidden = step('people', 30, null, false, {
+      anyPermission: ['candidates.read'],
+      checkMany: async () => {
+        ran += 1;
+        return new Map();
+      },
+    });
+    await runStepsForJobs(jobs, [hidden], viewer('jobs.read'));
+    expect(ran).toBe(0);
+  });
+
+  it('setupGap is the first unfinished step that stops a test call', async () => {
+    const r = toReadiness(
+      await runSteps(job, [step('people', 5, null, false), step('desc', 10, 'test', false), step('number', 20, 'phone', false)], viewer()),
+    );
+    expect(setupGap(r)).toEqual({ label: 'Do desc', href: '/jobs/{job}/desc' });
+    expect(setupGap(toReadiness(await runSteps(job, [step('desc', 10, 'test', true)], viewer())))).toBeNull();
   });
 });
 

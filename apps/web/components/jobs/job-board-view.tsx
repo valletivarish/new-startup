@@ -15,16 +15,13 @@ import { CircleAlert, CircleCheck, Lock, SearchX, type LucideIcon } from 'lucide
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { useTelephony } from '../../features/telephony/use-telephony';
-import { toast } from 'sonner';
 import { AppShell } from '@/components/AppShell';
 import { AddPeople, sourceTag } from '@/features/sources';
 import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
 import { getZohoStatus } from '@/lib/connected-systems';
-import {
-  CandidateDetailSheet,
-  type CandidateLiveOutbound,
-  type CandidateSheetTab,
-} from '@/components/candidates/CandidateDetailSheet';
+import { CandidateDetailSheet, type CandidateSheetTab } from '@/components/candidates/CandidateDetailSheet';
+import { saveDecisions, type Decision } from '@/components/candidates/save-decisions';
+import { defaultSheetTab, usePersonPanel } from '@/components/candidates/use-person-panel';
 import {
   decisionDone,
   decisionLabel,
@@ -52,22 +49,13 @@ import { PageMain } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRecord, useHeldLoading } from '@/components/ui/skeleton';
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
-import { SHEET_TOASTER, toastUndo } from '@/components/ui/toaster';
 import {
   ApiClientError,
-  bulkUpdateJobCandidateStatus,
-  formatApiError,
-  getAgent,
   getJob,
-  listCandidateStageHistory,
   listJobCandidates,
   listJobKnowledge,
   me,
-  reconcileVoiceSession,
-  startOutboundCall,
-  updateCandidate,
   type CandidateStage,
-  type CandidateStageHistoryEvent,
   type FitLane,
   type FitTotals,
   type Job,
@@ -95,12 +83,6 @@ import {
 } from './people-filters';
 
 const PEOPLE_PAGE_SIZE = 40;
-type Decision = {
-  candidateId: string;
-  status: CandidateStage;
-  previous: CandidateStage;
-  name: string;
-};
 
 const CALL_FILTERS: { value: CallFilter; label: string }[] = [
   { value: 'all', label: 'Any call status' },
@@ -190,19 +172,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState<unknown>(null);
   const [listBusy, setListBusy] = useState(false);
-  // null until the agent's status is in, 'unknown' when it couldn't be read: never a guessed state.
-  const [agentPublished, setAgentPublished] = useState<boolean | 'unknown' | null>(null);
   const [docsPreparing, setDocsPreparing] = useState(false);
-  const [callNoticeByCandidate, setCallNoticeByCandidate] = useState<Record<string, { kind: 'ok' | 'err'; text: string }>>(
-    {},
-  );
-  const [screenCandidate, setScreenCandidate] = useState<{
-    id: string;
-    fullName: string;
-  } | null>(null);
-  const [phoneDrafts, setPhoneDrafts] = useState<Record<string, string>>({});
-  const [savingPhoneId, setSavingPhoneId] = useState<string | null>(null);
-  const [callingCandidateId, setCallingCandidateId] = useState<string | null>(null);
   const [listCursor, setListCursor] = useState(0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [peoplePage, setPeoplePage] = useState(0);
@@ -219,11 +189,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [pendingBulkStatus, setPendingBulkStatus] = useState<CandidateStage | null>(null);
   const [bulkConfirmText, setBulkConfirmText] = useState('');
-  const [sheetStageReason, setSheetStageReason] = useState('');
   const [bulkStageReason, setBulkStageReason] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [stageHistory, setStageHistory] = useState<CandidateStageHistoryEvent[]>([]);
-  const [stageHistoryLoading, setStageHistoryLoading] = useState(false);
   const [peopleQuery, setPeopleQuery] = useState('');
   const [peopleQueryDraft, setPeopleQueryDraft] = useState('');
   const [callFilter, setCallFilter] = useState<CallFilter>(defaultCall);
@@ -233,12 +200,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const fitParam = searchParams.get('fit') ?? searchParams.get('lane');
   const fitFilter: FitLane | 'all' = isFitLane(fitParam) ? fitParam : 'all';
   const tabParam = searchParams.get('tab');
-  // null: the tab follows the candidate (results once called, else calling).
-  const [sheetTab, setSheetTab] = useState<CandidateSheetTab | null>(
-    tabParam === 'results' || tabParam === 'screen' || tabParam === 'overview' ? tabParam : null,
-  );
-  const [liveOutboundByCandidate, setLiveOutboundByCandidate] = useState<Record<string, CandidateLiveOutbound>>({});
-  const outboundInFlight = useRef<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
   const listSeq = useRef(0);
 
@@ -261,6 +222,21 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     void queryClient.invalidateQueries({ queryKey: homeQueryKey });
     void queryClient.invalidateQueries({ queryKey: hiringPeopleQueryKey });
   }, [queryClient]);
+
+  // The open person: calling, phone number, decision and history, as on the person's own page.
+  const panel = usePersonPanel({
+    jobId,
+    job,
+    can,
+    canScreen,
+    candidateId: selectedCandidateId,
+    initialTab: tabParam === 'results' || tabParam === 'screen' || tabParam === 'overview' ? tabParam : null,
+    rowOf: (id) => assignments.find((a) => a.candidateId === id),
+    applyStatuses: applyCandidateStatuses,
+    touch: touchElsewhere,
+    refresh: () => refreshList(),
+  });
+  const { sheetTab, setSheetTab } = panel;
 
   function setPipelineFilter(key: StageFilter) {
     setUrlFilter('stage', key);
@@ -295,13 +271,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     router.replace(`${basePath}${qs ? `?${qs}` : ''}`, { scroll: false });
   }
 
-  function defaultTab(row: JobCandidateAssignment | undefined): CandidateSheetTab {
-    const called = row?.callStatus === 'completed' || row?.callStatus === 'failed' || row?.callStatus === 'calling';
-    return called ? 'results' : canScreen ? 'screen' : 'overview';
-  }
 
   function openCandidate(candidateId: string, opts?: { tab?: CandidateSheetTab }) {
-    setSheetTab(opts?.tab ?? defaultTab(assignments.find((a) => a.candidateId === candidateId)));
+    setSheetTab(opts?.tab ?? defaultSheetTab(assignments.find((a) => a.candidateId === candidateId), canScreen));
     const q = new URLSearchParams(searchParams.toString());
     q.set('c', toPublicId(candidateId));
     // The tab is state from here on; a stale ?tab= would override the next candidate's.
@@ -329,13 +301,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     return pagedAssignments.findIndex((a) => a.candidateId === selectedCandidateId);
   }, [pagedAssignments, selectedCandidateId]);
 
-  // A test call or a dial in flight holds the sheet on this candidate.
-  const sheetBusy =
-    Boolean(selectedCandidateId) &&
-    (callingCandidateId === selectedCandidateId || screenCandidate?.id === selectedCandidateId);
-
   function goRelativeCandidate(delta: number) {
-    if (pagedAssignments.length === 0 || sheetBusy) return;
+    if (pagedAssignments.length === 0 || panel.busy) return;
     const from = selectedVisibleIndex >= 0 ? selectedVisibleIndex : listCursor;
     const nextIdx = Math.min(Math.max(from + delta, 0), pagedAssignments.length - 1);
     const next = pagedAssignments[nextIdx];
@@ -421,29 +388,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-
-  async function refreshStageHistory(candidateId: string) {
-    setStageHistoryLoading(true);
-    try {
-      const { events } = await listCandidateStageHistory(jobId, candidateId);
-      setStageHistory(events);
-    } catch {
-      setStageHistory([]);
-    } finally {
-      setStageHistoryLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    // A reason typed for one candidate never rides along to the next.
-    setSheetStageReason('');
-    if (!selectedCandidateId) {
-      setStageHistory([]);
-      return;
-    }
-    void refreshStageHistory(selectedCandidateId);
-    // Runs per candidate only; refreshStageHistory reads nothing else that changes.
-  }, [selectedCandidateId, jobId]);
 
   const reloadJobKnowledge = useCallback(async () => {
     try {
@@ -549,159 +493,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   }, [searchParams, selectedCandidateId]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function loadAgent() {
-      if (!job?.agentId) {
-        if (!cancelled) setAgentPublished(false);
-        return;
-      }
-      try {
-        const agent = await getAgent(job.agentId);
-        if (!cancelled) setAgentPublished(agent.status === 'published');
-      } catch {
-        if (!cancelled) setAgentPublished('unknown');
-      }
-    }
-    void loadAgent();
-    return () => {
-      cancelled = true;
-    };
-  }, [job?.agentId]);
-
-  useEffect(() => {
     if (!docsPreparing) return;
     const id = window.setInterval(() => void reloadJobKnowledge(), 3000);
     return () => window.clearInterval(id);
   }, [docsPreparing, reloadJobKnowledge]);
-
-  const hasLiveOutbound = Object.values(liveOutboundByCandidate).some(
-    (s) => s.status === 'pending' || s.status === 'active',
-  );
-  const liveOutboundRef = useRef(liveOutboundByCandidate);
-  liveOutboundRef.current = liveOutboundByCandidate;
-  const refreshListRef = useRef(refreshList);
-  refreshListRef.current = refreshList;
-
-  // Calls placed from here: poll each until it ends, then refresh the rows' tags.
-  useEffect(() => {
-    if (!hasLiveOutbound) return;
-    let cancelled = false;
-
-    async function pollLive() {
-      const entries = Object.entries(liveOutboundRef.current).filter(
-        ([, s]) => s.status === 'pending' || s.status === 'active',
-      );
-      if (entries.length === 0) return;
-      let anyTerminal = false;
-      for (const [candidateId, live] of entries) {
-        try {
-          const { voiceSession } = await reconcileVoiceSession(live.agentId, live.voiceSessionId);
-          if (cancelled) return;
-          setLiveOutboundByCandidate((prev) => {
-            const cur = prev[candidateId];
-            if (!cur || cur.voiceSessionId !== live.voiceSessionId) return prev;
-            return {
-              ...prev,
-              [candidateId]: {
-                ...cur,
-                status: voiceSession.status,
-                startedAt: voiceSession.startedAt ?? cur.startedAt,
-                failureReason: voiceSession.failureReason ?? null,
-              },
-            };
-          });
-          if (voiceSession.status === 'ended' || voiceSession.status === 'failed') anyTerminal = true;
-        } catch {
-          // Keep the last known status; the next tick retries.
-        }
-      }
-      if (!cancelled && anyTerminal) {
-        touchElsewhere();
-        await refreshListRef.current();
-      }
-    }
-
-    void pollLive();
-    const id = window.setInterval(() => void pollLive(), 4000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [hasLiveOutbound, jobId, touchElsewhere]);
-
-  async function onOutbound(candidateId: string) {
-    if (outboundInFlight.current.has(candidateId)) return;
-    if (!job?.agentId) {
-      setCallNoticeByCandidate((prev) => ({
-        ...prev,
-        [candidateId]: {
-          kind: 'err',
-          text: 'This job has no call setup yet. Add one in Set up, then call.',
-        },
-      }));
-      return;
-    }
-    outboundInFlight.current.add(candidateId);
-    setCallingCandidateId(candidateId);
-    setCallNoticeByCandidate((prev) => {
-      const next = { ...prev };
-      delete next[candidateId];
-      return next;
-    });
-    setLiveOutboundByCandidate((prev) => {
-      const next = { ...prev };
-      delete next[candidateId];
-      return next;
-    });
-    try {
-      const result = await startOutboundCall(jobId, candidateId);
-      setLiveOutboundByCandidate((prev) => ({
-        ...prev,
-        [candidateId]: {
-          voiceSessionId: result.voiceSessionId,
-          agentId: job.agentId!,
-          status: result.voiceSession?.status ?? 'pending',
-          // Until the first poll brings the call's own start time.
-          startedAt: new Date().toISOString(),
-        },
-      }));
-      touchElsewhere();
-      await refreshList();
-    } catch (e) {
-      setCallNoticeByCandidate((prev) => ({
-        ...prev,
-        [candidateId]: {
-          kind: 'err',
-          text: formatApiError(e, 'Couldn’t start the call. Try again in a moment.'),
-        },
-      }));
-    } finally {
-      outboundInFlight.current.delete(candidateId);
-      setCallingCandidateId(null);
-    }
-  }
-
-  async function onSavePhone(candidateId: string) {
-    const phone = (phoneDrafts[candidateId] ?? '').trim() || null;
-    setSavingPhoneId(candidateId);
-    try {
-      await updateCandidate(candidateId, { phone });
-      await refreshList();
-      setPhoneDrafts((prev) => {
-        const next = { ...prev };
-        delete next[candidateId];
-        return next;
-      });
-      toast.success(phone ? 'Mobile number saved' : 'Mobile number removed', {
-        toasterId: SHEET_TOASTER,
-      });
-    } catch (e) {
-      const m = toUserMessage(e, 'save the mobile number');
-      toast.error(m.title, { description: m.detail, toasterId: SHEET_TOASTER });
-    } finally {
-      setSavingPhoneId(null);
-    }
-  }
 
   /** Saves decisions with an Undo toast. False when they didn't save (the rows go back). */
   async function applyCandidateStatuses(
@@ -713,85 +508,30 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     if (updates.length === 0) return true;
     const moves = updates.map((u) => ({ from: u.previous, to: u.status }));
     const back = updates.map((u) => ({ from: u.status, to: u.previous }));
-    const setStatuses = (statuses: { candidateId: string; status: CandidateStage }[]) =>
-      setAssignments((prev) =>
-        prev.map((row) => {
-          const hit = statuses.find((u) => u.candidateId === row.candidateId);
-          return hit ? { ...row, status: hit.status } : row;
-        }),
-      );
-    setStatuses(updates);
-    setPipelineTotals((t) => moveTotals(t, moves));
     const touchesOpen = Boolean(selectedCandidateId && updates.some((u) => u.candidateId === selectedCandidateId));
-    try {
-      await bulkUpdateJobCandidateStatus(
-        jobId,
-        updates.map((u) => ({ candidateId: u.candidateId, status: u.status })),
-        reason,
-      );
-    } catch (e) {
-      setStatuses(
-        updates.map((u) => ({
-          candidateId: u.candidateId,
-          status: u.previous,
-        })),
-      );
-      setPipelineTotals((t) => moveTotals(t, back));
-      const m = toUserMessage(e, 'save that decision');
-      toast.error(m.title, { description: m.detail, toasterId });
-      return false;
-    }
-    touchElsewhere();
-    if (touchesOpen && selectedCandidateId) void refreshStageHistory(selectedCandidateId);
-    toastUndo(
+    return saveDecisions({
+      jobId,
+      updates,
       message,
-      () => {
-        void (async () => {
-          setStatuses(
-            updates.map((u) => ({
-              candidateId: u.candidateId,
-              status: u.previous,
-            })),
-          );
-          setPipelineTotals((t) => moveTotals(t, back));
-          try {
-            await bulkUpdateJobCandidateStatus(
-              jobId,
-              updates.map((u) => ({
-                candidateId: u.candidateId,
-                status: u.previous,
-              })),
-              'Undone',
-            );
-            toast.success('Change undone', { toasterId });
-            touchElsewhere();
-            if (touchesOpen && selectedCandidateId) void refreshStageHistory(selectedCandidateId);
-          } catch {
-            // The decision still stands on the server: show it again.
-            void refreshList();
-            toast.error('Couldn’t undo that', {
-              description: 'Refresh the page, then try again.',
-              toasterId,
-            });
-          }
-        })();
+      reason,
+      toasterId,
+      show: (state) => {
+        const decided = state === 'decided';
+        const statuses = updates.map((u) => ({ candidateId: u.candidateId, status: decided ? u.status : u.previous }));
+        setAssignments((prev) =>
+          prev.map((row) => {
+            const hit = statuses.find((u) => u.candidateId === row.candidateId);
+            return hit ? { ...row, status: hit.status } : row;
+          }),
+        );
+        setPipelineTotals((t) => moveTotals(t, decided ? moves : back));
       },
-      { toasterId },
-    );
-    return true;
-  }
-
-  async function onAssignmentStatusChange(candidateId: string, status: CandidateStage) {
-    const row = assignments.find((a) => a.candidateId === candidateId);
-    if (!row || !isStage(row.status) || row.status === status) return;
-    const name = row.candidate.fullName;
-    const saved = await applyCandidateStatuses(
-      [{ candidateId, status, previous: row.status, name }],
-      decisionDone(status, name),
-      sheetStageReason,
-      SHEET_TOASTER,
-    );
-    if (saved) setSheetStageReason('');
+      onSaved: () => {
+        touchElsewhere();
+        if (touchesOpen && selectedCandidateId) void panel.refreshStageHistory(selectedCandidateId);
+      },
+      onUndoFailed: () => void refreshList(),
+    });
   }
 
   async function bulkStatus(status: CandidateStage) {
@@ -900,6 +640,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       : 'Add must-ask questions in Set up, so every call covers them.';
 
   let readiness: ReactNode;
+  const { agentPublished } = panel;
   if (job.agentId && agentPublished === null) {
     readiness = (
       <span
@@ -1498,32 +1239,15 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             row={shownRow}
             job={job}
             jobId={jobId}
-            sheetTab={sheetTab ?? defaultTab(shownRow)}
+            {...panel.sheet}
+            sheetTab={sheetTab ?? defaultSheetTab(shownRow, canScreen)}
             setSheetTab={setSheetTab}
-            can={can}
-            canScreen={canScreen}
             selectedVisibleIndex={selectedVisibleIndex}
             visibleCount={pagedAssignments.length}
             goRelativeCandidate={goRelativeCandidate}
             closeCandidate={closeCandidate}
-            sheetStageReason={sheetStageReason}
-            setSheetStageReason={setSheetStageReason}
-            onAssignmentStatusChange={onAssignmentStatusChange}
-            stageHistory={stageHistory}
-            stageHistoryLoading={stageHistoryLoading}
-            phoneDrafts={phoneDrafts}
-            setPhoneDrafts={setPhoneDrafts}
-            savingPhoneId={savingPhoneId}
-            onSavePhone={onSavePhone}
-            callNotice={callNoticeByCandidate[shownRow.candidateId]}
-            callingCandidateId={callingCandidateId}
-            liveOutbound={liveOutboundByCandidate[shownRow.candidateId]}
-            onOutbound={onOutbound}
-            agentPublished={agentPublished === true}
-            outboundPhone={outboundPhone}
-            screenCandidate={screenCandidate}
-            setScreenCandidate={setScreenCandidate}
-            showCallHistoryLink={searchParams.get('history') === '1'}
+            callNotice={panel.callNoticeFor(shownRow.candidateId)}
+            liveOutbound={panel.liveOutboundFor(shownRow.candidateId)}
             onCloseAutoFocus={(event) => {
               // Back to this candidate's row, wherever J and K left the sheet.
               const i = pagedAssignments.findIndex((a) => a.candidateId === shownRow.candidateId);

@@ -13,7 +13,7 @@ import type { JobQueue } from './jobs/queue.js';
 import type { NotificationProvider, ObjectStorage } from '@platform/providers';
 import type { Logger } from 'pino';
 
-import { runtimeLimitsFrom, type Env } from './config.js';
+import type { Env } from './config.js';
 import type { BetterAuthInstance } from './auth/better-auth.js';
 import { createAuthContextService } from './authz/auth-context.js';
 import { AuthzGuard } from './authz/authz.guard.js';
@@ -24,10 +24,7 @@ import { createMembersService } from './organizations/members.service.js';
 import { createInvitationsService } from './organizations/invitations.service.js';
 import { createAgentsService } from './agents/agents.service.js';
 import { createSessionsService } from './agents/sessions.service.js';
-import { createAgentRuntime } from './agents/runtime.js';
 import { createKnowledgeService } from './knowledge/knowledge.service.js';
-import { createKnowledgeRetriever } from './knowledge/retriever.js';
-import { createDeterministicEmbeddingProvider } from './knowledge/deterministic-embedding-provider.js';
 import { createObjectStorage } from './knowledge/create-object-storage.js';
 import { createDocumentProcessor } from './knowledge/processor.js';
 import { createChunker } from './knowledge/chunker.js';
@@ -50,10 +47,8 @@ import {
 } from './tokens.js';
 import {
   AGENTS_SERVICE,
-  AGENT_RUNTIME,
   INTELLIGENCE_ORCHESTRATOR,
   INTELLIGENCE_PROVIDER,
-  KNOWLEDGE_RETRIEVER,
   KNOWLEDGE_SERVICE,
   OBJECT_STORAGE,
   SESSIONS_SERVICE,
@@ -118,6 +113,7 @@ import { createOwnLoopService } from './providers/own-loop/own-loop.service.js';
 import { InternalVoiceController } from './providers/own-loop/internal-voice.controller.js';
 import { CandidatesController } from './hiring/candidates.controller.js';
 import { HiringSummaryController } from './hiring/summary.controller.js';
+import { PeopleController } from './hiring/people.controller.js';
 import { createVoiceSessionAdapter, createStubVoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { createVoiceSessionService } from './providers/elevenlabs/voice-session.service.js';
 import { createJobsService } from './hiring/jobs.service.js';
@@ -227,6 +223,7 @@ export class AppModule {
         ReadinessController,
         CandidatesController,
         HiringSummaryController,
+        PeopleController,
         AdminCostsController,
         InternalVoiceController,
         ExotelWebhookController,
@@ -354,34 +351,6 @@ export class AppModule {
           ) => createIntelligenceOrchestrator(provider, executor),
         },
         {
-          // The runtime loop is unchanged from Phase 2. Intelligence and
-          // tools are collaborators it delegates to — the event lifecycle,
-          // ordering, idempotency and version pinning are untouched.
-          provide: AGENT_RUNTIME,
-          inject: [
-            SESSIONS_SERVICE,
-            KNOWLEDGE_RETRIEVER,
-            INTELLIGENCE_ORCHESTRATOR,
-            TOOL_REGISTRY,
-            AUDIT_SERVICE,
-          ],
-          useFactory: (
-            sessions: ReturnType<typeof createSessionsService>,
-            retriever: ReturnType<typeof createKnowledgeRetriever>,
-            intelligence: ReturnType<typeof createIntelligenceOrchestrator>,
-            tools: ReturnType<typeof createToolRegistry>,
-            audit: ReturnType<typeof createAuditService>,
-          ) =>
-            createAgentRuntime(deps.database, sessions, {
-              retriever,
-              intelligence,
-              tools,
-              limits: runtimeLimitsFrom(deps.env),
-              audit,
-              logger: deps.logger,
-            }),
-        },
-        {
           provide: OBJECT_STORAGE,
           useFactory: () => createObjectStorage(deps.env),
         },
@@ -396,7 +365,6 @@ export class AppModule {
             // this is never invoked; when one is not, documents still index.
             const processInline = createDocumentProcessor({
               database: deps.database,
-              embeddings: createDeterministicEmbeddingProvider(),
               chunker: createChunker(),
               storage,
               logger: deps.logger,
@@ -419,18 +387,6 @@ export class AppModule {
               processInline,
             );
           },
-        },
-        {
-          // No embedding provider is selected (ADR-006 condition); the
-          // deterministic one implements the same interface so retrieval is
-          // real and testable without embedding a vendor choice.
-          provide: KNOWLEDGE_RETRIEVER,
-          useFactory: () =>
-            createKnowledgeRetriever(
-              deps.database,
-              createDeterministicEmbeddingProvider(),
-              deps.logger,
-            ),
         },
         { provide: APP_GUARD, useClass: AuthzGuard },
         // MVP-01 ElevenLabs browser-voice
@@ -577,11 +533,9 @@ export class AppModule {
         {
           // Every readiness step, collected in one list: a new check adds a file and a line there.
           provide: READINESS_STEPS,
-          inject: [JOBS_SERVICE, VOICE_SESSION_SERVICE],
-          useFactory: (
-            jobs: ReturnType<typeof createJobsService>,
-            voice: ReturnType<typeof createVoiceSessionService>,
-          ) => createReadinessSteps({ database: deps.database, jobs, voice }),
+          inject: [VOICE_SESSION_SERVICE],
+          useFactory: (voice: ReturnType<typeof createVoiceSessionService>) =>
+            createReadinessSteps({ database: deps.database, voice }),
         },
         {
           provide: READINESS_SERVICE,

@@ -15,13 +15,13 @@ import {
   appDatabase,
   expectDatabaseRejection,
   expectRlsDenied,
+  superDatabase,
 } from './setup/fixtures.js';
 import { publishedAgent, type AgentWorld } from './setup/agent-fixtures.js';
 import {
   grantTool,
   installTools,
   startSessionAs,
-  turn,
   type CatalogueTool,
 } from './setup/tool-fixtures.js';
 
@@ -44,7 +44,16 @@ beforeAll(async () => {
 
   await grantTool(api, orgA, (toolsA.get('test_echo') as CatalogueTool).id);
   sessionA = await startSessionAs(api, orgA.owner, orgA.agentId);
-  await turn(api, orgA.owner, sessionA, 'echo [[tool:test_echo:{"value":"a"}]]');
+  // An execution record to test the table's rules against (nothing in the product writes one now).
+  const su = superDatabase();
+  try {
+    await su.db.execute(sql`
+      insert into tool_executions (organization_id, session_id, tool_name, call_id, status)
+      values (${orgA.organizationId}, ${sessionA}, 'test_echo', 'seed', 'completed')
+    `);
+  } finally {
+    await su.close();
+  }
 }, 180_000);
 
 afterAll(async () => {
@@ -190,7 +199,7 @@ describe('the execution record is append-only', () => {
       `),
     );
     const id = existing[0]?.id;
-    expect(id, 'the setup turn should have recorded an execution').toBeTruthy();
+    expect(id, 'the seeded execution should exist').toBeTruthy();
 
     await expectDatabaseRejection(
       () =>
@@ -209,20 +218,5 @@ describe('the execution record is append-only', () => {
         ),
       /permission denied/i,
     );
-  });
-
-  it('a denial is recorded, not just a success', async () => {
-    // The evidence that authorization did its job has to survive too.
-    const sessionB = await startSessionAs(api, orgB.owner, orgB.agentId);
-    await turn(api, orgB.owner, sessionB, 'run [[tool:test_echo:{"value":"x"}]]');
-
-    const rows = await withTenantContext(db.db, contextOf(orgB), async (tx) =>
-      tx.execute<{ status: string; denial_reason: string | null }>(sql`
-        select status, denial_reason from tool_executions
-        where session_id = ${sessionB} and organization_id = ${orgB.organizationId}
-      `),
-    );
-    expect(rows[0]?.status).toBe('denied');
-    expect(rows[0]?.denial_reason).toBe('not_granted_to_agent');
   });
 });

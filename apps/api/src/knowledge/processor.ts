@@ -22,7 +22,6 @@
 import { sql, withTenantContext, type Database } from '@platform/db';
 import type {
   Chunker,
-  EmbeddingProvider,
   ObjectStorage,
 } from '@platform/providers';
 import type { Logger } from 'pino';
@@ -45,12 +44,9 @@ export interface ProcessResult {
 /** Chunk sizing. Conservative defaults; tune with real corpora, not guesses. */
 const TARGET_CHARS = 1200;
 const OVERLAP_CHARS = 150;
-/** Bounded batches so a large document cannot build one enormous request. */
-const EMBED_BATCH = 32;
 
 export interface DocumentProcessorDeps {
   readonly database: Database;
-  readonly embeddings: EmbeddingProvider;
   readonly chunker: Chunker;
   /** Content is fetched by opaque key — the provider stays swappable. */
   readonly storage: ObjectStorage;
@@ -65,7 +61,7 @@ export interface DocumentProcessorDeps {
 }
 
 export function createDocumentProcessor(deps: DocumentProcessorDeps) {
-  const { database, embeddings, chunker, storage, logger, onAudit } = deps;
+  const { database, chunker, storage, logger, onAudit } = deps;
 
   return async function processDocument(
     job: ProcessDocumentJob,
@@ -184,21 +180,7 @@ export function createDocumentProcessor(deps: DocumentProcessorDeps) {
         });
       }
 
-      // ---- 4. Embed, in bounded batches -----------------------------------
-      const vectors: number[][] = [];
-      for (let i = 0; i < chunks.length; i += EMBED_BATCH) {
-        const batch = chunks.slice(i, i + EMBED_BATCH);
-        const result = await embeddings.embed(batch.map((c) => c.content));
-        if (result.vectors.length !== batch.length) {
-          throw Object.assign(
-            new Error('The embedding provider returned an unexpected result'),
-            { category: 'embedding_failed' },
-          );
-        }
-        for (const v of result.vectors) vectors.push([...v]);
-      }
-
-      // ---- 5. Write chunks and flip the pointer, atomically ----------------
+      // ---- 4. Write chunks and flip the pointer, atomically ----------------
       await withTenantContext(database.db, ctx, async (tx) => {
         // Re-check the version INSIDE the write transaction: a re-index that
         // landed while we were embedding must win, not lose to our stale work.
@@ -221,19 +203,14 @@ export function createDocumentProcessor(deps: DocumentProcessorDeps) {
             and document_version = ${job.version}
         `);
 
-        for (const [i, chunk] of chunks.entries()) {
-          const vector = vectors[i];
-          if (!vector) throw new Error('missing embedding for chunk');
+        for (const chunk of chunks) {
           await tx.execute(sql`
             insert into knowledge_chunks
               (organization_id, source_id, document_id, document_version,
-               chunk_index, content, token_estimate, section, embedding,
-               embedding_provider, embedding_dimensions)
+               chunk_index, content, token_estimate, section)
             values (${job.organizationId}, ${claimed.source_id}, ${job.documentId},
                     ${job.version}, ${chunk.index}, ${chunk.content},
-                    ${chunk.tokenEstimate}, ${chunk.section},
-                    ${JSON.stringify(vector)}::vector,
-                    ${embeddings.name}, ${embeddings.dimensions})
+                    ${chunk.tokenEstimate}, ${chunk.section})
           `);
         }
 
@@ -242,7 +219,6 @@ export function createDocumentProcessor(deps: DocumentProcessorDeps) {
           update knowledge_documents
           set status = 'ready',
               indexed_version = ${job.version},
-              indexed_with = ${embeddings.name},
               chunk_count = ${chunks.length},
               failure_reason = null,
               failure_category = null,
@@ -264,7 +240,6 @@ export function createDocumentProcessor(deps: DocumentProcessorDeps) {
         await tx.execute(sql`
           update knowledge_processing_runs
           set status = 'completed', chunk_count = ${chunks.length},
-              embedding_count = ${vectors.length},
               duration_ms = ${Date.now() - startedAt}, finished_at = now()
           where document_id = ${job.documentId}
             and organization_id = ${job.organizationId}

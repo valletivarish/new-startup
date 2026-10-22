@@ -2,34 +2,19 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  ApiClientError,
   getHiringSummary,
-  listAgents,
-  listJobCandidates,
   listJobs,
-  NotAvailableError,
-  type CandidateStage,
+  listPeople,
   type HiringQueueItem,
   type HiringSummary,
   type Job,
-  type JobCandidateAssignment,
   type Me,
+  type PersonListRow,
 } from '../lib/api';
 import { meetsAllFirst } from '../components/candidates/fit';
 
-export interface HiringPerson {
-  candidateId: string;
-  fullName: string;
-  jobId: string;
-  jobTitle: string;
-  status: string;
-  callStatus: string;
-  /** Why the latest call didn't connect, when the backend says. */
-  failureReason?: string | null;
-  phone?: string | null;
-  /** candidates.source: where they came from. */
-  source?: string | null;
-}
+/** A person on a job, as the People page and search list them (GET /people). */
+export type HiringPerson = PersonListRow;
 
 /** Where a job's people stand, by Home's queues. "Not moving forward" counts only toward the total. */
 export interface JobFunnel {
@@ -62,14 +47,6 @@ type Noun = { one: string; many: string };
 const CANDIDATE: Noun = { one: 'candidate', many: 'candidates' };
 const counted = (n: number, noun: Noun) => `${n} ${n === 1 ? noun.one : noun.many}`;
 
-export function filterPeopleByJob<T extends { jobId: string }>(
-  people: readonly T[],
-  jobId: string | 'all',
-): T[] {
-  if (!jobId || jobId === 'all') return [...people];
-  return people.filter((row) => row.jobId === jobId);
-}
-
 /**
  * Jobs list: who is on the job, as a count and the named parts that wait on you. '' when the
  * funnel is unknown (people not loaded, or no permission to read them): never "No candidates
@@ -88,92 +65,48 @@ export function formatJobPeopleSummary(funnel: JobFunnel | undefined, noun: Noun
 }
 
 
+/** People rows fetched at once; with more, the page says so and asks for a search or a job. */
+export const PEOPLE_PAGE_SIZE = 500;
+
 export interface HiringPeopleSnapshot {
   jobs: Job[];
   people: HiringPerson[];
-  funnels: Record<string, JobFunnel>;
+  /** True when more people match than were loaded. */
+  more: boolean;
 }
 
 /**
  * Each job's funnel from the summary: one request however many jobs there are. A job whose
- * people the viewer can't read has none. null: this backend has no summary (older backends);
- * the caller counts from the lists it already loads.
+ * people the viewer can't read has none.
  */
-async function fetchFunnels(): Promise<Record<string, JobFunnel> | null> {
-  try {
-    const { jobs } = await loadSummary();
-    if (!jobs) return null;
-    const funnels: Record<string, JobFunnel> = {};
-    for (const entry of jobs) if (entry.funnel) funnels[entry.jobId] = { notConnected: 0, ...entry.funnel };
-    return funnels;
-  } catch (error) {
-    if (error instanceof NotAvailableError) return null;
-    throw error;
-  }
+async function fetchFunnels(): Promise<Record<string, JobFunnel>> {
+  const { jobs } = await loadSummary();
+  const funnels: Record<string, JobFunnel> = {};
+  for (const entry of jobs ?? []) if (entry.funnel) funnels[entry.jobId] = { notConnected: 0, ...entry.funnel };
+  return funnels;
 }
 
-/** One job's funnel from the summary: exact however many people it has. undefined: not readable, or no summary. */
+/** One job's funnel from the summary: exact however many people it has. undefined: not readable. */
 export async function fetchJobFunnel(jobId: string): Promise<JobFunnel | undefined> {
-  return (await fetchFunnels())?.[jobId];
+  return (await fetchFunnels())[jobId];
 }
 
 /** The jobs list: every job and its funnel in two requests, whether there is one job or a hundred. */
-export async function fetchJobsOverview(): Promise<Pick<HiringPeopleSnapshot, 'jobs' | 'funnels'>> {
-  const [{ jobs }, summaryFunnels] = await Promise.all([listJobs(), fetchFunnels()]);
-  if (summaryFunnels) return { jobs, funnels: summaryFunnels };
-  // Older backend without the summary: count from each open job's list.
-  const { funnels } = await fetchHiringPeople();
+export async function fetchJobsOverview(): Promise<{ jobs: Job[]; funnels: Record<string, JobFunnel> }> {
+  const [{ jobs }, funnels] = await Promise.all([listJobs(), fetchFunnels()]);
   return { jobs, funnels };
 }
 
-export async function fetchHiringPeople(q?: string): Promise<HiringPeopleSnapshot> {
-  const [{ jobs }, summaryFunnels] = await Promise.all([listJobs(), fetchFunnels()]);
-  const openJobs = jobs.filter((j) => j.status !== 'closed');
-  const qTrim = q?.trim() ?? '';
-  const qLower = qTrim.toLowerCase();
-
-  const batches = await Promise.all(
-    openJobs.map(async (job) => {
-      try {
-        const titleHit =
-          qLower.length > 0 && job.title.toLowerCase().includes(qLower);
-        const { candidates } = await listJobCandidates(job.id, {
-          // Job-title hits need the full roster; otherwise search name/mobile on the API.
-          q: titleHit ? undefined : qTrim || undefined,
-        });
-        return { job, candidates };
-      } catch (error) {
-        // No permission to read candidates: the job still lists, its people unknown (no funnel).
-        // Any other failure fails the load, so pages show an error, not "No people yet" (audit H6).
-        if (error instanceof ApiClientError && error.status === 403) return { job, candidates: null };
-        throw error;
-      }
-    }),
-  );
-
-  const people: HiringPerson[] = [];
-  // The summary's funnels cover everyone on the job; counted from rows they'd shrink to a search.
-  const funnels: Record<string, JobFunnel> = summaryFunnels ?? {};
-
-  for (const { job, candidates } of batches) {
-    if (!candidates) continue;
-    if (!summaryFunnels) funnels[job.id] = jobFunnel(candidates);
-    for (const row of candidates) {
-      people.push({
-        candidateId: row.candidateId,
-        fullName: row.candidate.fullName,
-        jobId: job.id,
-        jobTitle: job.title,
-        status: row.status,
-        callStatus: row.callStatus ?? 'not_called',
-        failureReason: row.failureReason ?? null,
-        phone: row.candidate.phone ?? null,
-        source: row.candidate.source ?? null,
-      });
-    }
-  }
-
-  return { jobs, people, funnels };
+/**
+ * The People page and search: the jobs and the people on the open ones, two requests however many
+ * jobs there are. `jobId` narrows to one job.
+ */
+export async function fetchHiringPeople(q?: string, jobId?: string): Promise<HiringPeopleSnapshot> {
+  const [{ jobs }, page] = await Promise.all([
+    listJobs(),
+    listPeople({ q: q?.trim() || undefined, jobId, limit: PEOPLE_PAGE_SIZE }),
+  ]);
+  return { jobs, people: page.people, more: page.nextCursor !== null };
 }
 
 export const hiringPeopleQueryKey = ['hiring-people'] as const;
@@ -249,60 +182,6 @@ export function homeSnapshotFromSummary(summary: HiringSummary): HomeSnapshot {
   };
 }
 
-/** The summary's numbers from the job lists (older backends). `lists` null: no permission to read candidates. */
-export function homeSnapshotFromLists(
-  jobs: readonly Job[],
-  agents: number | null,
-  lists: readonly { job: Job; rows: readonly JobCandidateAssignment[] }[] | null,
-): HomeSnapshot {
-  const open = jobs.filter((job) => job.status === 'open');
-  const base = { agents, jobs: jobs.length, openJobs: open.length, firstJobId: (open[0] ?? jobs[0])?.id ?? null };
-  if (!lists) return { ...base, candidates: null, queues: null };
-
-  const queued: Record<HomeQueueKey, HiringQueueItem[]> = {
-    readyForReview: [],
-    notConnected: [],
-    notCalled: [],
-    onHold: [],
-  };
-  let candidates = 0;
-  for (const { job, rows } of lists) {
-    candidates += rows.length;
-    for (const row of rows) {
-      const callStatus = row.callStatus ?? 'not_called';
-      const queue = homeQueueOf(row.status, callStatus);
-      if (!queue) continue;
-      queued[queue].push({
-        jobId: job.id,
-        jobTitle: job.title,
-        candidateId: row.candidateId,
-        fullName: row.candidate.fullName,
-        stage: row.status as CandidateStage,
-        callStatus,
-        failureReason: row.failureReason ?? null,
-        lastCallAt: null,
-        fit: row.fit ?? null,
-      });
-    }
-  }
-  // Count first, then slice: the totals never shrink to what is shown (audit H5).
-  const queue = (items: HiringQueueItem[]): HomeQueue => ({
-    total: items.length,
-    items: items.slice(0, HOME_QUEUE_LIMIT),
-  });
-  return {
-    ...base,
-    candidates,
-    queues: {
-      // Candidates who meet every requirement HR set lead the review list.
-      readyForReview: queue(meetsAllFirst(queued.readyForReview)),
-      notConnected: queue(queued.notConnected),
-      notCalled: queue(queued.notCalled),
-      onHold: queue(queued.onHold),
-    },
-  };
-}
-
 /** Setup isn't finished: no agent, no job or no candidates yet. A number we can't see doesn't count as missing. */
 export function needsSetup(snapshot: HomeSnapshot): boolean {
   return snapshot.agents === 0 || snapshot.jobs === 0 || snapshot.candidates === 0;
@@ -328,23 +207,9 @@ function loadSummary(): Promise<HiringSummary> {
   return summaryInFlight;
 }
 
-/** One request where the backend has GET /hiring/summary; otherwise the job lists, in parallel (audit H8). */
-export async function fetchHomeSnapshot(can: (permission: string) => boolean): Promise<HomeSnapshot> {
-  try {
-    return homeSnapshotFromSummary(await loadSummary());
-  } catch (error) {
-    if (!(error instanceof NotAvailableError)) throw error;
-  }
-  const [{ jobs }, agents] = await Promise.all([
-    listJobs(),
-    can('agents.read')
-      ? listAgents().then((res) => res.agents.filter((agent) => agent.status !== 'archived').length)
-      : null,
-  ]);
-  const lists = can('candidates.read')
-    ? await Promise.all(jobs.map(async (job) => ({ job, rows: (await listJobCandidates(job.id)).candidates })))
-    : null;
-  return homeSnapshotFromLists(jobs, agents, lists);
+/** Home's numbers: one request, GET /hiring/summary. */
+export async function fetchHomeSnapshot(): Promise<HomeSnapshot> {
+  return homeSnapshotFromSummary(await loadSummary());
 }
 
 /** Invalidate after anything that moves a person between queues (a call placed, a decision). */
@@ -356,7 +221,7 @@ export function useHomeSnapshot(profile: Me | null | undefined) {
   const permissions = org?.permissions ?? [];
   return useQuery({
     queryKey: [...homeQueryKey, org?.id ?? null],
-    queryFn: () => fetchHomeSnapshot((permission) => permissions.includes(permission)),
+    queryFn: fetchHomeSnapshot,
     enabled: permissions.includes('jobs.read'),
     // Coming back to the tab is when a recruiter expects new results.
     refetchOnWindowFocus: true,

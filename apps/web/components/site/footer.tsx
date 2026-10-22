@@ -3,6 +3,7 @@ import { Agent } from "../brand/agent";
 import { cn } from "../ui/cn";
 import { MODULES } from "../../lib/brand";
 import { CONTACT } from "./contact";
+import { POLICY_READY } from "./legal/ready";
 import { SupportCard } from "./support-card";
 import {
   CONTAINER,
@@ -24,8 +25,8 @@ const HEAD = "m-0 text-[0.8125rem] font-medium text-site-fg-3";
  */
 export function SiteFooter() {
   const legal = [
-    CONTACT.privacy ? { href: CONTACT.privacy, label: "Privacy" } : null,
-    CONTACT.terms ? { href: CONTACT.terms, label: "Terms" } : null,
+    POLICY_READY && CONTACT.privacy ? { href: CONTACT.privacy, label: "Privacy" } : null,
+    POLICY_READY && CONTACT.terms ? { href: CONTACT.terms, label: "Terms" } : null,
   ].filter((l) => l !== null);
   return (
     <footer className="relative overflow-hidden">

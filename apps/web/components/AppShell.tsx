@@ -94,7 +94,18 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
     main.current?.scrollTo(0, 0);
   }, [pathname]);
   const queryClient = useQueryClient();
-  const me = useMe();
+  // The frame hydrates before the page under it. If it fetched /me itself, the answer could land before the
+  // page hydrates and its first render would differ from the server's HTML. So it only watches the cache
+  // (the page's own useMe fetches) and fetches for itself only when no page has spoken for a while.
+  const [fetchMe, setFetchMe] = useState(false);
+  const spoken = useRef(false);
+  spoken.current = header !== null;
+  useEffect(() => {
+    setFetchMe(false);
+    const timer = window.setTimeout(() => !spoken.current && setFetchMe(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+  const me = useMe({ enabled: fetchMe });
   const profile = pageProfile ?? me.data ?? null;
   const online = useOnline();
   const { labels } = useUseCase();

@@ -9,6 +9,7 @@
  *   POST  /agents/:agentId/voice-sessions/:vsId/reconcile  agents.test | calls.initiate
  *   POST  /agents/:agentId/voice-sessions/:vsId/end  agents.test | calls.initiate
  *   GET   /agents/:agentId/voice-sessions/:vsId/recording  calls.read_recording
+ *   GET   /agents/:agentId/voice-sessions/:vsId/recording-status  calls.read_recording
  *   GET   /telephony/status                          agents.test | calls.initiate
  *   POST  /webhooks/elevenlabs                        @Public (signature-verified)
  *
@@ -237,6 +238,19 @@ export class VoiceSessionsController {
     return {
       voiceSession: redactVoiceSession(session, canReadTranscript(req)),
     };
+  }
+
+  /** Whether there is a recording to play: a plain yes or no, never a 404. */
+  @RequirePermission('calls.read_recording')
+  @Get(':vsId/recording-status')
+  @Header('Cache-Control', 'private, no-store')
+  async recordingStatus(
+    @Req() req: RequestWithAuth,
+    @Param('agentId') agentId: string,
+    @Param('vsId') vsId: string,
+  ) {
+    void agentId;
+    return { available: await this.svc.hasVoiceSessionRecording(actorOf(req), parse(Uuid, vsId)) };
   }
 
   /**

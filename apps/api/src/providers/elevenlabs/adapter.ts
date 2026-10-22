@@ -117,6 +117,9 @@ export interface VoiceSessionAdapter {
     externalConversationId: string,
   ): Promise<{ body: Buffer; contentType: string }>;
 
+  /** Whether the provider kept audio for this conversation (metadata only; the audio is not downloaded). */
+  conversationHasAudio(externalConversationId: string): Promise<boolean>;
+
   /**
    * Verify the HMAC-SHA256 signature on a webhook event.
    * Returns true if valid. Never throws on invalid signatures — returns false.
@@ -409,6 +412,16 @@ export function createVoiceSessionAdapter(env: Env): VoiceSessionAdapter {
       return { body, contentType };
     },
 
+    async conversationHasAudio(externalConversationId: string) {
+      const res = await fetch(
+        `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(externalConversationId)}`,
+        { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } },
+      );
+      if (!res.ok) return false;
+      const detail = (await res.json().catch(() => null)) as { has_audio?: unknown } | null;
+      return detail?.has_audio === true;
+    },
+
     verifyWebhookSignature(payload: string, signatureHeader: string): boolean {
       if (!env.ELEVENLABS_WEBHOOK_SECRET || !signatureHeader.trim()) return false;
       try {
@@ -555,6 +568,10 @@ export function createStubVoiceSessionAdapter(): VoiceSessionAdapter {
         structuredAnswers: { experience_years: '2', notice_period: '30 days' },
       };
     },
+    async conversationHasAudio(_externalConversationId: string) {
+      return true;
+    },
+
     async fetchConversationAudio(_externalConversationId: string) {
       // Minimal valid-ish MPEG frame header bytes for tests (not playable music).
       return {

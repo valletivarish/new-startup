@@ -767,6 +767,34 @@ describe('call recording playback', () => {
     expect(bytes.length).toBeGreaterThan(0);
   });
 
+  it('says whether a recording exists with a 200, never a 404', async () => {
+    const { cookie, agentId } = await setup();
+    const startRes = await api.request({
+      method: 'POST',
+      url: `/agents/${agentId}/voice-sessions`,
+      cookie,
+      payload: {},
+    });
+    const vsId = (JSON.parse(startRes.body) as { voiceSessionId: string }).voiceSessionId;
+    const status = () =>
+      api.request({ method: 'GET', url: `/agents/${agentId}/voice-sessions/${vsId}/recording-status`, cookie });
+
+    // No conversation yet: nothing to play, and the answer is still a plain 200.
+    const none = await status();
+    expect(none.statusCode).toBe(200);
+    expect(JSON.parse(none.body)).toEqual({ available: false });
+
+    const db = await superDatabase();
+    try {
+      await db.db.execute(sql`
+        update voice_sessions set external_conversation_id = ${`stub-audio-${vsId}`}, status = 'ended', ended_at = now()
+        where id = ${vsId}`);
+    } finally {
+      await db.close();
+    }
+    expect(JSON.parse((await status()).body)).toEqual({ available: true });
+  });
+
   it('forbids recording playback without calls.read_recording', async () => {
     const { cookie, agentId, alice } = await setup();
     const startRes = await api.request({

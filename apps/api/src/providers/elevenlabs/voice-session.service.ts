@@ -276,6 +276,15 @@ export interface VoiceSessionService {
   ): Promise<{ body: Buffer; contentType: string }>;
 
   /**
+   * Why a real phone call to this person can't go out right now, in the words the dial itself would
+   * refuse with; null when nothing stands in the way. Runs the dial's own checks, so the two never disagree.
+   */
+  whyCannotCall(actor: Actor, jobId: string, candidateId: string, now?: Date): Promise<string | null>;
+
+  /** Whether the call has a recording to play, so the dashboard never asks for one that isn't there. */
+  hasVoiceSessionRecording(actor: Actor, voiceSessionId: string): Promise<boolean>;
+
+  /**
    * Process a verified webhook event from ElevenLabs.
    * The controller verifies the signature; this method handles the payload.
    */
@@ -313,6 +322,38 @@ export function createVoiceSessionService(
       await costs?.recordCallCost(organizationId, voiceSessionId);
     } catch {
       /* cost ledger is best-effort */
+    }
+  }
+
+  const recordingChecks = new Map<string, { has: boolean; at: number }>();
+
+  /** The checks every real phone call passes before anything is dialled (also run, dry, by whyCannotCall). */
+  async function assertRealCallAllowed(
+    actor: Actor,
+    jobId: string,
+    candidateId: string | undefined,
+    at: Date,
+  ): Promise<void> {
+    // People closed in a connected hiring system are never dialled.
+    if (candidateId) await assertNotClosedInZoho(database, actor, candidateId);
+    await assertNotSampleForRealCall(database, actor, jobId);
+    // Privacy and Terms promise calls only between 9 am and 8 pm India time.
+    if (env.CALLING_HOURS_ENFORCED && nextCallingTime(at)) {
+      throw ApiError.conflict('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
+    }
+    guardEnabled();
+    // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.
+    await assertWithinLimits(database, actor.organizationId, at);
+    // A job flagged as not a hiring role (hiring/job-purpose.ts) never places a real candidate call.
+    const flagged = await withTenantContext(
+      database.db,
+      { organizationId: actor.organizationId, userId: actor.userId },
+      async (tx) =>
+        tx.execute<{ purpose_check: string | null }>(sql`
+          select purpose_check from jobs where id = ${jobId} and organization_id = ${actor.organizationId}`),
+    );
+    if (flagged[0]?.purpose_check === 'flagged') {
+      throw new ApiError('forbidden', JOB_PURPOSE_BLOCKED_MESSAGE, undefined, { reason: 'job_purpose' });
     }
   }
 
@@ -1146,23 +1187,14 @@ export function createVoiceSessionService(
       const { jobId, candidateId, testCallId } = options;
       const isTest = testCallId !== undefined;
       const at = options.now ?? new Date();
-      // Before anything else: people closed in a connected hiring system are never dialled.
-      if (candidateId) await assertNotClosedInZoho(database, actor, candidateId);
+      if (!isTest) await assertRealCallAllowed(actor, jobId, candidateId, at);
+      else if (candidateId) await assertNotClosedInZoho(database, actor, candidateId);
       if (isTest) {
         // Test calls run only on the own loop (no ElevenLabs needed) and have their own caps.
         if (!env.VOICE_OWN_LOOP_ENABLED) {
           throw ApiError.conflict('Test calls need the own voice loop, which is off on this deployment.');
         }
         await assertWithinTestLimits(database, actor.organizationId, at);
-      } else {
-        await assertNotSampleForRealCall(database, actor, jobId);
-        // Privacy and Terms promise calls only between 9 am and 8 pm India time.
-        if (env.CALLING_HOURS_ENFORCED && nextCallingTime(at)) {
-          throw ApiError.conflict('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
-        }
-        guardEnabled();
-        // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.
-        await assertWithinLimits(database, actor.organizationId, at);
       }
 
       // Which engine runs this job's calls (admin-set per job; kill switch → baseline).
@@ -1175,10 +1207,6 @@ export function createVoiceSessionService(
             where id = ${jobId} and organization_id = ${actor.organizationId}
           `),
       );
-      // A job flagged as not a hiring role (hiring/job-purpose.ts) never places a real candidate call.
-      if (!isTest && engineRows[0]?.purpose_check === 'flagged') {
-        throw new ApiError('forbidden', JOB_PURPOSE_BLOCKED_MESSAGE, undefined, { reason: 'job_purpose' });
-      }
       const jobEngine = engineRows[0]?.voice_engine;
       // Test calls always run on the own loop: the job's own-loop engine, else Google.
       const engine: VoiceEngine = isTest
@@ -1718,6 +1746,32 @@ export function createVoiceSessionService(
       } catch {
         throw ApiError.notFound('Call recording');
       }
+    },
+
+    async whyCannotCall(actor, jobId, candidateId, now) {
+      try {
+        await assertRealCallAllowed(actor, jobId, candidateId, now ?? new Date());
+        return null;
+      } catch (e) {
+        if (e instanceof ApiError) return e.message;
+        throw e;
+      }
+    },
+
+    async hasVoiceSessionRecording(actor, voiceSessionId) {
+      const vs = await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => loadVoiceSession(tx, actor, voiceSessionId),
+      );
+      const id = vs.external_conversation_id;
+      if (!id) return false;
+      const known = recordingChecks.get(id);
+      // A recording that exists keeps existing; a missing one may still be processing, so look again after a while.
+      if (known && (known.has || Date.now() - known.at < 5 * 60_000)) return known.has;
+      const has = await adapter.conversationHasAudio(id).catch(() => false);
+      recordingChecks.set(id, { has, at: Date.now() });
+      return has;
     },
 
     async handleWebhookEvent(organizationId, event) {

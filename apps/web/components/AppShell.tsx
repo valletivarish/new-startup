@@ -1,6 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -13,7 +23,7 @@ import { OfflineBanner } from '@/components/ui/offline-banner';
 import { openCommandMenu, searchTitle } from '@/components/layout/CommandMenu';
 import { UserMenu } from '@/components/layout/app-shell/account';
 import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile';
-import { buildNav, isActive } from '@/components/layout/app-shell/nav';
+import { buildNav, isActive, isAppPath } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
 
@@ -41,12 +51,44 @@ export interface AppShellProps {
   actions?: ReactNode;
 }
 
+type Header = Omit<AppShellProps, 'children'>;
+const HeaderSlot = createContext<(header: Header | null) => void>(() => {});
+
+/**
+ * Mounted once, in the root layout. Inside the app's routes it draws the frame, so the sidebar and
+ * header stay put while pages change; everywhere else (the website, sign-in) it does nothing.
+ */
+export function ShellFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return isAppPath(pathname) ? <Frame pathname={pathname}>{children}</Frame> : children;
+}
+
+/**
+ * What each page says about itself to the frame (title, trail, header actions, the profile it
+ * loaded). Renders its children in place: the frame around them belongs to ShellFrame.
+ */
+export function AppShell({ children, ...header }: AppShellProps) {
+  const setHeader = useContext(HeaderSlot);
+  // Every render, so the header follows the page's data; the frame's own render doesn't re-render the page.
+  useLayoutEffect(() => {
+    setHeader(header);
+  });
+  useLayoutEffect(() => () => setHeader(null), [setHeader]);
+  return <>{children}</>;
+}
+
 /**
  * The app frame (D2): the sidebar sits on the ground, the page scrolls inside a white inset
  * canvas with a 64px header. Phones get a top bar and a bottom tab bar instead of the sidebar.
  */
-export function AppShell({ profile: pageProfile, children, title, breadcrumb, actions }: AppShellProps) {
-  const pathname = usePathname();
+function Frame({ children, pathname }: { children: ReactNode; pathname: string }) {
+  const [header, setHeader] = useState<Header | null>(null);
+  const { profile: pageProfile = null, title, breadcrumb, actions } = header ?? {};
+  const main = useRef<HTMLDivElement>(null);
+  // Pages share one scroll box now, so each starts at the top.
+  useEffect(() => {
+    main.current?.scrollTo(0, 0);
+  }, [pathname]);
   const queryClient = useQueryClient();
   const me = useMe();
   const profile = pageProfile ?? me.data ?? null;
@@ -65,84 +107,87 @@ export function AppShell({ profile: pageProfile, children, title, breadcrumb, ac
   // or the profile failed to load (only ungated items show).
   // `platform.admin` is not a workspace permission: it marks the platform owner (cost dashboard).
   const permissions = profile
-    ? [
-        ...(profile.activeOrganization?.permissions ?? []),
-        ...(profile.isPlatformAdmin ? ['platform.admin'] : []),
-      ]
+    ? [...(profile.activeOrganization?.permissions ?? []), ...(profile.isPlatformAdmin ? ['platform.admin'] : [])]
     : me.isError
       ? null
       : undefined;
+  // The profile didn't load: the shell says so and offers Try again and Sign out, instead of pulsing placeholders.
+  const failed = !profile && me.isError ? { retry: () => void me.refetch() } : undefined;
   const section = nav.main.find((item) => isActive(pathname, item.href))?.label;
   const heading = title ?? section;
 
   return (
     // Fixed: the canvas scrolls, never the document.
-    <div data-app-shell className="fixed inset-0 flex flex-col bg-ground text-text md:flex-row">
-      <a
-        href="#main-content"
-        className="fixed left-3 top-3 z-[60] -translate-y-[200%] rounded-button bg-canvas px-4 py-2.5 text-label font-medium text-text shadow-float focus:translate-y-0"
-      >
-        Skip to content
-      </a>
+    <HeaderSlot.Provider value={setHeader}>
+      <div data-app-shell className="fixed inset-0 flex flex-col bg-ground text-text md:flex-row">
+        <a
+          href="#main-content"
+          className="fixed left-3 top-3 z-[60] -translate-y-[200%] rounded-button bg-canvas px-4 py-2.5 text-label font-medium text-text shadow-float focus:translate-y-0"
+        >
+          Skip to content
+        </a>
 
-      <Sidebar
-        profile={profile}
-        permissions={permissions}
-        nav={nav}
-        pathname={pathname}
-        contactLabel={labels.contact.many.toLowerCase()}
-      />
-      <MobileTopBar profile={profile} actions={actions} />
+        <Sidebar
+          profile={profile}
+          permissions={permissions}
+          failed={failed}
+          nav={nav}
+          pathname={pathname}
+          contactLabel={labels.contact.many.toLowerCase()}
+        />
+        <MobileTopBar profile={profile} actions={actions} failed={failed} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:py-3 md:pr-3">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-canvas bg-canvas md:rounded-canvas md:shadow-card">
-          <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-border pl-6 pr-5 md:flex">
-            <div className="min-w-0 flex-1">
-              {breadcrumb?.length ? (
-                <Breadcrumb items={breadcrumb} />
-              ) : (
-                <p className="m-0 truncate text-title font-medium text-text">{heading}</p>
-              )}
-            </div>
-            {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-            <button
-              type="button"
-              onClick={() => openCommandMenu()}
-              aria-haspopup="dialog"
-              aria-keyshortcuts={apple ? 'Meta+K' : 'Control+K'}
-              className="flex h-10 w-[22rem] min-w-[11rem] shrink items-center gap-2.5 rounded-input bg-subtle pl-4 pr-1.5 text-left text-label text-text-3 transition-colors hover:bg-muted hover:text-text-2 [@media(pointer:coarse)]:h-11"
-            >
-              <Search aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{searchTitle(labels)}</span>
-              <kbd
-                aria-hidden
-                className="hidden h-7 items-center rounded-xs bg-canvas px-2.5 font-sans text-caption font-medium text-text-2 shadow-xs lg:inline-flex"
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col md:py-3 md:pr-3">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-canvas bg-canvas md:rounded-canvas md:shadow-card">
+            <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-border pl-6 pr-5 md:flex">
+              <div className="min-w-0 flex-1">
+                {breadcrumb?.length ? (
+                  <Breadcrumb items={breadcrumb} />
+                ) : (
+                  <p className="m-0 truncate text-title font-medium text-text">{heading}</p>
+                )}
+              </div>
+              {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+              <button
+                type="button"
+                onClick={() => openCommandMenu()}
+                aria-haspopup="dialog"
+                aria-keyshortcuts={apple ? 'Meta+K' : 'Control+K'}
+                className="flex h-10 w-[22rem] min-w-[11rem] shrink items-center gap-2.5 rounded-input bg-subtle pl-4 pr-1.5 text-left text-label text-text-3 transition-colors hover:bg-muted hover:text-text-2 [@media(pointer:coarse)]:h-11"
               >
-                {apple ? '⌘K' : 'Ctrl K'}
-              </kbd>
-            </button>
-            {permissions === undefined ? (
-              // Holds the help button's place until permissions arrive, so the search pill doesn't slide left.
-              <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
-            ) : permissions?.includes('support.use') ? (
-              <HelpButton />
-            ) : null}
-            <UserMenu profile={profile} variant="avatar" />
-          </header>
+                <Search aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{searchTitle(labels)}</span>
+                <kbd
+                  aria-hidden
+                  className="hidden h-7 items-center rounded-xs bg-canvas px-2.5 font-sans text-caption font-medium text-text-2 shadow-xs lg:inline-flex"
+                >
+                  {apple ? '⌘K' : 'Ctrl K'}
+                </kbd>
+              </button>
+              {permissions === undefined ? (
+                // Holds the help button's place until permissions arrive, so the search pill doesn't slide left.
+                <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
+              ) : permissions?.includes('support.use') ? (
+                <HelpButton />
+              ) : null}
+              <UserMenu profile={profile} variant="avatar" failed={failed} />
+            </header>
 
-          <OfflineBanner online={online} />
+            <OfflineBanner online={online} />
 
-          <div
-            id="main-content"
-            tabIndex={-1}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
-          >
-            {children}
+            <div
+              id="main-content"
+              ref={main}
+              tabIndex={-1}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
+            >
+              {children}
+            </div>
           </div>
         </div>
-      </div>
 
-      <MobileTabBar nav={nav} permissions={permissions} pathname={pathname} />
-    </div>
+        <MobileTabBar nav={nav} permissions={permissions} pathname={pathname} />
+      </div>
+    </HeaderSlot.Provider>
   );
 }

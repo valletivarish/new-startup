@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
-import { Check, ChevronsUpDown, LogOut, RotateCw, UserRound } from 'lucide-react';
+import { Check, ChevronsUpDown, CircleAlert, LogOut, RotateCw, UserRound } from 'lucide-react';
 import {
   formatApiError,
   myOrganizations,
@@ -91,9 +91,11 @@ function railTip(rail: boolean, name: string, trigger: ReactElement) {
 const PILL = 'flex h-11 w-full items-center gap-2.5 rounded-input border border-border bg-canvas px-2 text-left text-label shadow-xs';
 
 /** Sidebar pill with the active workspace's real name; a menu to switch when there is another. */
-export function WorkspaceSwitcher({ profile, rail }: { profile: Me | null; rail: boolean }) {
+export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: Me | null; rail: boolean; failed?: boolean }) {
   const ws = useWorkspaces(profile);
 
+  // The account itself didn't load: the account row says so, with the way out. Nothing pulses here.
+  if (!profile && failed) return null;
   if (!profile || ws.query.isPending) {
     return (
       <div aria-hidden className={cn(PILL, RAIL.center)}>
@@ -172,6 +174,60 @@ function signOutNow() {
     .catch((error: unknown) => toast.error(formatApiError(error, 'We couldn’t sign you out. Try again.')));
 }
 
+function AccountFailed({ variant, rail, retry }: { variant: 'row' | 'avatar'; rail: boolean; retry: () => void }) {
+  const label = 'Your account didn’t load';
+  const trigger =
+    variant === 'row' ? (
+      <Menu.Trigger
+        aria-describedby={undefined}
+        aria-label={`${label}. Options`}
+        className={cn(
+          'flex h-14 w-full items-center gap-3 rounded-input px-2 text-left transition-colors hover:bg-muted data-[state=open]:bg-muted',
+          RAIL.center,
+        )}
+      >
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-pill bg-status-danger-bg text-status-danger-text">
+          <CircleAlert strokeWidth={1.5} className="size-4" />
+        </span>
+        <span className={cn('min-w-0 flex-1 truncate text-label font-medium text-text', RAIL.srOnly)}>{label}</span>
+      </Menu.Trigger>
+    ) : (
+      <Menu.Trigger
+        aria-label={`${label}. Options`}
+        className="grid size-11 shrink-0 place-items-center rounded-pill transition-colors hover:bg-muted data-[state=open]:bg-muted"
+      >
+        <span aria-hidden className="grid size-10 place-items-center rounded-pill bg-status-danger-bg text-status-danger-text">
+          <CircleAlert strokeWidth={1.5} className="size-5" />
+        </span>
+      </Menu.Trigger>
+    );
+  return (
+    <Menu.Root>
+      {variant === 'row' ? railTip(rail, label, trigger) : trigger}
+      <Menu.Portal>
+        <Menu.Content
+          side={variant === 'avatar' ? 'bottom' : rail ? 'right' : 'top'}
+          align={variant === 'avatar' || rail ? 'end' : 'start'}
+          sideOffset={8}
+          collisionPadding={12}
+          className={MENU.panel}
+        >
+          <Menu.Label className={MENU.label}>{label}</Menu.Label>
+          <Menu.Separator className={MENU.separator} />
+          <Menu.Item className={MENU.item} onSelect={retry}>
+            <RotateCw aria-hidden strokeWidth={1.5} />
+            Try again
+          </Menu.Item>
+          <Menu.Item className={MENU.item} onSelect={signOutNow}>
+            <LogOut aria-hidden strokeWidth={1.5} />
+            Sign out
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
 /**
  * The person's menu: Your account, Switch workspace (when there is another), platform pages for
  * the platform owner, Sign out.
@@ -181,12 +237,17 @@ export function UserMenu({
   profile,
   variant,
   rail = false,
+  failed,
 }: {
   profile: Me | null;
   variant: 'row' | 'avatar';
   rail?: boolean;
+  /** The profile didn't load: a plain "didn't load" control with Try again and Sign out, not placeholders. */
+  failed?: { retry: () => void };
 }) {
   const ws = useWorkspaces(profile);
+
+  if (!profile && failed) return <AccountFailed variant={variant} rail={rail} retry={failed.retry} />;
 
   if (!profile) {
     return variant === 'row' ? (

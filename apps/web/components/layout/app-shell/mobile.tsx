@@ -17,7 +17,15 @@ import { PLACEHOLDER } from './parts';
  * Phones: the wordmark, search and the account menu, on the ground above the canvas. The page's
  * own h1 and the active tab say where you are, so no title repeats them here.
  */
-export function MobileTopBar({ profile, actions }: { profile: Me | null; actions?: ReactNode }) {
+export function MobileTopBar({
+  profile,
+  actions,
+  failed,
+}: {
+  profile: Me | null;
+  actions?: ReactNode;
+  failed?: { retry: () => void };
+}) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 pl-3 pr-2 md:hidden">
       <BrandLink href="/jobs" className="mr-auto" />
@@ -26,11 +34,11 @@ export function MobileTopBar({ profile, actions }: { profile: Me | null; actions
         <Search strokeWidth={1.5} />
       </IconButton>
       {!profile ? (
-        <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
+        failed ? null : <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
       ) : profile.activeOrganization?.permissions.includes('support.use') ? (
         <HelpButton />
       ) : null}
-      <UserMenu profile={profile} variant="avatar" />
+      <UserMenu profile={profile} variant="avatar" failed={failed} />
     </header>
   );
 }

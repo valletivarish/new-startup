@@ -43,6 +43,10 @@ export function gate<T extends { permission?: string }>(
   });
 }
 
+/** The top-level routes drawn inside the app frame (sidebar and header). Everything else is the website or sign-in. */
+const APP_ROOTS = new Set(['jobs', 'people', 'reports', 'calls', 'settings', 'agents', 'admin']);
+export const isAppPath = (pathname: string): boolean => APP_ROOTS.has(pathname.split('/')[1] ?? '');
+
 /** Active on its own page and every page under it: Jobs is active on /jobs/abc/candidates. */
 export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

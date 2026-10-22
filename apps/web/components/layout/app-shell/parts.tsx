@@ -21,7 +21,7 @@ export const RAIL = {
 /** Radix DropdownMenu parts, in the D2 language: white panel, 16px radius, 12px items. */
 export const MENU = {
   panel:
-    'z-50 min-w-[15rem] max-w-[min(20rem,calc(100vw-1.5rem))] origin-[var(--radix-dropdown-menu-content-transform-origin)] rounded-card-sm border border-border bg-canvas p-1.5 text-label text-text shadow-float outline-none data-[state=closed]:animate-fade-out data-[state=open]:animate-dialog-in',
+    'z-50 min-w-[15rem] max-w-[min(20rem,calc(100vw-1.5rem))] origin-[var(--radix-dropdown-menu-content-transform-origin)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto rounded-card-sm border border-border bg-canvas p-1.5 text-label text-text shadow-float outline-none data-[state=closed]:animate-fade-out data-[state=open]:animate-dialog-in',
   // Keyboard focus keeps the global outline, drawn inside the item so the panel never clips it.
   item: 'flex min-h-10 cursor-pointer select-none items-center gap-2.5 rounded-input px-2.5 text-label text-text focus-visible:-outline-offset-2 data-[disabled]:pointer-events-none data-[highlighted]:bg-muted data-[state=open]:bg-muted data-[disabled]:text-text-3 [@media(pointer:coarse)]:min-h-11 [&>svg]:size-[1.125rem] [&>svg]:shrink-0 [&>svg]:text-text-2',
   label: 'px-2.5 pb-2 pt-1.5',

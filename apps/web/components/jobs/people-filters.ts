@@ -39,5 +39,8 @@ export function visibleDecisionStages(
   current: StageFilter,
 ): CandidateStage[] {
   if (!totals) return [...stages];
-  return stages.filter((s) => (totals[s] ?? 0) > 0 || s === current);
+  const shown = stages.filter((s) => (totals[s] ?? 0) > 0 || s === current);
+  // One option holding everyone says nothing "All" doesn't: show no filter at all.
+  if (current === 'all' && shown.length === 1 && totals[shown[0]!] === totals.all) return [];
+  return shown;
 }

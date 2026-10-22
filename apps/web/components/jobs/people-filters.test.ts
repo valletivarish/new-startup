@@ -28,8 +28,8 @@ describe('people filters', () => {
   describe('decision options', () => {
     const stages = ['new', 'screening', 'reviewed', 'declined'] as const;
     it('hides options nobody is in, keeps the ones with people', () => {
-      const totals = { all: 2, new: 2, screening: 0, reviewed: 0, declined: 0 };
-      expect(visibleDecisionStages(stages, totals, 'all')).toEqual(['new']);
+      const totals = { all: 3, new: 2, screening: 1, reviewed: 0, declined: 0 };
+      expect(visibleDecisionStages(stages, totals, 'all')).toEqual(['new', 'screening']);
       expect(visibleDecisionStages(stages, { all: 7, new: 5, screening: 1, reviewed: 1 }, 'all')).toEqual([
         'new',
         'screening',
@@ -63,5 +63,14 @@ describe('people filters', () => {
   it('shows the select column from 2 people', () => {
     expect(showSelectColumn(1)).toBe(false);
     expect(showSelectColumn(2)).toBe(true);
+  });
+});
+
+describe('visibleDecisionStages when one option holds everyone', () => {
+  it('hides the filter while viewing All', () => {
+    expect(visibleDecisionStages(['new', 'screening', 'reviewed', 'declined'], { all: 2, new: 2 }, 'all')).toEqual([]);
+  });
+  it('keeps the chosen option visible', () => {
+    expect(visibleDecisionStages(['new', 'screening', 'reviewed', 'declined'], { all: 2, new: 2 }, 'new')).toEqual(['new']);
   });
 });

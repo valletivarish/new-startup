@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommandMenu } from '@/components/layout/CommandMenu';
+import { MovedNote } from '@/components/layout/moved-note';
 import { OfflineBanner } from '@/components/ui/offline-banner';
 import { Toaster } from '@/components/ui/toaster';
 import { isRetryable } from '@/lib/errors';
@@ -31,6 +32,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <OfflineBanner online={online} />
       {children}
       <CommandMenu />
+      <MovedNote />
       {/* Undo toasts: use toastUndo (8s). Decisions made in a Sheet raise theirs in the sheet's own toaster. */}
       <Toaster />
     </QueryClientProvider>

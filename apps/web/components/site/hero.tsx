@@ -102,7 +102,7 @@ export function SiteHero() {
           <SampleCallButton />
         </div>
         <p
-          className="site-rise m-0 mt-5 max-w-[30rem] text-[0.875rem] leading-relaxed text-white [text-shadow:0_1px_10px_rgb(9_27_46/0.55)]"
+          className="site-rise m-0 mt-5 max-w-[14.5rem] text-[0.875rem] sm:max-w-[30rem] leading-relaxed text-white [text-shadow:0_1px_10px_rgb(9_27_46/0.55)]"
           style={rise(0.45)}
         >
           Start with a test call in your browser. No calling number needed.

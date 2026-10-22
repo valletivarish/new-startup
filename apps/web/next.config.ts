@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, '../..'),
   // Dev browser often uses 127.0.0.1 while Next binds localhost.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  // The hero and band photos ask for these qualities; Next 16 will refuse any not listed.
+  images: { qualities: [75, 78, 80, 82] },
   async redirects() {
     return staticRedirects();
   },

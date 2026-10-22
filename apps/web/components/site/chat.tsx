@@ -599,10 +599,17 @@ export function SiteChat() {
     ask(draft);
   };
 
+  // The launcher is hidden while the panel is open on a phone, so focus goes back once it has shown again.
+  const returnFocus = useRef(false);
   const close = () => {
+    returnFocus.current = true;
     setOpen(false);
-    launcher.current?.focus();
   };
+  useEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    launcher.current?.focus();
+  }, [open]);
   const tabs: { id: HelperTab; label: string }[] = [
     { id: 'bot', label: 'Instant answers' },
     { id: 'person', label: 'Talk to a person' },

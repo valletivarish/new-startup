@@ -79,11 +79,11 @@ export function FaqSection() {
           {/* The first one starts open, so the list reads as answers, not just questions. */}
           {FAQ.map(({ question, answer }, i) => (
             <details key={question} open={i === 0} className="group border-b border-site-line">
-              <summary className="flex min-h-[4rem] cursor-pointer list-none items-center justify-between gap-6 rounded-[10px] py-3.5 md:py-5 text-[1.125rem] font-normal tracking-[-0.01em] text-white [&::-webkit-details-marker]:hidden">
+              <summary className="group/s flex min-h-[4rem] cursor-pointer list-none items-center justify-between gap-6 rounded-[10px] py-3.5 md:py-5 text-[1.125rem] font-normal tracking-[-0.01em] text-white [&::-webkit-details-marker]:hidden">
                 {question}
                 <span
                   aria-hidden
-                  className="grid size-11 shrink-0 md:size-9 place-items-center rounded-full border border-site-line text-white/80 transition-[transform,background-color] duration-200 group-hover:bg-white/10 group-open:rotate-45"
+                  className="grid size-11 shrink-0 md:size-9 place-items-center rounded-full border border-site-line text-white/80 transition-[transform,background-color] duration-200 group-hover/s:bg-white/10 group-open:rotate-45"
                 >
                   <Plus strokeWidth={1.5} className="size-4" />
                 </span>

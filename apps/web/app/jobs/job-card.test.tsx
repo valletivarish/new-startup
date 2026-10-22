@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { jobReadiness } from '../../components/jobs/setup';
@@ -46,6 +47,27 @@ describe('JobCard', () => {
     const open = renderToStaticMarkup(<JobCard job={{ ...base, status: 'open' }} funnel={undefined} next={null} contact={contact} />);
     expect(open).toContain(`href="/jobs/${id}/people"`);
     expect(open).not.toContain(`href="/jobs/${id}"`);
+  });
+
+  it('marks the Sample job, offers a test call and a one-tap delete', () => {
+    const sample = { ...base, status: 'open', isSample: true };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobCard job={sample} funnel={undefined} next={null} contact={contact} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('>Sample<');
+    expect(html).toContain('Next:');
+    expect(html).toContain('Hear a test call');
+    expect(html).toContain(`href="/jobs/${id}/people"`);
+    expect(html).toContain('Delete the sample job');
+    expect(html).toContain('One sample person');
+  });
+
+  it('a real job has no Sample tag and no delete', () => {
+    const html = renderToStaticMarkup(<JobCard job={{ ...base, status: 'open' }} funnel={undefined} next={null} contact={contact} />);
+    expect(html).not.toContain('>Sample<');
+    expect(html).not.toContain('Delete the sample job');
   });
 
   it('shows no Next line for a closed job', () => {

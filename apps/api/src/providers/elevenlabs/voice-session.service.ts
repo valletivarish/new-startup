@@ -51,6 +51,8 @@ import type { ExotelClient } from '../exotel/exotel.js';
 import type { VoiceEngine } from '../../costs/pricing.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
 import { parseStoredRequirements, type JobRequirements } from '../../hiring/requirements.js';
+import { assertNotSampleForRealCall, SAMPLE_TEST_CALLS_PER_DAY } from '../../hiring/sample-job.js';
+import { istMidnight } from '../../integrations/calling-hours.js';
 import { localizeGreeting, sttProviderFor } from '../own-loop/call-language.js';
 
 /** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Kore|Iapetus>`. */
@@ -1010,11 +1012,26 @@ export function createVoiceSessionService(
               ]);
             }
 
-            const jobRows = await tx.execute<{ id: string }>(sql`
-              select id from jobs
+            const jobRows = await tx.execute<{ id: string; is_sample: boolean }>(sql`
+              select id, is_sample from jobs
               where id = ${jobId} and organization_id = ${actor.organizationId}
             `);
             if (jobRows.length === 0) throw ApiError.notFound('Job');
+            if (jobRows[0]!.is_sample) {
+              // Founder decision 6: the voice quota is shared, so the sample is capped per workspace per day.
+              const today = await tx.execute<{ n: number }>(sql`
+                select count(*)::int as n
+                from voice_sessions vs
+                join jobs sj on sj.id = vs.job_id and sj.is_sample
+                join agent_sessions s on s.id = vs.session_id and s.channel = 'browser'
+                where vs.organization_id = ${actor.organizationId} and vs.status <> 'failed'
+                  and vs.started_at >= ${istMidnight(new Date()).toISOString()}::timestamptz`);
+              if ((today[0]?.n ?? 0) >= SAMPLE_TEST_CALLS_PER_DAY) {
+                throw ApiError.conflict(
+                  `You can make ${SAMPLE_TEST_CALLS_PER_DAY} test calls a day on the sample job. Try again tomorrow, or add your own job.`,
+                );
+              }
+            }
 
             const candidateRows = await tx.execute<{ id: string }>(sql`
               select id from candidates
@@ -1139,6 +1156,7 @@ export function createVoiceSessionService(
         }
         await assertWithinTestLimits(database, actor.organizationId, at);
       } else {
+        await assertNotSampleForRealCall(database, actor, jobId);
         guardEnabled();
         // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.
         await assertWithinLimits(database, actor.organizationId, at);
@@ -1521,6 +1539,15 @@ export function createVoiceSessionService(
             left join jobs j on j.id = vs.job_id
             left join candidates c on c.id = vs.candidate_id
             where vs.organization_id = ${actor.organizationId}
+              ${
+                // The calls list (and Reports) leave the Sample job's calls out, and the
+                // emptied calls of a deleted Sample; the job's own page and a person's
+                // page still ask for them by id.
+                candidateId || jobId
+                  ? sql``
+                  : sql`and not coalesce(j.is_sample, false)
+                        and coalesce(vs.provision_snapshot->>'deletedSample', '') <> 'true'`
+              }
               ${
                 candidateId
                   ? sql`and vs.candidate_id = ${candidateId}`

@@ -225,6 +225,12 @@ const EnvSchema = z.object({
   /** Outside production only: the fake Zoho (pnpm test:clients) instead of Zoho's hosts. */
   ZOHO_TEST_BASE_URL: z.string().default(''),
 
+  /** A new workspace starts with a Sample job to hear a test call on. Off in tests that expect an empty workspace. */
+  SAMPLE_JOB_ON_SIGNUP: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
+
   /** Own voice loop (apps/voice). Off = every job uses the ElevenLabs agent. */
   VOICE_OWN_LOOP_ENABLED: z
     .string()

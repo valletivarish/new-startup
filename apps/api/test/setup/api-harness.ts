@@ -55,6 +55,8 @@ export async function startApi(
       // No worker process in tests — deliver inline so the capturing
       // provider observes sends synchronously.
       JOBS_ENABLED: 'false',
+      // Tests start from an empty workspace; sample-job.test.ts turns the sample back on.
+      SAMPLE_JOB_ON_SIGNUP: 'false',
       ...extraEnv,
     },
     {

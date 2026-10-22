@@ -67,6 +67,7 @@ export function createUsageService(database: Database): UsageService {
           join agent_sessions s on s.id = vs.session_id and s.channel = 'phone'
           left join call_cost_ledger l on l.voice_session_id = vs.id
           where vs.organization_id = ${organizationId} and vs.is_test = false
+            and not exists (select 1 from jobs sj where sj.id = vs.job_id and sj.is_sample)
             and vs.started_at >= ${start}::timestamptz and vs.started_at < ${end}::timestamptz
         `),
       );

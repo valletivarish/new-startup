@@ -116,6 +116,7 @@ import { HiringSummaryController } from './hiring/summary.controller.js';
 import { createVoiceSessionAdapter, createStubVoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { createVoiceSessionService } from './providers/elevenlabs/voice-session.service.js';
 import { createJobsService } from './hiring/jobs.service.js';
+import { createSampleJob } from './hiring/sample-job.js';
 import { recordCallFit } from './hiring/call-fit.js';
 import { createCandidatesService } from './hiring/candidates.service.js';
 import { createApiKeysService } from './integrations/api-keys.service.js';
@@ -261,9 +262,20 @@ export class AppModule {
         },
         {
           provide: ORGANIZATIONS_SERVICE,
-          inject: [AUDIT_SERVICE],
-          useFactory: (audit: ReturnType<typeof createAuditService>) =>
-            createOrganizationsService(deps.database, audit),
+          inject: [AUDIT_SERVICE, AGENTS_SERVICE],
+          useFactory: (
+            audit: ReturnType<typeof createAuditService>,
+            agents: ReturnType<typeof createAgentsService>,
+          ) =>
+            createOrganizationsService(
+              deps.database,
+              audit,
+              deps.env.SAMPLE_JOB_ON_SIGNUP
+                ? async (workspace) => {
+                    await createSampleJob(deps.database, agents, workspace);
+                  }
+                : undefined,
+            ),
         },
         {
           provide: MEMBERS_SERVICE,

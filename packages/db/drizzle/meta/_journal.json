@@ -276,9 +276,16 @@
       "breakpoints": true
     },
     {
-      "idx": 40,
+      "idx": 39,
       "version": "7",
       "when": 1791600008000,
+      "tag": "0039_sample_job",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791600009000,
       "tag": "0040_job_purpose_check",
       "breakpoints": true
     }

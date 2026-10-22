@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -277,6 +278,14 @@ export class JobsController {
     const created = await this.jobs.create(actor, parse(CreateJob, body));
     await this.screenPurpose(actor, created.id);
     return created;
+  }
+
+  /** One tap removes the Sample job (404 for any other job). */
+  @RequirePermission('jobs.update')
+  @Delete(':id/sample')
+  @HttpCode(204)
+  async deleteSample(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    await this.jobs.deleteSample(actorOf(req), parse(Uuid, id));
   }
 
   @RequirePermission('jobs.read')

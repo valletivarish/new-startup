@@ -186,4 +186,26 @@ describe('GET /people', () => {
     // A foreign job id matches nothing rather than leaking.
     expect((await json<Page>(rival, 'GET', `/people?jobId=${open}`)).body.people).toEqual([]);
   });
+
+  it('counts people per source with the last arrival, for the workspace or one job', async () => {
+    type Counts = { sources: { source: string; count: number; lastAt: string }[] };
+    const all = await json<Counts>(owner, 'GET', '/people/sources');
+    expect(all.status).toBe(200);
+    const manual = all.body.sources.find((s) => s.source === 'manual')!;
+    expect(manual.count).toBe(4);
+    expect(Number.isNaN(Date.parse(manual.lastAt))).toBe(false);
+    const one = await json<Counts>(owner, 'GET', `/people/sources?jobId=${open}`);
+    expect(one.body.sources).toEqual([expect.objectContaining({ source: 'manual', count: 2 })]);
+    expect(JSON.stringify(all.body)).not.toContain('Asha');
+  });
+
+  it('keeps source counts to people who can read candidates, and to their own organization', async () => {
+    expect((await json(viewer, 'GET', '/people/sources')).status).toBe(403);
+    expect((await api.request({ method: 'GET', url: '/people/sources' })).statusCode).toBe(401);
+    type Counts = { sources: { source: string; count: number }[] };
+    const theirs = await json<Counts>(rival, 'GET', '/people/sources');
+    expect(theirs.body.sources.reduce((n, s) => n + s.count, 0)).toBeLessThan(
+      (await json<Counts>(owner, 'GET', '/people/sources')).body.sources.reduce((n, s) => n + s.count, 0),
+    );
+  });
 });

@@ -103,3 +103,36 @@ export async function listPeople(
     },
   );
 }
+
+export interface SourceCount {
+  source: string;
+  count: number;
+  /** When the newest person from this source arrived. */
+  lastAt: string;
+}
+
+/**
+ * GET /people/sources: how many people came from each source and when the last one arrived. People,
+ * not arrivals (one person per phone per job), and never the sample job's. `jobId` narrows to one job.
+ */
+export async function countSources(
+  database: Database,
+  actor: Actor,
+  opts: { jobId?: string },
+): Promise<{ sources: SourceCount[] }> {
+  return withTenantContext(
+    database.db,
+    { organizationId: actor.organizationId, userId: actor.userId },
+    async (tx) => {
+      const rows = await tx.execute<{ source: string; n: string; last_at: string }>(sql`
+        select c.source, count(*)::text as n, max(c.created_at)::text as last_at
+        from candidates c
+        join jobs j on j.id = c.job_id and j.organization_id = c.organization_id
+        where c.organization_id = ${actor.organizationId} and not j.is_sample
+          ${opts.jobId ? sql`and c.job_id = ${opts.jobId}::uuid` : sql``}
+        group by c.source
+        order by count(*) desc, c.source`);
+      return { sources: rows.map((r) => ({ source: r.source, count: Number(r.n), lastAt: r.last_at })) };
+    },
+  );
+}

@@ -23,6 +23,7 @@ import {
   signOut,
   type InvitationPreview,
 } from '@/lib/api';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { AuthSkeleton } from '@/components/auth/skeleton';
 import { AuthShell } from '@/components/layout/AuthShell';
@@ -98,7 +99,7 @@ function AcceptInner() {
         </>
       );
     }
-    const m = toUserMessage(preview.error, 'open this invite');
+    const m = authErrorMessage(preview.error, 'invite');
     return (
       <>
         <Heading title={m.title}>{m.detail}</Heading>
@@ -229,7 +230,7 @@ function JoinAsSelf({
         setBusy(false);
         // Spent or expired since the page opened: show the invite as it is now.
         if (e instanceof ApiClientError && e.status === 410) return onGone();
-        const m = toUserMessage(e, 'join the workspace');
+        const m = authErrorMessage(e, 'invite');
         setError(messageText(m));
       });
   }
@@ -284,7 +285,7 @@ function NewAccount({
       setBusy(false);
       if (e instanceof ApiClientError && e.status === 409) return setExists(true);
       if (e instanceof ApiClientError && e.status === 410) return onGone();
-      const m = toUserMessage(e, 'create your account');
+      const m = authErrorMessage(e, 'invite');
       const field = (f: string) => m.fieldErrors?.find((x) => x.field === f)?.message;
       if (field('name') || field('password')) setErrors({ name: field('name'), password: field('password') });
       else setErrors({ form: messageText(m) });
@@ -360,7 +361,7 @@ function LegacyAccept({ token }: { token: string }) {
           setState('signed-out');
           return;
         }
-        const m = toUserMessage(e, 'accept this invite');
+        const m = authErrorMessage(e, 'invite');
         setState('failed');
         setMessage(messageText(m));
       });

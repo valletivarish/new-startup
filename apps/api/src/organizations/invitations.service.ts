@@ -28,6 +28,7 @@ import { canAssignRole, isSystemRole } from '@platform/permissions';
 import { ApiError } from '../errors.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { NotificationProvider } from '@platform/providers';
+import { inviteEmail } from '../notifications/email-templates.js';
 import type { BetterAuthInstance } from '../auth/better-auth.js';
 
 const INVITATION_TTL_HOURS = 72;
@@ -104,15 +105,10 @@ export function createInvitationsService(
   webUrl: string,
   auth: BetterAuthInstance,
 ): InvitationsService {
-  async function sendInviteEmail(email: string, company: string, acceptUrl: string) {
+  async function sendInviteEmail(email: string, company: string, acceptUrl: string, inviterName?: string) {
     await notifications.sendEmail({
       to: email,
-      subject: `You’re invited to join ${company} on HRVoice`,
-      text:
-        `You’ve been invited to join ${company} on HRVoice.\n\n` +
-        `Open this link to join. It works for ${INVITATION_TTL_HOURS} hours:\n` +
-        `${acceptUrl}\n\n` +
-        `If the link asks you to sign in, use this same email address.`,
+      ...inviteEmail({ company, inviterName, url: acceptUrl, hours: INVITATION_TTL_HOURS }),
     });
   }
 
@@ -126,6 +122,15 @@ export function createInvitationsService(
         `),
     );
     return rows[0]?.name?.trim() || 'your hiring desk';
+  }
+
+  async function inviterName(actor: Actor): Promise<string | undefined> {
+    const rows = await withTenantContext(
+      database.db,
+      { organizationId: actor.organizationId, userId: actor.userId },
+      async (tx) => tx.execute<{ name: string }>(sql`select name from users where id = ${actor.userId} limit 1`),
+    );
+    return rows[0]?.name?.trim() || undefined;
   }
 
   return {
@@ -217,7 +222,7 @@ export function createInvitationsService(
       );
 
       const acceptUrl = `${webUrl}/invitations/accept?token=${token}`;
-      await sendInviteEmail(email, await companyName(actor), acceptUrl);
+      await sendInviteEmail(email, await companyName(actor), acceptUrl, await inviterName(actor));
 
       await audit.record({
         organizationId: actor.organizationId,
@@ -484,7 +489,7 @@ export function createInvitationsService(
       );
 
       const acceptUrl = `${webUrl}/invitations/accept?token=${token}`;
-      await sendInviteEmail(row.email, await companyName(actor), acceptUrl);
+      await sendInviteEmail(row.email, await companyName(actor), acceptUrl, await inviterName(actor));
       await audit.record({
         organizationId: actor.organizationId,
         actorUserId: actor.userId,

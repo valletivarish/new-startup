@@ -9,7 +9,8 @@ import { Suspense, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ApiClientError, resetPassword } from '../../lib/api';
-import { toUserMessage, type UserMessage } from '../../lib/errors';
+import { authErrorMessage } from '../../lib/auth-errors';
+import { type UserMessage } from '../../lib/errors';
 import { Button } from '@/components/ui/button';
 import { Field, PasswordInput } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
@@ -46,7 +47,10 @@ function ResetPasswordForm() {
       setDone(true);
       window.setTimeout(() => router.push('/login'), 1200);
     } catch (e) {
-      setFailure({ ...toUserMessage(e), expired: e instanceof ApiClientError && e.code === 'INVALID_TOKEN' });
+      setFailure({
+        ...authErrorMessage(e, 'reset'),
+        expired: e instanceof ApiClientError && (e.code === 'INVALID_TOKEN' || e.code === 'TOKEN_EXPIRED' || e.status === 400),
+      });
     } finally {
       setBusy(false);
     }

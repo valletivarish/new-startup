@@ -18,6 +18,7 @@ export interface CapturedEmail {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  readonly html?: string;
 }
 
 export interface ApiHarness {
@@ -38,7 +39,7 @@ export async function startApi(
   const capturingProvider: NotificationProvider = {
     name: 'test-capture',
     async sendEmail(params) {
-      outbox.push({ to: params.to, subject: params.subject, text: params.text });
+      outbox.push({ to: params.to, subject: params.subject, text: params.text, ...(params.html !== undefined ? { html: params.html } : {}) });
     },
   };
 

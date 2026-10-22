@@ -91,7 +91,7 @@ export class V1JobsController {
   @RequirePermission('jobs.read')
   async list(@Req() req: RequestWithAuth) {
     const a = actorOf(req);
-    return { jobs: (await this.jobs.list(a)).map(toV1Job) };
+    return { jobs: (await this.jobs.list(a)).filter((j) => !j.isSample).map(toV1Job) };
   }
 
   @Post()

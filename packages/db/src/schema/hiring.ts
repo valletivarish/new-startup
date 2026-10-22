@@ -69,6 +69,8 @@ export const jobs = pgTable(
     }),
     /** Created by a test-mode API key (migration 0032). */
     isTest: boolean('is_test').notNull().default(false),
+    /** The demo job a new workspace starts with (migration 0039); left out of Reports, usage and webhooks. */
+    isSample: boolean('is_sample').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

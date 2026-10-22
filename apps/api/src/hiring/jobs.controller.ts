@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -260,6 +261,14 @@ export class JobsController {
   @HttpCode(201)
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
     return this.jobs.create(actorOf(req), parse(CreateJob, body));
+  }
+
+  /** One tap removes the Sample job (404 for any other job). */
+  @RequirePermission('jobs.update')
+  @Delete(':id/sample')
+  @HttpCode(204)
+  async deleteSample(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    await this.jobs.deleteSample(actorOf(req), parse(Uuid, id));
   }
 
   @RequirePermission('jobs.read')

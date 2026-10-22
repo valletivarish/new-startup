@@ -9,6 +9,7 @@ import { sql, withTenantContext, withoutTenantContext, type Database } from '@pl
 
 import { ApiError } from '../errors.js';
 import type { JobsService } from '../hiring/jobs.service.js';
+import { assertNotSampleForRealCall } from '../hiring/sample-job.js';
 import type { CallJob, JobQueue } from '../jobs/queue.js';
 import { toE164Phone } from '../providers/elevenlabs/phone-e164.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
@@ -143,6 +144,7 @@ export function createCallRequestsService(deps: CallRequestsDeps): CallRequestsS
     async request(actor, input) {
       // Throws 404 for a job outside this org.
       await jobs.get(actor, input.jobId);
+      await assertNotSampleForRealCall(database, actor, input.jobId);
       // Refuse at once (409 closed_in_ats) rather than queue a call that can never be placed.
       await assertNotClosedInZoho(database, actor, input.candidateId);
       // Test calls are free and never counted, so only live calls are limited.

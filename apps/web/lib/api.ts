@@ -831,6 +831,8 @@ export interface Job {
   ttsModel?: TtsModel;
   /** What HR says the role needs; null when none are set. */
   requirements?: JobRequirements | null;
+  /** The demo job a new workspace starts with. */
+  isSample?: boolean;
 }
 
 export type WorkMode = 'on_site' | 'hybrid' | 'remote';
@@ -969,6 +971,9 @@ export interface CandidateScreeningResults {
 export const listJobs = () => call<{ jobs: Job[] }>('/backend/jobs');
 
 export const getJob = (id: string) => call<Job>(`/backend/jobs/${id}`);
+
+/** DELETE /jobs/:id/sample removes the Sample job, its person and its calls (404 for any other job). */
+export const deleteSampleJob = (id: string) => call(`/backend/jobs/${id}/sample`, { method: 'DELETE' });
 
 export const createJob = (input: {
   title: string;

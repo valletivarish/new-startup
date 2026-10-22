@@ -7,12 +7,12 @@ import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { ApiError } from '../errors.js';
-import { parse } from '../validate.js';
+import { parse, searchText } from '../validate.js';
 import { AUDIT_SERVICE, DATABASE } from '../tokens.js';
 import { listPeople, PEOPLE_DEFAULT_LIMIT, PEOPLE_MAX_LIMIT } from './people.js';
 
 const PeopleQuery = z.object({
-  q: z.string().trim().min(1).max(120).optional(),
+  q: searchText().optional(),
   jobId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(PEOPLE_MAX_LIMIT).default(PEOPLE_DEFAULT_LIMIT),
   cursor: z.string().max(500).optional(),

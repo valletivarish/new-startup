@@ -30,7 +30,7 @@ export function createReadinessService(deps: {
     },
     async assertCanCallForReal(ctx, jobId) {
       const job = await deps.jobs.get(ctx, jobId);
-      const phoneOnly = deps.steps.filter((s) => s.blocks === 'phone');
+      const phoneOnly = deps.steps.filter((s) => s.blocks === 'phone' && !s.refusedByDialler);
       const undone = (await runSteps(job, phoneOnly, ctx)).find((e) => !e.done);
       if (undone) throw ApiError.conflict(undone.step.refusal ?? 'This job cannot place phone calls yet.');
     },

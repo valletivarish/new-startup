@@ -25,6 +25,10 @@ export interface ReadinessStep {
   readonly action?: { readonly label: string; readonly href: string };
   /** Said when real calls are refused because this step is unfinished (phone blockers only). */
   readonly refusal?: string;
+  /** A problem line, not a checklist item: listed only while unfinished. */
+  readonly hideWhenDone?: boolean;
+  /** The dialler refuses this one itself with its own error, so assertCanCallForReal leaves it out. */
+  readonly refusedByDialler?: boolean;
   /**
    * `detail` is plain words with counts at most: never a candidate's name or contact.
    * `action` replaces the step's own when this state needs a different next move.
@@ -96,7 +100,7 @@ export function toReadiness(evaluated: readonly EvaluatedStep[]): JobReadiness {
   const next = evaluated.find((e) => e.visible && !e.done && e.step.blocks !== 'phone' && actionOf(e));
   return {
     steps: evaluated
-      .filter((e) => e.visible)
+      .filter((e) => e.visible && !(e.done && e.step.hideWhenDone))
       .map((e) => ({
         id: e.step.id,
         title: e.step.title,

@@ -96,7 +96,8 @@ export async function loadHiringSummary(
     { organizationId: org, userId: actor.userId },
     async (tx) => {
       const [counts] = await tx.execute<{ agents: string; open_jobs: string; candidates: string }>(sql`
-        select (select count(*) from agents where organization_id = ${org} and status <> 'archived')::text as agents,
+        select (select count(*) from agents a where a.organization_id = ${org} and a.status <> 'archived'
+                and not exists (select 1 from jobs sj where sj.agent_id = a.id and sj.is_sample))::text as agents,
                (select count(*) from jobs where organization_id = ${org} and status = 'open' and not is_sample)::text as open_jobs,
                (select count(*) from candidates c where c.organization_id = ${org}
                 and not exists (select 1 from jobs sj where sj.id = c.job_id and sj.is_sample))::text as candidates`);

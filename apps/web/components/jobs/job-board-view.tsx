@@ -23,6 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, Lock, SearchX, Upload, UserPlus, type LucideIcon } from 'lucide-react';
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
+import { useTelephony } from '../../features/telephony/use-telephony';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/AppShell';
 import { AddCandidateDialog, ImportCandidatesDialog } from '@/components/candidates/add-candidates';
@@ -73,7 +74,6 @@ import {
   formatApiError,
   getAgent,
   getJob,
-  getTelephonyStatus,
   listCandidateStageHistory,
   listJobCandidates,
   listJobKnowledge,
@@ -201,9 +201,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   // null until the agent's status is in, 'unknown' when it couldn't be read: never a guessed state.
   const [agentPublished, setAgentPublished] = useState<boolean | 'unknown' | null>(null);
   const [docsPreparing, setDocsPreparing] = useState(false);
-  const [outboundPhone, setOutboundPhone] = useState(false);
-  const [openOutbound, setOpenOutbound] = useState(false);
-  const [telephonyFailed, setTelephonyFailed] = useState(false);
   const [callNoticeByCandidate, setCallNoticeByCandidate] = useState<
     Record<string, { kind: 'ok' | 'err'; text: string }>
   >({});
@@ -249,6 +246,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
   const canReadCandidates = can('candidates.read');
+  // The workspace's calling number; whether THIS job can call is the readiness model in the header.
+  const telephony = useTelephony({ enabled: canScreen });
+  const outboundPhone = telephony.data?.outboundPhone ?? false;
+  const openOutbound = Boolean(telephony.data?.openOutbound);
+  const telephonyFailed = telephony.isError;
 
   // Changes made here also change Home's queues and the candidates list.
   const touchElsewhere = useCallback(() => {
@@ -450,18 +452,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       const p = await me();
       setProfile(p);
       const j = await getJob(jobId);
-      // The line first, so the job's status pill never flashes the wrong state.
-      const perms = new Set(p.activeOrganization?.permissions ?? []);
-      if (perms.has('agents.test') || perms.has('calls.initiate')) {
-        try {
-          const tel = await getTelephonyStatus();
-          setOutboundPhone(tel.outboundPhone);
-          setOpenOutbound(Boolean(tel.openOutbound));
-          setTelephonyFailed(false);
-        } catch {
-          setTelephonyFailed(true);
-        }
-      }
       setJob(j);
       void reloadJobKnowledge();
     } catch (e) {
@@ -988,7 +978,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           jobId={jobPublicId}
           title={job.title}
           status={job.status}
-          testCallsOnly={canScreen && !telephonyFailed && !outboundPhone}
           current={mode}
           readiness={readiness}
           // An empty job carries these in its empty state: one main action on screen.

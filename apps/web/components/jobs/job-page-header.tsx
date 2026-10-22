@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ALL_CAUGHT_UP, type JobTabKey } from '../../features/readiness/next-action';
+import { callsAreTestOnly } from '../../features/readiness/model';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { Breadcrumb } from '../ui/breadcrumb';
 import { Button } from '../ui/button';
@@ -11,7 +12,6 @@ import { Alert } from '../ui/notice';
 import { StatusTag } from '../ui/state-tag';
 import { TEST_ONLY_BANNER } from '@/lib/status-labels';
 import { JobTabs } from './job-tabs';
-import { jobStatusLabel } from './setup';
 
 /**
  * The job's header: title and status, the one Next action (and the test-calls-only note), then
@@ -21,7 +21,6 @@ export function JobPageHeader({
   jobId,
   title,
   status,
-  testCallsOnly = false,
   current,
   readiness,
   actions,
@@ -31,7 +30,6 @@ export function JobPageHeader({
   jobId: string;
   title: string;
   status: string | null | undefined;
-  testCallsOnly?: boolean;
   current: JobTabKey;
   /** One line on whether the job is ready for calls. */
   readiness?: ReactNode;
@@ -41,7 +39,7 @@ export function JobPageHeader({
 }) {
   const job = useJobReadiness(jobId);
   const { next, counts } = job;
-  const testOnly = job.readiness ? jobStatusLabel(job.readiness) !== null : false;
+  const testOnly = callsAreTestOnly(job.readiness);
   return (
     <div className="mb-6">
       <Breadcrumb items={[{ label: workItemLabel, href: '/jobs' }, { label: title }]} className="mb-3 md:hidden" />
@@ -49,7 +47,7 @@ export function JobPageHeader({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="m-0 min-w-0 text-page text-text [overflow-wrap:anywhere]">{title}</h1>
-            <StatusTag domain="job" value={(testCallsOnly || testOnly) && status === 'open' ? 'open_test_only' : status} />
+            <StatusTag domain="job" value={testOnly && status === 'open' ? 'open_test_only' : status} />
           </div>
           {readiness ? <div className="mt-1.5 text-body text-text-2">{readiness}</div> : null}
         </div>

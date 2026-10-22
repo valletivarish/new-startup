@@ -43,6 +43,7 @@ import {
   VoiceWebhookController,
 } from '../src/providers/elevenlabs/voice.controller.js';
 import { JobsController } from '../src/hiring/jobs.controller.js';
+import { ReadinessController } from '../src/hiring/readiness/readiness.controller.js';
 import { CandidatesController } from '../src/hiring/candidates.controller.js';
 import { HiringSummaryController } from '../src/hiring/summary.controller.js';
 import { ApiKeysController } from '../src/integrations/api-keys.controller.js';
@@ -91,6 +92,7 @@ const CONTROLLERS = [
   TelephonyStatusController,
   VoiceWebhookController,
   JobsController,
+  ReadinessController,
   CandidatesController,
   HiringSummaryController,
   ApiKeysController,

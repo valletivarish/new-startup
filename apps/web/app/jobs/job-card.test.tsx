@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { jobReadiness } from '../../components/jobs/setup';
-import { nextAction, type JobCounts } from '../../features/readiness/next-action';
+import { jobCardNext } from '../../features/readiness/job-card-next';
+import type { JobCounts } from '../../features/readiness/next-action';
 import type { Job } from '../../lib/api';
 import { toPublicId } from '../../lib/public-id';
 import { JobCard } from './job-card';
@@ -21,7 +21,10 @@ const base: Job = {
 const id = toPublicId(base.id);
 const contact = { one: 'person', many: 'people' };
 const render = (job: Job, counts: JobCounts, live: boolean) => {
-  const next = nextAction(jobReadiness(job, [], live, 'connected'), counts, id);
+  const next = jobCardNext(job, {
+    agents: [{ id: 'a1', status: live ? 'published' : 'draft' }],
+    funnel: { ...counts, onHold: 0, movedForward: 0 },
+  });
   return renderToStaticMarkup(<JobCard job={job} funnel={undefined} next={next} contact={contact} />);
 };
 

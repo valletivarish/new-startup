@@ -66,6 +66,7 @@ import {
   COST_SERVICE,
   OWN_LOOP_SERVICE,
   JOBS_SERVICE,
+  READINESS_SERVICE,
   CANDIDATES_SERVICE,
   API_KEYS_SERVICE,
   CALL_REQUESTS_SERVICE,
@@ -103,6 +104,10 @@ import {
   VoiceWebhookController,
 } from './providers/elevenlabs/voice.controller.js';
 import { JobsController } from './hiring/jobs.controller.js';
+import { ReadinessController } from './hiring/readiness/readiness.controller.js';
+import { READINESS_STEPS } from './hiring/readiness/readiness.js';
+import { createReadinessService } from './hiring/readiness/readiness.service.js';
+import { createReadinessSteps } from './hiring/readiness/steps/index.js';
 import { AdminCostsController } from './costs/costs.controller.js';
 import { createCostService } from './costs/costs.service.js';
 // Aliased at the composition root: the phone line is bound here by DI and
@@ -217,6 +222,7 @@ export class AppModule {
         TelephonyStatusController,
         VoiceWebhookController,
         JobsController,
+        ReadinessController,
         CandidatesController,
         HiringSummaryController,
         AdminCostsController,
@@ -555,6 +561,23 @@ export class AppModule {
           useFactory: () => createCandidatesService(deps.database),
         },
         {
+          // Every readiness step, collected in one list: a new check adds a file and a line there.
+          provide: READINESS_STEPS,
+          inject: [JOBS_SERVICE, VOICE_SESSION_SERVICE],
+          useFactory: (
+            jobs: ReturnType<typeof createJobsService>,
+            voice: ReturnType<typeof createVoiceSessionService>,
+          ) => createReadinessSteps({ database: deps.database, jobs, voice }),
+        },
+        {
+          provide: READINESS_SERVICE,
+          inject: [JOBS_SERVICE, READINESS_STEPS],
+          useFactory: (
+            jobs: ReturnType<typeof createJobsService>,
+            steps: ReturnType<typeof createReadinessSteps>,
+          ) => createReadinessService({ jobs, steps }),
+        },
+        {
           provide: API_KEYS_SERVICE,
           inject: [AUDIT_SERVICE],
           useFactory: (audit: ReturnType<typeof createAuditService>) =>
@@ -588,16 +611,18 @@ export class AppModule {
           // The API process runs the call worker: placing a call needs the
           // voice service, which lives here. Null queue (tests) → no worker.
           provide: CALL_REQUESTS_SERVICE,
-          inject: [VOICE_SESSION_SERVICE, JOBS_SERVICE, OWN_LOOP_SERVICE],
+          inject: [VOICE_SESSION_SERVICE, JOBS_SERVICE, OWN_LOOP_SERVICE, READINESS_SERVICE],
           useFactory: async (
             voice: ReturnType<typeof createVoiceSessionService>,
             jobs: ReturnType<typeof createJobsService>,
             ownLoop: ReturnType<typeof createOwnLoopService>,
+            readiness: ReturnType<typeof createReadinessService>,
           ) => {
             const service = createCallRequestsService({
               database: deps.database,
               voice,
               jobs,
+              readiness,
               placeTest: ownLoop.placeTestCall,
               queue: deps.jobs,
               logger: deps.logger,

@@ -210,6 +210,13 @@ export interface VoiceSessionService {
   isOutboundConfigured(): boolean;
 
   /**
+   * Whether real phone calls can be placed for a job whose voice engine is `voiceEngine`:
+   * the same check the dialler runs (own-loop engines dial through the phone line, the
+   * baseline through the voice provider's number). The one source for readiness and dialling.
+   */
+  isLineConnected(voiceEngine: string | null | undefined): boolean;
+
+  /**
    * True when the operator has confirmed carrier business verification
    * unlocks any-resume dialing (TELEPHONY_OPEN_OUTBOUND=true).
    */
@@ -286,6 +293,15 @@ export function createVoiceSessionService(
     } catch {
       /* cost ledger is best-effort */
     }
+  }
+
+  /** The engine a job's calls run on: its own, when the own loop is on, else the baseline. */
+  function engineFor(jobEngine: string | null | undefined): VoiceEngine {
+    return env.VOICE_OWN_LOOP_ENABLED && jobEngine ? (jobEngine as VoiceEngine) : 'elevenlabs_agent';
+  }
+
+  function lineConnected(engine: VoiceEngine): boolean {
+    return engine !== 'elevenlabs_agent' ? Boolean(exotel?.isConfigured()) : adapter.isOutboundConfigured();
   }
 
   function guardEnabled(): void {
@@ -1124,6 +1140,10 @@ export function createVoiceSessionService(
       return Boolean(env.TELEPHONY_OPEN_OUTBOUND);
     },
 
+    isLineConnected(voiceEngine) {
+      return lineConnected(engineFor(voiceEngine));
+    },
+
     async startOutboundPhoneCall(actor, agentId, options) {
       const { jobId, candidateId, testCallId } = options;
       const isTest = testCallId !== undefined;
@@ -1158,12 +1178,10 @@ export function createVoiceSessionService(
         ? jobEngine && jobEngine !== 'elevenlabs_agent'
           ? jobEngine
           : 'own_loop_google_voice'
-        : env.VOICE_OWN_LOOP_ENABLED && engineRows[0]?.voice_engine
-          ? engineRows[0].voice_engine
-          : 'elevenlabs_agent';
+        : engineFor(jobEngine);
       const ownLoop = engine !== 'elevenlabs_agent';
 
-      if (!isTest && (ownLoop ? !exotel?.isConfigured() : !adapter.isOutboundConfigured())) {
+      if (!isTest && !lineConnected(engine)) {
         throw ApiError.conflict(
           'Live phone calling is not connected for this company yet. Use a browser screen for now, or ask us to connect a phone line.',
         );

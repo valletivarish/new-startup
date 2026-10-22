@@ -13,7 +13,8 @@ import {
   PhoneCall,
   UsersRound,
 } from 'lucide-react';
-import { ensureOrganization, getTelephonyStatus, myOrganizations, switchOrganization } from '@/lib/api';
+import { ensureOrganization, myOrganizations, switchOrganization } from '@/lib/api';
+import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import type { HomeSnapshot } from '@/lib/hiring-people';
 import { toPublicId } from '@/lib/public-id';
@@ -72,7 +73,7 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
   const askAdmin = 'Ask a workspace admin to do this.';
   // The same calling-number check as Home's call buttons; without the permission the step isn't theirs.
   const canCall = can('calls.initiate');
-  const telephony = useQuery({ queryKey: ['telephony-status'], queryFn: getTelephonyStatus, enabled: canCall });
+  const telephony = useTelephony({ enabled: canCall });
   const steps: Step[] = [
     {
       title: 'Set up the call',

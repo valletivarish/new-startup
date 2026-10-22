@@ -22,6 +22,9 @@ export const VOICE_SESSION_SERVICE = Symbol('VOICE_SESSION_SERVICE');
 export const JOBS_SERVICE = Symbol('JOBS_SERVICE');
 export const CANDIDATES_SERVICE = Symbol('CANDIDATES_SERVICE');
 
+/** Can this job call? One answer from the readiness steps (hiring/readiness). */
+export const READINESS_SERVICE = Symbol('READINESS_SERVICE');
+
 /** Call cost ledger + platform-admin cost dashboard. */
 export const COST_SERVICE = Symbol('COST_SERVICE');
 

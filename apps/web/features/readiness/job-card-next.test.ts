@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Job } from '../../lib/api';
 import type { JobFunnel } from '../../lib/hiring-people';
 import { toPublicId } from '../../lib/public-id';
-import { jobReadiness } from '../../components/jobs/setup';
 import { jobCardNext } from './job-card-next';
 import { nextAction } from './next-action';
 
@@ -53,12 +52,11 @@ describe('jobCardNext', () => {
   });
   it('the card and the job banner read one funnel, so they say the same thing, exact above 100', () => {
     const f = funnel({ total: 400, notCalled: 120, notConnected: 5, toReview: 130 });
-    const r = jobReadiness(ready, [], true, 'connected');
-    expect(jobCardNext(ready, { agents: live, funnel: f })).toEqual(nextAction(r, f, id));
-    expect(nextAction(r, f, id).label).toBe('Review 130 answers');
+    expect(jobCardNext(ready, { agents: live, funnel: f })).toEqual(nextAction(null, f, id));
+    expect(nextAction(null, f, id).label).toBe('Review 130 answers');
     const retry = funnel({ total: 400, notConnected: 5 });
-    expect(jobCardNext(ready, { agents: live, funnel: retry })).toEqual(nextAction(r, retry, id));
-    expect(nextAction(r, retry, id).label).toBe("Retry 5 calls that didn't connect");
+    expect(jobCardNext(ready, { agents: live, funnel: retry })).toEqual(nextAction(null, retry, id));
+    expect(nextAction(null, retry, id).label).toBe("Retry 5 calls that didn't connect");
   });
   it('not called: Start calling', () => {
     expect(jobCardNext(ready, { agents: live, funnel: funnel({ total: 4, notCalled: 4 }) })?.label).toBe('Start calling');

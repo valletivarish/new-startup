@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   ArrowUpRight,
@@ -18,10 +18,10 @@ import {
 import {
   getJob,
   getJobCandidateResults,
-  getTelephonyStatus,
   startOutboundCall,
   type HiringQueueItem,
 } from '@/lib/api';
+import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import {
   groupQueueByJob,
@@ -620,7 +620,7 @@ export function Queues({ snapshot, can }: { snapshot: HomeSnapshot; can: (permis
   const queues = snapshot.queues;
   // The same calling-number check as Settings and the job pages: a permission alone can't place a call.
   const canCall = can('calls.initiate');
-  const telephony = useQuery({ queryKey: ['telephony-status'], queryFn: getTelephonyStatus, enabled: canCall });
+  const telephony = useTelephony({ enabled: canCall });
   const gate = callGate(canCall, telephony.data, telephony.isError);
   return (
     <div className="space-y-4">

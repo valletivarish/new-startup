@@ -289,6 +289,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     setListCursor((c) => Math.min(c, Math.max(0, pagedAssignments.length - 1)));
   }, [pagedAssignments.length]);
 
+  // A new page starts at its first row, not wherever the buttons below the last one left the view.
+  function showTopOfList() {
+    listRef.current?.scrollIntoView({ block: 'start' });
+  }
+
   const selectedVisibleIndex = useMemo(() => {
     if (!selectedCandidateId) return -1;
     return pagedAssignments.findIndex((a) => a.candidateId === selectedCandidateId);
@@ -1007,6 +1012,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             ) : (
               <div
                 ref={listRef}
+                className="scroll-mt-20"
                 data-reveal-check={selectable ? '' : undefined}
                 data-selecting={selectedIds.size > 0 ? '' : undefined}
                 onFocus={(e) => {
@@ -1100,7 +1106,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                 {peoplePage > 0 || nextPeopleCursor ? (
                   <div className="ml-auto flex items-center gap-3">
                     <p className="m-0 text-meta tabular-nums text-text-3">
-                      Page {peoplePage + 1} · {people(stageTotal)}
+                      Page {peoplePage + 1} of {Math.max(peoplePage + 1, Math.ceil(stageTotal / PEOPLE_PAGE_SIZE))} · {people(stageTotal)}
                     </p>
                     <Button
                       type="button"
@@ -1112,6 +1118,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         setPeoplePage(prevPage);
                         setListCursor(0);
                         void loadList(peoplePageCursors[prevPage]);
+                        showTopOfList();
                       }}
                     >
                       Previous
@@ -1132,6 +1139,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         setPeoplePage(nextPage);
                         setListCursor(0);
                         void loadList(nextPeopleCursor);
+                        showTopOfList();
                       }}
                     >
                       Next

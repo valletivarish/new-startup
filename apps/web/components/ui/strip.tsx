@@ -126,6 +126,8 @@ export function ListRowTitle({ href, onOpen, className, children }: ListRowTitle
   const { selected } = useContext(RowContext);
   const base = 'block max-w-full truncate text-left font-medium text-text';
   const current = selected ? 'true' : undefined;
+  // A name cut off by the row's width shows in full on hover.
+  const full = typeof children === 'string' ? children : undefined;
   if (href) {
     return (
       <Link
@@ -133,6 +135,7 @@ export function ListRowTitle({ href, onOpen, className, children }: ListRowTitle
         onClick={onOpen}
         data-strip-open
         aria-current={current}
+        title={full}
         className={cn(base, OPENER, className)}
       >
         {children}
@@ -146,13 +149,18 @@ export function ListRowTitle({ href, onOpen, className, children }: ListRowTitle
         onClick={onOpen}
         data-strip-open
         aria-current={current}
+        title={full}
         className={cn(base, OPENER, className)}
       >
         {children}
       </button>
     );
   }
-  return <span className={cn(base, className)}>{children}</span>;
+  return (
+    <span title={full} className={cn(base, className)}>
+      {children}
+    </span>
+  );
 }
 
 export interface ListRowPrimaryProps extends Omit<ListRowTitleProps, 'children' | 'className'> {

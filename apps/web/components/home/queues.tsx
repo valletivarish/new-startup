@@ -242,7 +242,7 @@ function Coverage({ answered, total }: { answered: number; total: number }) {
   );
 }
 
-function ReviewCard({ queue, canSeeCalls }: { queue: HomeQueue; canSeeCalls: boolean }) {
+function ReviewCard({ queue, canSeePeople }: { queue: HomeQueue; canSeePeople: boolean }) {
   const shown = queue.items.slice(0, VISIBLE_REVIEW);
   const details = useReviewDetails(shown);
   const first = shown[0];
@@ -272,9 +272,9 @@ function ReviewCard({ queue, canSeeCalls }: { queue: HomeQueue; canSeeCalls: boo
           title="Nothing to review right now"
           description="Answers land here as soon as a call ends."
           action={
-            canSeeCalls ? (
+            canSeePeople ? (
               <Button asChild variant="secondary" size="sm">
-                <Link href="/calls">See recent calls</Link>
+                <Link href="/people">See all people</Link>
               </Button>
             ) : null
           }
@@ -357,12 +357,12 @@ function NoLineNote({ id }: { id: string }) {
 function NotConnectedCard({
   queue,
   gate,
-  canSeeCalls,
+  canSeePeople,
   onCall,
 }: {
   queue: HomeQueue;
   gate: CallGate;
-  canSeeCalls: boolean;
+  canSeePeople: boolean;
   onCall: AskCall;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -419,10 +419,10 @@ function NotConnectedCard({
           </ul>
           {shown.length < queue.total ? (
             <Showing shown={shown.length} total={queue.total}>
-              {canSeeCalls ? (
+              {canSeePeople ? (
                 <Button asChild variant="tertiary" size="sm" className="-mr-2">
-                  <Link href="/calls?status=failed">
-                    See all<span className="sr-only"> calls that didn’t connect</span>
+                  <Link href="/people?stage=retry">
+                    See all<span className="sr-only"> people whose call didn’t connect</span>
                     <ChevronRight aria-hidden strokeWidth={1.5} />
                   </Link>
                 </Button>
@@ -625,7 +625,7 @@ export function Queues({ snapshot, can }: { snapshot: HomeSnapshot; can: (permis
   return (
     <div className="space-y-4">
       {queues ? (
-        <ReviewCard queue={queues.readyForReview} canSeeCalls={can('agents.sessions.read')} />
+        <ReviewCard queue={queues.readyForReview} canSeePeople={can('candidates.read')} />
       ) : (
         <Alert kind="info" title="Candidates aren’t shared with you">
           Ask a workspace admin for access to see calls to review and retry.
@@ -636,7 +636,7 @@ export function Queues({ snapshot, can }: { snapshot: HomeSnapshot; can: (permis
           <NotConnectedCard
             queue={queues.notConnected}
             gate={gate}
-            canSeeCalls={can('agents.sessions.read')}
+            canSeePeople={can('candidates.read')}
             onCall={call.ask}
           />
         ) : null}

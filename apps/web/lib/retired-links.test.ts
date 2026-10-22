@@ -8,8 +8,8 @@ const DIRS = ['app', 'components', 'lib', 'features'];
 // A string literal that starts with a retired path is a navigation target. API paths start with
 // /backend or /v1, so `/backend/jobs/${id}/candidates` is not caught.
 const RETIRED = [
-  /['"`](?:\/dashboard|\/candidates|\/analytics|\/knowledge|\/tools)(?![\w-])/,
-  /%2F(?:dashboard|candidates|analytics|knowledge|tools)(?![\w-])/,
+  /['"`](?:\/dashboard|\/candidates|\/analytics|\/knowledge|\/tools|\/calls)(?![\w-])/,
+  /%2F(?:dashboard|candidates|analytics|knowledge|tools|calls)(?![\w-])/,
   /['"`]\/jobs\/[^'"`]*\/candidates(?![\w-])/,
   /['"`]\/settings\?section=team/,
 ];

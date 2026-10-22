@@ -150,11 +150,7 @@ function Palette({ onDone }: { onDone: () => void }) {
               <CommandItem
                 key={`${person.jobId}-${person.candidateId}`}
                 value={`${person.fullName} ${person.jobTitle} ${person.jobId}-${person.candidateId}`}
-                onSelect={() =>
-                  goTo(
-                    `/jobs/${toPublicId(person.jobId)}/people?c=${encodeURIComponent(toPublicId(person.candidateId))}`,
-                  )
-                }
+                onSelect={() => goTo(`/people/${toPublicId(person.candidateId)}`)}
               >
                 <UserInitials name={person.fullName} size="sm" />
                 <span className="min-w-0 flex-1 truncate">{person.fullName}</span>

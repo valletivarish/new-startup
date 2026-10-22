@@ -1,18 +1,20 @@
 'use client';
 
 /**
- * Candidates (D2): everyone on your open jobs in one list, one tag each for where they stand, in
- * Home's words. Search by name or mobile, narrow by job or by state, then open a person on their
- * job to call, review or decide.
+ * People: everyone on your open jobs in one list, one tag each for where they stand, in Home's
+ * words. Search by name, job or mobile, narrow by job or by state, then open a person. A person
+ * opens in a sheet over this list at /people/[id] (the whole screen on a phone); the route layout
+ * keeps this page mounted, so the search and filters are still there when the sheet closes.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Lock, SearchX, UserPlus, UsersRound } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { PersonStateTag, personState, type PersonState } from '@/components/candidates/person-state';
+import { PersonSheet } from '@/components/people/person-sheet';
 import { UserInitials } from '@/components/shared/user-initials';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -28,8 +30,8 @@ import { sourceTag } from '@/features/sources';
 import { loginPathForReturn } from '@/lib/auth-redirect';
 import { toUserMessage } from '@/lib/errors';
 import { formatPhone } from '@/lib/format';
-import { fetchHiringPeople, filterPeopleByJob, hiringPeopleQueryKey, type HiringPerson } from '@/lib/hiring-people';
-import { toPublicId } from '@/lib/public-id';
+import { fetchHiringPeople, hiringPeopleQueryKey, PEOPLE_PAGE_SIZE, type HiringPerson } from '@/lib/hiring-people';
+import { fromPublicId, toPublicId } from '@/lib/public-id';
 import { useMe } from '@/lib/use-me';
 import { useOnline } from '@/lib/use-online';
 
@@ -55,14 +57,14 @@ function filterOf(row: HiringPerson): Filter | null {
   return state;
 }
 
-/** Their row on the job's board; a call waiting on review opens on its answers. */
-function personHref(row: HiringPerson): string {
-  const href = `/jobs/${toPublicId(row.jobId)}/people?c=${encodeURIComponent(toPublicId(row.candidateId))}`;
-  return personState(row.status, row.callStatus) === 'review' ? `${href}&tab=results` : href;
-}
+/** Their own page. It opens on their results once they've been called. */
+const personHref = (row: HiringPerson): string => `/people/${toPublicId(row.candidateId)}`;
 
-export default function PeoplePage() {
+export function PeopleView() {
   const router = useRouter();
+  const routeId = useParams<{ id?: string }>().id;
+  // A link that isn't a person's id still opens the sheet, which says it can't find them.
+  const personId = routeId ? (fromPublicId(routeId) ?? routeId) : null;
   const me = useMe();
   const profile = me.data ?? null;
   const can = (permission: string) => profile?.activeOrganization?.permissions.includes(permission) ?? false;
@@ -90,17 +92,17 @@ export default function PeoplePage() {
     return () => window.clearTimeout(handle);
   }, [queryDraft]);
 
-  // useHiringPeople's query (same key, so Home's invalidations reach it), keeping the last
-  // results on screen while a new search runs.
+  // The same key family as search, so a decision or a call elsewhere refreshes this; the last
+  // results stay on screen while a new search or job runs.
   const people = useQuery({
-    queryKey: [...hiringPeopleQueryKey, query],
-    queryFn: () => fetchHiringPeople(query || undefined),
+    queryKey: [...hiringPeopleQueryKey, query, jobFilter],
+    queryFn: () => fetchHiringPeople(query || undefined, jobFilter === 'all' ? undefined : jobFilter),
     enabled: canRead,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
 
-  // The jobs whose people are listed (fetchHiringPeople skips closed ones).
+  // The jobs whose people are listed (closed ones are left out).
   const openJobs = useMemo<Job[]>(
     () => (people.data?.jobs ?? []).filter((job) => job.status !== 'closed'),
     [people.data],
@@ -108,6 +110,13 @@ export default function PeoplePage() {
   // Adding happens on a job: the one in view, or the only one; with several, the jobs list.
   const addTo = openJobs.find((job) => job.id === jobFilter) ?? (openJobs.length === 1 ? openJobs[0] : null);
   const addHref = can('candidates.create') ? (addTo ? `/jobs/${toPublicId(addTo.id)}/people` : '/jobs') : null;
+
+  // The people in the order the list shows them, for Previous and Next in the sheet.
+  const listed = people.data?.people;
+  const neighbors = useMemo(
+    () => (listed ?? []).filter((row) => filter === 'all' || filterOf(row) === filter).map((row) => row.candidateId),
+    [listed, filter],
+  );
 
   const loadingProfile = useHeldLoading(me.isPending);
   const loadingPeople = useHeldLoading(people.isPending && people.fetchStatus !== 'idle');
@@ -170,8 +179,26 @@ export default function PeoplePage() {
             retrying={people.isFetching}
             addHref={addHref}
             canCreateJob={can('jobs.create')}
+            more={people.data.more}
+            openId={personId}
           />
         )}
+        {personId && canRead ? (
+          <PersonSheet
+            candidateId={personId}
+            can={can}
+            neighbors={neighbors}
+            onOpenPerson={(id) => router.replace(`/people/${toPublicId(id)}`, { scroll: false })}
+            onClose={() => router.replace('/people', { scroll: false })}
+            onCloseAutoFocus={(event) => {
+              // Back to this person's row, when the list has it.
+              const row = document.querySelector<HTMLElement>(`[data-strip-open][href="/people/${toPublicId(personId)}"]`);
+              if (!row) return;
+              event.preventDefault();
+              row.focus();
+            }}
+          />
+        ) : null}
       </PageMain>
     </AppShell>
   );
@@ -211,6 +238,8 @@ function People({
   retrying,
   addHref,
   canCreateJob,
+  more,
+  openId,
 }: {
   people: HiringPerson[];
   jobs: Job[];
@@ -228,9 +257,13 @@ function People({
   retrying: boolean;
   addHref: string | null;
   canCreateJob: boolean;
+  /** More people match than were loaded. */
+  more: boolean;
+  /** The person whose sheet is open, if any. */
+  openId: string | null;
 }) {
-  const byJob = useMemo(() => filterPeopleByJob(people, jobFilter), [people, jobFilter]);
-  // True totals for the job and search in view: the API returns every candidate on each job.
+  // The server already narrowed by job and search; the counts are of what was loaded.
+  const byJob = people;
   const counts = useMemo(() => {
     const out: Record<Filter, number> = {
       all: byJob.length,
@@ -251,7 +284,7 @@ function People({
   const oneJob = jobFilter !== 'all';
 
   // A workspace with nobody yet: no filters to show, only the way to add people.
-  if (people.length === 0 && !query && !queryDraft) {
+  if (people.length === 0 && !query && !queryDraft && !oneJob) {
     return jobs.length === 0 ? (
       <EmptyState
         icon={<UsersRound />}
@@ -326,6 +359,12 @@ function People({
         />
       </div>
 
+      {more ? (
+        <Alert kind="info" title={`Showing the ${PEOPLE_PAGE_SIZE} most recent people`}>
+          Search, or pick a job, to find someone who isn’t listed.
+        </Alert>
+      ) : null}
+
       <p role="status" className={searching ? 'm-0 text-meta text-text-3' : 'sr-only'}>
         {searching ? 'Searching…' : `${shown.length} ${shown.length === 1 ? 'candidate' : 'candidates'}`}
       </p>
@@ -389,7 +428,7 @@ function People({
           }
         >
           {shown.map((row) => (
-            <ListRow key={`${row.jobId}-${row.candidateId}`}>
+            <ListRow key={`${row.jobId}-${row.candidateId}`} selected={row.candidateId === openId}>
               <ListRowPrimary
                 avatar={<UserInitials name={row.fullName} />}
                 title={row.fullName}

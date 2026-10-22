@@ -79,7 +79,6 @@ export type CandidateDetailSheetProps = {
   outboundPhone: boolean;
   screenCandidate: { id: string; fullName: string } | null;
   setScreenCandidate: (value: { id: string; fullName: string } | null) => void;
-  showCallHistoryLink: boolean;
   /** Runs as the sheet closes, before focus goes back: point focus at this candidate's row. */
   onCloseAutoFocus?: (event: Event) => void;
 };
@@ -123,7 +122,6 @@ export function CandidateDetailSheet({
   outboundPhone,
   screenCandidate,
   setScreenCandidate,
-  showCallHistoryLink,
   onCloseAutoFocus,
 }: CandidateDetailSheetProps) {
   const { stages } = useUseCase();
@@ -295,17 +293,6 @@ export function CandidateDetailSheet({
                 onCallAgain={askToCall}
                 onGoToCall={() => setSheetTab('screen')}
               />
-              {showCallHistoryLink && can('agents.sessions.read') ? (
-                <div className="mt-5 border-t border-border pt-4">
-                  <Button asChild variant="secondary" size="sm">
-                    <Link
-                      href={`/calls?candidateId=${encodeURIComponent(row.candidateId)}&jobId=${encodeURIComponent(jobId)}`}
-                    >
-                      Open in Calls
-                    </Link>
-                  </Button>
-                </div>
-              ) : null}
             </TabsContent>
 
             <TabsContent value="screen" className="grid gap-4 pt-0">
@@ -498,17 +485,6 @@ export function CandidateDetailSheet({
                 <p className="m-0 text-body text-text-2">{sourceTag(row.candidate.source)}</p>
               </section>
 
-              {can('agents.sessions.read') ? (
-                <div>
-                  <Button asChild variant="secondary" size="sm">
-                    <Link
-                      href={`/calls?candidateId=${encodeURIComponent(row.candidateId)}&jobId=${encodeURIComponent(jobId)}`}
-                    >
-                      See every call with {first}
-                    </Link>
-                  </Button>
-                </div>
-              ) : null}
             </TabsContent>
           </SheetBody>
 

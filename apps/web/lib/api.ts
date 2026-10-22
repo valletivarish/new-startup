@@ -247,6 +247,13 @@ export const changeMemberRole = (membershipId: string, roleKey: string) =>
 export const removeMember = (membershipId: string) =>
   call<{ removed: true }>(`/backend/organization/members/${membershipId}`, { method: 'DELETE' });
 
+/** PATCH /organization/members/:membershipId/status → `{ updated: true }`. Suspending signs them out; 409 for the last owner. */
+export const setMemberStatus = (membershipId: string, status: 'active' | 'suspended') =>
+  call<{ updated: true }>(`/backend/organization/members/${membershipId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+
 /**
  * POST /organization/members/:membershipId/password-reset → `{ sent: true }`.
  * Emails the member a reset link; never returns the link. Optional: NotAvailableError on older backends.

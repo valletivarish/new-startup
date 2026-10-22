@@ -161,9 +161,9 @@ export default function NewAgentPage() {
   const skeleton = useHeldLoading(!ready && !loadError);
   const header = (
     <PageHeader
-      title="Set up an"
-      accent="AI hiring agent"
-      description={`Name it and say what it should do on a call. Each ${job}’s description and questions are added on the ${job}.`}
+      title="Create a"
+      accent="call setup"
+      description={`Pick the voice and language HRVoice uses on calls. Each ${job}’s description and questions are added on the ${job}.`}
       breadcrumb={<Breadcrumb items={CRUMBS} />}
     />
   );
@@ -186,7 +186,7 @@ export default function NewAgentPage() {
         <div className="rounded-card border border-border bg-canvas">
           <EmptyState
             icon={<Lock />}
-            title="You can’t set up agents in this workspace"
+            title="You can’t create call setups in this workspace"
             description="Ask a workspace admin to set one up, or to give you access."
             action={
               <Button asChild variant="secondary">
@@ -202,7 +202,7 @@ export default function NewAgentPage() {
       <>
         {header}
         <ErrorState
-          title="Agent setup isn’t available right now"
+          title="Call setup isn’t available right now"
           cause="Try again in a few minutes."
           onRetry={() => void retry()}
           retrying={retrying}

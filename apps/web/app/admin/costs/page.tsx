@@ -26,6 +26,7 @@ import {
   type CostServiceRow,
   ENGINE_LABEL,
 } from '@/app/admin/costs-api';
+import { WorkspaceLimitsCard } from './workspace-limits';
 import { toUserMessage } from '@/lib/errors';
 import { useMe } from '@/lib/use-me';
 
@@ -193,6 +194,7 @@ export default function CostsPage() {
               </div>
             </section>
 
+            <WorkspaceLimitsCard month={month} />
             <ServicesCard />
             <CallsCard />
           </div>

@@ -106,3 +106,22 @@ export const rateCostCall = (voiceSessionId: string, rating: number, note: strin
     method: 'POST',
     body: JSON.stringify({ rating, note }),
   });
+
+/** Per-company call limits and the price we charge per completed screen (platform admin only). */
+export interface OrgLimits {
+  callsPerDay: number;
+  maxConcurrent: number;
+  /** Completed screens a month; null is no cap. */
+  monthlyCap: number | null;
+  /** Rupees per completed screen; null is not priced (a free trial). */
+  pricePerScreenInr: number | null;
+}
+export const getOrgLimits = (organizationId: string) =>
+  call<{ limits: OrgLimits }>(`/backend/admin/costs/orgs/${organizationId}/limits`);
+export const setOrgLimits = (organizationId: string, limits: OrgLimits) =>
+  call<{ limits: OrgLimits }>(`/backend/admin/costs/orgs/${organizationId}/limits`, {
+    method: 'PUT',
+    body: JSON.stringify(limits),
+  });
+/** One row per company for a month: completed screens times its price. Opened as a download. */
+export const invoiceCsvUrl = (month: string) => `/backend/admin/costs/invoice.csv?month=${encodeURIComponent(month)}`;

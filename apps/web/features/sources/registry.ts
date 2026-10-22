@@ -27,7 +27,7 @@ export function sourceTag(source: string | null | undefined): string {
 /** The window each option opens, loaded when it is first used. One entry per source id. */
 export const sourcePanels: Record<string, SourcePanel> = {
   manual: () => import('./panels/add-person'),
-  resume: () => import('./panels/add-person'),
+  resume: () => import('./panels/add-person').then((m) => ({ default: m.AddFromResumePanel })),
   csv: () => import('./panels/import-csv'),
   link: () => import('./panels/ask-link'),
   careers_form: () => import('./panels/elsewhere').then((m) => ({ default: m.CareersPanel })),

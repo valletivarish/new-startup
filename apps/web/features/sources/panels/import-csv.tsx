@@ -77,8 +77,14 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
   const ready = rows?.filter((r) => r.valid && r.fullName && r.countryCode && r.phone) ?? [];
   const needFix = (rows?.length ?? 0) - (rows?.filter((r) => r.valid).length ?? 0);
 
-  async function check() {
-    const csvText = text.trim();
+  function reset() {
+    setText('');
+    setRows(null);
+    setMessage(null);
+  }
+
+  async function check(source = text) {
+    const csvText = source.trim();
     if (!csvText || busy) return;
     setBusy('check');
     setMessage(null);
@@ -101,11 +107,19 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
   }
 
   async function readFile(file: File | null) {
-    if (!file) return;
+    // A refused file (the picker says why) leaves nothing from an earlier one behind.
+    if (!file) return reset();
     try {
-      setText(await file.text());
+      const content = await file.text();
+      setText(content);
       setRows(null);
       setMessage(null);
+      if (!content.trim()) {
+        setMessage({ kind: 'warning', title: 'That file is empty', body: 'Choose another file, or paste the rows.' });
+        return;
+      }
+      // Checking is the next step every time, so it happens on its own.
+      void check(content);
     } catch {
       setMessage({ kind: 'error', title: 'Couldn’t read that file.', body: 'Choose it again, or paste the rows.' });
     }
@@ -165,7 +179,15 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        // The file picker starts empty when this opens again, so the rows go too.
+        if (!next) reset();
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="w-[min(52rem,calc(100vw-2rem))]">
         <DialogHeader>
           <DialogTitle>Upload a CSV</DialogTitle>
@@ -175,7 +197,7 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          <Field label="CSV file">
+          <Field label="CSV file" hint="Working in Excel? Use Save As and choose CSV.">
             <FileInput
               accept=".csv,text/csv,text/plain"
               variant="dropzone"
@@ -299,7 +321,8 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
             </div>
           ) : null}
         </div>
-        <DialogFooter>
+        {/* Stays in view while a long list of checked rows scrolls. */}
+        <DialogFooter className="sticky -bottom-6 -mb-6 bg-canvas pb-6 pt-3">
           <DialogClose asChild>
             <Button type="button" variant="secondary" disabled={busy !== null}>
               Close

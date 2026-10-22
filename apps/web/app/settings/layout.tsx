@@ -8,7 +8,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { House, Lock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -45,6 +45,17 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     sourcesAvailable: Boolean(zoho.data?.available || zoho.data?.connection),
   });
   const current = pathname.split('/')[2] ?? '';
+  // On a phone the tab row scrolls sideways; bring the open part into view (e.g. after a reload).
+  const tabsRef = useRef<HTMLElement>(null);
+  const hasTabs = Boolean(profile);
+  useEffect(() => {
+    const nav = tabsRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab) return;
+    const n = nav.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    nav.scrollLeft += t.left - n.left - (n.width - t.width) / 2;
+  }, [current, hasTabs]);
   // Wait for the status before judging /settings/sources, so a deep link doesn't flash "no access".
   const waitingOnSources = current === 'sources' && hasOrg && can('integrations.read') && zoho.isPending;
 
@@ -66,6 +77,18 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     body = <SkeletonCard />;
   } else if (sections.some((s) => s.slug === current)) {
     body = children;
+  } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError) {
+    // A failed status check is not "no access": say what happened and let them retry.
+    const m = toUserMessage(zoho.error, 'load your connected systems');
+    body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void zoho.refetch()} retrying={zoho.isFetching} />;
+  } else if (current === 'sources' && hasOrg && can('integrations.read')) {
+    body = (
+      <EmptyState
+        icon={<Lock />}
+        title="No hiring system to connect here"
+        description="This workspace has none set up to connect."
+      />
+    );
   } else if (hasOrg) {
     body = (
       <EmptyState
@@ -101,7 +124,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
           </Alert>
         ) : null}
         {profile ? (
-          <nav aria-label="Settings sections" className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2')}>
+          <nav ref={tabsRef} aria-label="Settings sections" className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2')}>
             {sections.map((s) => (
               <Link
                 key={s.slug}

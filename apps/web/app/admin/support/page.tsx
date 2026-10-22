@@ -306,11 +306,11 @@ function ContextPanel({ ticket: t, onLinked }: { ticket: AdminTicket; onLinked: 
             {t.context?.snapshotAt ? ` (${formatWhen(t.context.snapshotAt)})` : ''}.
           </p>
         ) : (
-          <ul role="list" className="m-0 grid max-h-80 list-none gap-2 overflow-y-auto p-0">
+          <ul role="list" className="m-0 grid max-h-80 grid-cols-[minmax(0,1fr)] list-none gap-2 overflow-y-auto p-0">
             {errors.map((e, i) => (
               <li key={i} className="rounded-input bg-subtle px-3 py-2">
                 <span className="block text-meta font-medium text-text">{e.summary}</span>
-                {e.detail ? <span className="block break-words text-caption text-text-2">{e.detail}</span> : null}
+                {e.detail ? <span className="block text-caption text-text-2 [overflow-wrap:anywhere]">{e.detail}</span> : null}
                 <span className="block text-caption text-text-3">{formatWhen(e.at)}</span>
               </li>
             ))}

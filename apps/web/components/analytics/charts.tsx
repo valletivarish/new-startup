@@ -139,7 +139,8 @@ export function DayChart({ days, loadedFrom }: { days: DayCalls[]; loadedFrom: n
               )}
               style={{
                 left: active < 3 ? `calc(${centre(active)} - 0.75rem)` : active > days.length - 4 ? `calc(${centre(active)} + 0.75rem)` : centre(active),
-                bottom: shown.calls ? pct(shown.calls) : 0,
+                // Keep it inside the chart: over a tall bar it would otherwise cover the figures above.
+                bottom: shown.calls ? `min(${pct(shown.calls)}, calc(100% - 3.25rem))` : 0,
               }}
             >
               <span className="block font-semibold tabular-nums text-text">{dayValue(shown, loadedFrom)}</span>

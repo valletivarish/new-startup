@@ -30,11 +30,11 @@ export function Thread({
   }, [last]);
 
   return (
-    <ol role="log" aria-live="polite" aria-label="Conversation" className={cn('m-0 grid list-none gap-3 p-0', className)}>
+    <ol role="log" aria-live="polite" aria-label="Conversation" className={cn('m-0 grid grid-cols-[minmax(0,1fr)] list-none gap-3 p-0', className)}>
       {messages.map((m) => {
         if (m.authorKind === 'system') {
           return (
-            <li key={m.id} className="mx-auto max-w-[36ch] text-center text-meta text-text-3">
+            <li key={m.id} className="mx-auto max-w-[36ch] text-center text-meta text-text-3 [overflow-wrap:anywhere]">
               {m.body}
             </li>
           );
@@ -48,7 +48,7 @@ export function Thread({
             </span>
             <p
               className={cn(
-                'm-0 whitespace-pre-wrap break-words rounded-card px-3.5 py-2.5 text-body',
+                'm-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-card px-3.5 py-2.5 text-body',
                 mine ? 'bg-primary text-primary-foreground' : 'border border-border bg-subtle text-text',
               )}
             >

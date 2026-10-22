@@ -3,7 +3,7 @@ import { cn } from '../ui/cn';
 
 /** "Priya Sharma" gives "PS": first letters of the first and last words. '' when there is no name. */
 export function initials(name: string | null | undefined): string {
-  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  const words = (name ?? '').trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   const first = (word: string | undefined) => (word ? Array.from(word)[0] ?? '' : '');
   const last = words.length > 1 ? first(words[words.length - 1]) : '';
   return (first(words[0]) + last).toLocaleUpperCase();

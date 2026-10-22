@@ -198,7 +198,7 @@ GOODBYE_SILENT = {
     "hi": "मुझे आपकी आवाज़ नहीं आ रही, इसलिए मैं कॉल यहीं समाप्त कर रही हूँ। धन्यवाद।",
 }
 GOODBYE_TIME = {
-    "en": "We're out of time for today. Thank you for your answers, goodbye.",
+    "en": "We're out of time for this call. Thank you for your answers. The hiring team will review them and get back to you. Goodbye.",
     "hi": "आज के लिए हमारा समय पूरा हुआ। आपके जवाबों के लिए धन्यवाद।",
 }
 

@@ -963,6 +963,15 @@ export interface JobReadiness {
 
 export const getJobReadiness = (id: string) => call<JobReadiness>(`/backend/jobs/${id}/readiness`);
 
+/** GET /jobs/:id/candidates/:cid/call-check: why a phone call to this person can't go out right now (the dial's own refusal), or null. */
+export const getCallCheck = (jobId: string, candidateId: string) =>
+  call<{ reason: string | null }>(`/backend/jobs/${jobId}/candidates/${candidateId}/call-check`, undefined, OPTIONAL).catch(
+    (e: unknown) => {
+      if (e instanceof NotAvailableError) return { reason: null };
+      throw e;
+    },
+  );
+
 export const createJob = (input: {
   title: string;
   description?: string;
@@ -1352,6 +1361,24 @@ export async function askJobCandidateReviewStream(
 
   return { reply: finalReply, voiceSessionId: finalSession };
 }
+
+/**
+ * Whether the call has a recording to play. A plain answer, so the player is only ever pointed at audio
+ * that exists. An older backend has no such route: then ask the player to try, as before.
+ */
+export const hasVoiceSessionRecording = async (agentId: string, voiceSessionId: string): Promise<boolean> => {
+  try {
+    const r = await call<{ available: boolean }>(
+      `/backend/agents/${agentId}/voice-sessions/${voiceSessionId}/recording-status`,
+      undefined,
+      OPTIONAL,
+    );
+    return r.available;
+  } catch (e) {
+    if (e instanceof NotAvailableError) return true;
+    throw e;
+  }
+};
 
 /** Authenticated recording URL for an ended voice session (stream in <audio>). */
 export const voiceSessionRecordingUrl = (agentId: string, voiceSessionId: string) =>

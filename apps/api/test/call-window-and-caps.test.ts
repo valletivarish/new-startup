@@ -69,6 +69,42 @@ describe('M3: real calls respect the 9 am - 8 pm India window', () => {
   });
 });
 
+describe('whyCannotCall: the dial refusals, asked without dialling', () => {
+  const why = (now: Date, jobId = randomUUID()) =>
+    api.built.app.get(VOICE_SESSION_SERVICE).whyCannotCall(actor(), jobId, randomUUID(), now);
+
+  it('gives the hours refusal in the dial own words, outside 9 am - 8 pm', async () => {
+    for (const at of [NIGHT, EARLY]) {
+      expect(await why(at)).toBe('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
+    }
+  });
+
+  it('is null inside the window when nothing else stands in the way', async () => {
+    expect(await why(OPEN)).toBeNull();
+  });
+
+  it('says the sample job never phones anyone', async () => {
+    const jobs = (
+      JSON.parse((await api.request({ method: 'GET', url: '/jobs', cookie: owner.cookie })).body) as {
+        jobs: { id: string; isSample: boolean }[];
+      }
+    ).jobs;
+    const sample = jobs.find((j) => j.isSample)!;
+    expect(await why(OPEN, sample.id)).toMatch(/sample job can only be tried with a test call/);
+  });
+
+  it('is answered over HTTP too, for people who may place calls', async () => {
+    const res = await api.request({
+      method: 'GET',
+      url: `/jobs/${randomUUID()}/candidates/${randomUUID()}/call-check`,
+      cookie: owner.cookie,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toHaveProperty('reason');
+    expect((await api.request({ method: 'GET', url: `/jobs/${randomUUID()}/candidates/${randomUUID()}/call-check` })).statusCode).toBe(401);
+  });
+});
+
 describe('S2: the 6-minute cap reaches the ElevenLabs baseline', () => {
   it('is the lower of the provider minutes and VOICE_MAX_CALL_SECONDS (360 by default)', () => {
     expect(

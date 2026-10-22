@@ -92,3 +92,14 @@ export function composeE164(dial: string, national: string): string {
   if (!d || !n) return '';
   return `+${d}${n}`;
 }
+
+/**
+ * Whether a typed mobile number can be called: India needs ten digits starting 6 to 9, anywhere else
+ * 6 to 15 digits. Mirrors the CSV check on the server, so one person and a CSV agree.
+ */
+export function isCallableMobile(e164: string): boolean {
+  const { dial, national } = splitE164(e164);
+  const digits = national.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 15) return false;
+  return dial === '91' ? digits.length === 10 && /^[6-9]/.test(digits) : true;
+}

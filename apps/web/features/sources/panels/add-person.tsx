@@ -21,7 +21,7 @@ import {
 } from '@/lib/api';
 import type { PanelProps } from '../contract';
 import { toUserMessage, type UserMessage } from '@/lib/errors';
-import { splitE164 } from '@/lib/phone-field';
+import { isCallableMobile, splitE164 } from '@/lib/phone-field';
 import { ACCEPT_DOCUMENT, fileToBase64, resolveUploadContentType } from '@/lib/upload';
 
 /** One candidate: name, mobile, and a resume file or pasted resume (the number can come from it). */
@@ -50,7 +50,13 @@ function PersonForm({ open, onOpenChange, jobId, jobTitle, onDone, fromResume }:
     const mobile = phone.trim();
     const next = {
       name: name ? undefined : 'Enter their full name.',
-      phone: mobile || resumeText.trim() || resumeFile ? undefined : 'Add a mobile number, or a resume that has one.',
+      phone: mobile
+        ? isCallableMobile(mobile)
+          ? undefined
+          : 'That doesn’t look like a mobile number. Check the digits.'
+        : resumeText.trim() || resumeFile || fromResume
+          ? undefined
+          : 'Add a mobile number, or a resume that has one.',
       resume: fromResume && !resumeText.trim() && !resumeFile ? 'Upload a resume or paste it.' : undefined,
     };
     setErrors(next);

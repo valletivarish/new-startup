@@ -149,7 +149,7 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
       );
       const created = result.created.length;
       const skipped = result.skipped;
-      if (created > 0) toast.success(`Added ${plural(created, 'candidate', 'candidates')} to ${jobTitle}`);
+      if (created > 0) toast.success(`Added ${plural(created, 'candidate', 'candidates')}`);
       const createdPhones = new Set(result.created.map((c) => c.phone));
       const remaining = rows.filter((r) => !(r.valid && r.phone && createdPhones.has(r.phone)));
       setRows(remaining.length > 0 ? remaining : null);

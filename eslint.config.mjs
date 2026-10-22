@@ -108,4 +108,32 @@ export default tseslint.config(
     files: ['packages/permissions/**'],
     rules: { 'no-restricted-syntax': 'off' },
   },
+  {
+    // Size ratchet (redesign slice 10): no web file grows past 400 lines. The files below are
+    // already over it and are allowed until they are split; take a file off the list when it is.
+    files: ['apps/web/**/*.{ts,tsx}'],
+    rules: { 'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }] },
+  },
+  {
+    files: [
+      'apps/web/app/agents/\\[id\\]/page.tsx',
+      'apps/web/app/design-system/showcase.tsx',
+      'apps/web/app/developers/page.tsx',
+      'apps/web/app/reports/page.tsx',
+      'apps/web/components/TeamSettings.tsx',
+      'apps/web/components/candidates/CandidateDetailSheet.tsx',
+      'apps/web/components/home/queues.tsx',
+      'apps/web/components/jobs/job-board-view.tsx',
+      'apps/web/components/jobs/job-setup-view.tsx',
+      'apps/web/components/people/people-view.tsx',
+      'apps/web/components/settings/connected-systems.tsx',
+      'apps/web/components/settings/developers.tsx',
+      'apps/web/components/settings/knowledge-documents.tsx',
+      'apps/web/components/settings/sections.tsx',
+      'apps/web/components/site/chat.tsx',
+      'apps/web/lib/api.ts',
+      'apps/web/src/integrations/elevenlabs/VoiceTestPanel.tsx',
+    ],
+    rules: { 'max-lines': 'off' },
+  },
 );

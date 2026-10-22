@@ -60,7 +60,7 @@ export function SourceCountsBars({ jobId, enabled = true }: { jobId?: string; en
           label: (
             <span>
               {r.label}
-              <span className="ml-2 text-caption text-text-3">last added {formatWhen(r.lastAt)}</span>
+              <span className="block text-caption text-text-3">last added {formatWhen(r.lastAt)}</span>
             </span>
           ),
           count: r.count,

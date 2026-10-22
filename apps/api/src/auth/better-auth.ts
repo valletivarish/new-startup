@@ -22,6 +22,7 @@ import { schema } from '@platform/db';
 import type { NotificationProvider } from '@platform/providers';
 
 import type { Env } from '../config.js';
+import { passwordResetEmail, verifyEmailEmail } from '../notifications/email-templates.js';
 
 export interface AuthDeps {
   readonly db: PlatformDatabase<Record<string, never>>;
@@ -105,24 +106,14 @@ export function createAuth(deps: AuthDeps) {
       // replaces the console transport.
       requireEmailVerification: false,
       sendResetPassword: async ({ user, url }) => {
-        await notifications.sendEmail({
-          to: user.email,
-          subject: 'Reset your HRVoice password',
-          text:
-            `Open this link to choose a new HRVoice password:\n${url}\n\n` +
-            `If you didn’t ask for this, you can ignore this email. Your password stays the same.`,
-        });
+        await notifications.sendEmail({ to: user.email, ...passwordResetEmail(url, env.WEB_URL) });
       },
     },
 
     emailVerification: {
       sendOnSignUp: true,
       sendVerificationEmail: async ({ user, url }) => {
-        await notifications.sendEmail({
-          to: user.email,
-          subject: 'Confirm your email for HRVoice',
-          text: `Open this link to confirm your email address for HRVoice:\n${url}`,
-        });
+        await notifications.sendEmail({ to: user.email, ...verifyEmailEmail(url, env.WEB_URL) });
       },
     },
 

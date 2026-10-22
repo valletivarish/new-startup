@@ -34,6 +34,7 @@ import type { JobQueue } from '../jobs/queue.js';
 import { randomBase62 } from '../integrations/api-keys.service.js';
 import { emitTicketEvent } from '../integrations/events.js';
 import { ticketRefIn, visibleReply } from './inbound-email.js';
+import { supportReplyEmail, supportUnansweredEmail } from '../notifications/email-templates.js';
 
 export const TICKET_STATUSES = ['open', 'waiting_on_us', 'waiting_on_customer', 'solved'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -599,19 +600,16 @@ export function createSupportService(deps: SupportDeps): SupportService {
         if (later.length > 0) return false;
         await tx.execute(sql`
           insert into support_messages (ticket_id, author_kind, body)
-          values (${t.id}, 'system', ${`No one has answered yet. We emailed ${t.requester_email} so you will not miss the reply.`})
+          values (${t.id}, 'system', ${`No one has answered yet. We emailed ${t.requester_email} so you won’t miss the reply.`})
         `);
         return true;
       });
       if (!sent) return false;
       await mail({
         to: t.requester_email,
-        subject: `We have your message [#${t.ref}]`,
         replyTo: replyTo(t.ref),
         idempotencyKey: `support-unanswered-${messageId}`,
-        text:
-          `Thanks for writing to HRVoice support. Nobody has answered your chat yet, so we will reply to you here by email.\n\n` +
-          `Your message: "${t.subject}"\n\nReply to this email to add anything.`,
+        ...supportUnansweredEmail({ subject: t.subject, ref: t.ref }),
       });
       return true;
     },
@@ -737,12 +735,8 @@ export function createSupportService(deps: SupportDeps): SupportService {
     const row = adminUserId ? await admin(adminUserId, write) : await onTicket(t, write);
     await mail({
       to: t.requester_email,
-      subject: `Re: ${t.subject} [#${t.ref}]`,
       replyTo: replyTo(t.ref),
-      text:
-        `HRVoice support replied:\n\n${body}\n\n` +
-        (t.organization_id ? `See the conversation under Get help in HRVoice: ${deps.webUrl}/dashboard\n` : '') +
-        `Reply to this email to answer.`,
+      ...supportReplyEmail({ subject: t.subject, ref: t.ref, body, webUrl: deps.webUrl, inApp: Boolean(t.organization_id) }),
     });
     await ticketUpdated(t, 'waiting_on_customer', row);
     return toMessage(row);

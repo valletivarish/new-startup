@@ -291,7 +291,7 @@ export class JobsController {
   @RequirePermission('jobs.read')
   @Get(':id')
   async get(@Req() req: RequestWithAuth, @Param('id') id: string) {
-    return this.jobs.get(actorOf(req), parse(Uuid, id));
+    return this.jobs.getDetail(actorOf(req), parse(Uuid, id));
   }
 
   @RequirePermission('jobs.update')

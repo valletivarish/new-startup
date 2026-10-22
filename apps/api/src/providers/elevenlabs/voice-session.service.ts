@@ -44,6 +44,14 @@ import { toE164Phone } from './phone-e164.js';
 import { assertWithinLimits, assertWithinTestLimits } from '../../integrations/call-limits.js';
 import { buildVoiceProvisionConfig } from './provision-config.js';
 import { referenceDocumentsBlock } from '../../hiring/guardrails.js';
+import {
+  COMPANY_DOCS_PROMPT_MAX,
+  JD_PROMPT_MAX,
+  JOB_DOCS_PROMPT_MAX,
+  loadCompanySourceIds,
+  loadPromptKnowledge,
+  type KnowledgeIssue,
+} from '../../knowledge/prompt-knowledge.js';
 import { JOB_PURPOSE_BLOCKED_MESSAGE } from '../../hiring/job-purpose.js';
 import { buildVoiceProvisionSnapshot } from './provision-snapshot.js';
 import type { CostService } from '../../costs/costs.service.js';
@@ -319,40 +327,6 @@ export function createVoiceSessionService(
     return rows[0] ?? null;
   }
 
-  async function loadKnowledgeContent(
-    tx: Parameters<Parameters<typeof withTenantContext>[2]>[0],
-    actor: Actor,
-    sourceIds: readonly string[],
-    maxChars: number,
-  ): Promise<string> {
-    if (sourceIds.length === 0) return '';
-    const chunkRows = await tx.execute<{ content: string; document_name: string }>(sql`
-      select c.content, d.name as document_name
-      from knowledge_chunks c
-      join knowledge_documents d
-        on d.id = c.document_id
-       and d.organization_id = c.organization_id
-      where c.organization_id = ${actor.organizationId}
-        and d.status = 'ready'
-        and d.indexed_version = c.document_version
-        and c.source_id in (${sql.join(
-          sourceIds.map((id) => sql`${id}::uuid`),
-          sql`, `,
-        )})
-      order by d.name, c.chunk_index
-      limit 80
-    `);
-    const parts: string[] = [];
-    let total = 0;
-    for (const row of chunkRows) {
-      const block = `## ${row.document_name}\n${row.content.trim()}`;
-      if (total + block.length > maxChars) break;
-      parts.push(block);
-      total += block.length;
-    }
-    return parts.join('\n\n');
-  }
-
   async function loadVoiceSession(
     tx: Parameters<Parameters<typeof withTenantContext>[2]>[0],
     actor: Actor,
@@ -569,24 +543,11 @@ export function createVoiceSessionService(
         ]),
       ];
 
-      const companySourceRows = await withTenantContext(
+      const companySourceIds = await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
-        async (tx) =>
-          tx.execute<{ source_id: string }>(sql`
-            select s.id as source_id
-            from knowledge_sources s
-            where s.organization_id = ${actor.organizationId}
-              and s.status <> 'archived'
-              and not exists (
-                select 1
-                from job_knowledge_sources j
-                where j.source_id = s.id
-                  and j.organization_id = s.organization_id
-              )
-          `),
+        async (tx) => loadCompanySourceIds(tx, actor.organizationId),
       );
-      const companySourceIds = companySourceRows.map((r) => r.source_id);
 
       let evaluationCriteria = agentCriteria;
       let knowledgeSourceIds = [
@@ -694,41 +655,48 @@ export function createVoiceSessionService(
         }
       }
 
-      // Prefer an explicit snapshot from the caller; else pull live chunks
-      // from Job (or agent) knowledge so JD/docs reach the phone agent.
+      // Order when over budget: job description, then the job's own documents, then company
+      // documents; each has its own budget so a long handbook never pushes the job text out.
+      // Company documents ride once, as "Company facts"; the reference block carries only the
+      // job's (or agent's) own documents. What was cut or skipped comes back as knowledgeIssues.
+      const companySet = new Set(companySourceIds);
+      const ownSourceIds = knowledgeSourceIds.filter((id) => !companySet.has(id));
+      const knowledgeIssues: KnowledgeIssue[] = [];
       let knowledgeSnapshot = options.knowledgeSnapshot;
-      if (!knowledgeSnapshot && knowledgeSourceIds.length > 0) {
-        const content = await withTenantContext(
+      if (!knowledgeSnapshot && ownSourceIds.length > 0) {
+        const own = await withTenantContext(
           database.db,
           { organizationId: actor.organizationId, userId: actor.userId },
           async (tx) =>
-            loadKnowledgeContent(tx, actor, knowledgeSourceIds, 40_000),
+            loadPromptKnowledge(tx, actor.organizationId, ownSourceIds, JOB_DOCS_PROMPT_MAX, 'job'),
         );
-        if (content) {
+        knowledgeIssues.push(...own.issues);
+        if (own.content) {
           knowledgeSnapshot = {
-            name: usedJobScreening
-              ? 'Job and company docs'
-              : `${agent.name} screening docs`,
-            content,
+            name: usedJobScreening ? 'Job documents' : `${agent.name} screening docs`,
+            content: own.content,
           };
         }
       }
 
-      const companyFacts = await withTenantContext(
+      const company = await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
-        async (tx) => loadKnowledgeContent(tx, actor, companySourceIds, 12_000),
+        async (tx) =>
+          loadPromptKnowledge(tx, actor.organizationId, companySourceIds, COMPANY_DOCS_PROMPT_MAX, 'company'),
       );
+      const companyFacts = company.content;
+      knowledgeIssues.push(...company.issues);
 
       // Saved description is what HR wrote. Screens use it while the
       // searchable copy is still being filed.
       if (savedJobDescription.length >= 20) {
-        const block = `## Role description\n${savedJobDescription.slice(0, 12_000)}`;
+        if (savedJobDescription.length > JD_PROMPT_MAX) {
+          knowledgeIssues.unshift({ document: 'The job description', reason: 'too_long', scope: 'job' });
+        }
+        const block = `## Role description\n${savedJobDescription.slice(0, JD_PROMPT_MAX)}`;
         knowledgeSnapshot = knowledgeSnapshot
-          ? {
-              ...knowledgeSnapshot,
-              content: `${block}\n\n${knowledgeSnapshot.content}`.slice(0, 40_000),
-            }
+          ? { ...knowledgeSnapshot, content: `${block}\n\n${knowledgeSnapshot.content}` }
           : { name: 'Role description', content: block };
       }
 
@@ -759,6 +727,7 @@ export function createVoiceSessionService(
         companyFacts,
         knowledgeSnapshot,
         knowledgeSourceIds,
+        knowledgeIssues,
         usedJobScreening,
         provisionFields,
         screeningLanguage,

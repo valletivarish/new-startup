@@ -84,7 +84,7 @@ export function PersonSheet({
 
   const failure = person.error ?? job.error ?? row.error;
   if (failure) {
-    const missing = failure instanceof ApiClientError && (failure.status === 404 || failure.status === 403);
+    const missing = failure instanceof ApiClientError && [400, 403, 404, 422].includes(failure.status);
     const message = toUserMessage(failure, 'open this person');
     return (
       <SheetShell title={missing ? 'We couldn’t find this person' : message.title} onClose={onClose}>

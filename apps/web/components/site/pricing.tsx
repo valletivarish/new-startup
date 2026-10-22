@@ -105,7 +105,7 @@ export function PricingSection() {
             </Link>
           </div>
 
-          <div data-reveal className="rounded-[26px] border border-site-line p-6 sm:p-9 lg:col-span-5">
+          <div data-reveal className="rounded-[26px] border border-site-line p-6 sm:p-9 lg:sticky lg:top-28 lg:col-span-5 lg:self-start">
             <h3 className="m-0 text-[1.0625rem] font-medium text-white">What you get for every call</h3>
             <ul role="list" className="m-0 mt-4 grid list-none gap-2.5 p-0 sm:gap-3.5">
               {INCLUDED.map((item) => (

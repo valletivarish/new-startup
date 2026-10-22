@@ -137,7 +137,14 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-        ) : null}
+        ) : me.isError ? null : (
+          // The row's height and rule, so the page doesn't drop when the tabs arrive.
+          <div aria-hidden className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2 h-11 items-center gap-6 px-3')}>
+            {[16, 14, 12, 20].map((w) => (
+              <span key={w} className="h-3 rounded-pill bg-muted motion-safe:animate-pulse" style={{ width: `${w * 0.25}rem` }} />
+            ))}
+          </div>
+        )}
         <div className="pt-6">{body}</div>
       </PageMain>
     </AppShell>

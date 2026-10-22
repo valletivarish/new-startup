@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HIRING_USE_CASE } from '../../../lib/use-case-definitions';
-import { adminLinks, buildNav, gate, isActive } from './nav';
+import { adminLinks, buildNav, gate, isActive, isAppPath } from './nav';
 
 describe('app shell nav', () => {
   const nav = buildNav(HIRING_USE_CASE.labels);
@@ -30,6 +30,15 @@ describe('app shell nav', () => {
     expect(isActive('/jobsboard', '/jobs')).toBe(false);
     expect(isActive('/jobs/abc/review', '/people')).toBe(false);
     expect(isActive('/settings/team', '/settings')).toBe(true);
+  });
+
+  it('knows which paths live inside the app frame', () => {
+    for (const path of ['/jobs', '/jobs/abc/review', '/people', '/settings/team', '/agents/new', '/admin/costs']) {
+      expect(isAppPath(path)).toBe(true);
+    }
+    for (const path of ['/', '/login', '/privacy', '/c/abc', '/design-system', '/jobsearch']) {
+      expect(isAppPath(path)).toBe(false);
+    }
   });
 
   it('holds gated items as pending until permissions are known, then filters them', () => {

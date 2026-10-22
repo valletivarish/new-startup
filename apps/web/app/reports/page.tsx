@@ -131,7 +131,12 @@ function AnalyticsContent({ me }: { me: UseQueryResult<Me> }) {
       </>
     );
   }
-  return <AnalyticsSkeleton />;
+  return (
+    <>
+      <PageHeader {...TITLE} />
+      <AnalyticsSkeleton />
+    </>
+  );
 }
 
 function LoadError({
@@ -202,7 +207,13 @@ function Workspace({ orgId, permissions }: { orgId: string; permissions: string[
               </Select>
             ) : null}
           </>
-        ) : null
+        ) : (
+          // Same boxes as the filters, so nothing moves when the data arrives.
+          <>
+            <Skeleton className="h-10 w-48 rounded-input" />
+            <Skeleton className="h-11 w-full rounded-input sm:w-60" />
+          </>
+        )
       }
     />
   );
@@ -220,7 +231,12 @@ function Workspace({ orgId, permissions }: { orgId: string; permissions: string[
         </>
       );
     }
-    return <AnalyticsSkeleton />;
+    return (
+      <>
+        {header}
+        <AnalyticsSkeleton />
+      </>
+    );
   }
 
   return (
@@ -611,20 +627,10 @@ function ByJob({
   );
 }
 
-/** The header, the calls card with its chart, two cards and the job rows, in their own geometry. */
+/** The calls card with its chart, two cards and the job rows, in their own geometry. */
 function AnalyticsSkeleton() {
   return (
     <SkeletonGroup>
-      <div className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="min-w-0 flex-1 space-y-3">
-          <Skeleton className="h-7 w-72 max-w-full rounded-pill" />
-          <Skeleton className="h-3 w-96 max-w-full rounded-pill" />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-10 w-48 rounded-input" />
-          <Skeleton className="h-11 w-full rounded-input sm:w-60" />
-        </div>
-      </div>
       <div className="space-y-6">
         <div className={CARD}>
           <Skeleton className="h-4 w-36 rounded-pill" />

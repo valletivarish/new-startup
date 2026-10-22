@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Geist, Instrument_Serif } from 'next/font/google';
+import { ShellFrame } from '../components/AppShell';
 import { AppProviders } from '../components/layout/AppProviders';
 import { BRAND } from '../lib/brand';
 import './globals.css';
@@ -44,7 +45,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${geist.variable} ${accentSerif.variable}`} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <div aria-hidden hidden dangerouslySetInnerHTML={{ __html: DIRECTION_CONTRACT }} />
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <ShellFrame>{children}</ShellFrame>
+        </AppProviders>
       </body>
     </html>
   );

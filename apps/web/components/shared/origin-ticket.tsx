@@ -12,6 +12,8 @@ export interface OriginTicketProps {
   at: number;
   /** Seek the recording and highlight the turn. Without it the ticket is a plain label. */
   onSeek?: (at: number) => void;
+  /** False when there is no recording: the pill only shows the turn in the transcript, so no play mark. */
+  playable?: boolean;
   className?: string;
 }
 
@@ -19,7 +21,7 @@ export interface OriginTicketProps {
  * The second an answer was said, as a time pill ("2:14"). Pressing it jumps there; focus stays
  * on the pill. Its name holds the visible time ("Jump to 2:14 in the call"), so speech input can say it.
  */
-export function OriginTicket({ at, onSeek, className }: OriginTicketProps) {
+export function OriginTicket({ at, onSeek, playable = true, className }: OriginTicketProps) {
   const time = formatTurnTime(at);
   if (!onSeek) {
     return (
@@ -32,7 +34,7 @@ export function OriginTicket({ at, onSeek, className }: OriginTicketProps) {
   return (
     <button
       type="button"
-      aria-label={`Jump to ${time} in the call`}
+      aria-label={playable ? `Jump to ${time} in the call` : `Show ${time} in the transcript`}
       onClick={() => onSeek(at)}
       className={cn(
         PILL,
@@ -41,7 +43,7 @@ export function OriginTicket({ at, onSeek, className }: OriginTicketProps) {
         className,
       )}
     >
-      <Play aria-hidden strokeWidth={1.5} className="size-3 fill-current text-accent" />
+      {playable ? <Play aria-hidden strokeWidth={1.5} className="size-3 fill-current text-accent" /> : null}
       {time}
     </button>
   );

@@ -90,9 +90,12 @@ export function FitChips({
 export function FitBlock({
   fit,
   onSeek,
+  playable = true,
 }: {
   fit: CallFit;
   onSeek?: (at: number) => void;
+  /** False when the call has no recording: the pills show the turn in the transcript instead. */
+  playable?: boolean;
 }) {
   const headingId = useId();
   const flags = visibleFlags(fit);
@@ -141,7 +144,7 @@ export function FitBlock({
                     <span />
                   )}
                   {item.atSeconds != null ? (
-                    <OriginTicket at={item.atSeconds} onSeek={onSeek} />
+                    <OriginTicket at={item.atSeconds} onSeek={onSeek} playable={playable} />
                   ) : null}
                 </div>
               ) : null}
@@ -166,7 +169,7 @@ export function FitBlock({
                   <span className="[overflow-wrap:anywhere]">{flag.text}</span>
                 </span>
                 {flag.atSeconds != null ? (
-                  <OriginTicket at={flag.atSeconds} onSeek={onSeek} />
+                  <OriginTicket at={flag.atSeconds} onSeek={onSeek} playable={playable} />
                 ) : null}
               </li>
             ))}

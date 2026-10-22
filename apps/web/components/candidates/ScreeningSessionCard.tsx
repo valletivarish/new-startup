@@ -101,7 +101,11 @@ export function ScreeningSessionCard({
   return (
     <div className="grid gap-5">
       {session.fit && session.fit.items.length > 0 ? (
-        <FitBlock fit={session.fit} onSeek={turns.length > 0 || recording ? seek : undefined} />
+        <FitBlock
+          fit={session.fit}
+          onSeek={turns.length > 0 || recording ? seek : undefined}
+          playable={Boolean(recording) && !noRecording}
+        />
       ) : null}
 
       {session.summary?.trim() ? (

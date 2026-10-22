@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, KeyRound, Link2, UserMinus, UserPlus } from 'lucide-react';
+import { Ban, CircleCheck, KeyRound, Link2, UserMinus, UserPlus } from 'lucide-react';
 import {
   changeMemberRole,
   invitations as fetchInvitations,
@@ -20,6 +20,7 @@ import {
   resendInvitation,
   revokeInvitation,
   sendMemberPasswordReset,
+  setMemberStatus,
   type Invitation,
   type InviteResult,
   type Me,
@@ -59,6 +60,8 @@ type Pending =
   | { kind: 'level'; member: Member; level: Role }
   | { kind: 'reset'; member: Member }
   | { kind: 'remove'; member: Member }
+  | { kind: 'suspend'; member: Member }
+  | { kind: 'resume'; member: Member }
   | { kind: 'resend'; invitation: Invitation }
   | { kind: 'revoke'; invitation: Invitation };
 
@@ -131,6 +134,12 @@ export function TeamSettings({
       } else if (pending.kind === 'remove') {
         await removeMember(pending.member.membershipId);
         toast.success(`${nameOf(pending.member)} was removed from ${workspace}`);
+      } else if (pending.kind === 'suspend') {
+        await setMemberStatus(pending.member.membershipId, 'suspended');
+        toast.success(`${nameOf(pending.member)} is suspended`, { description: 'They can’t sign in to this workspace until you let them back in.' });
+      } else if (pending.kind === 'resume') {
+        await setMemberStatus(pending.member.membershipId, 'active');
+        toast.success(`${nameOf(pending.member)} can sign in again`);
       } else if (pending.kind === 'resend') {
         const result = await resendInvitation(pending.invitation.id);
         setDialog({ step: 'link', email: pending.invitation.email, result, renewed: true });
@@ -286,6 +295,8 @@ const CONTEXT: Record<Pending['kind'], string> = {
   level: 'change their access',
   reset: 'send the reset link',
   remove: 'remove them',
+  suspend: 'suspend them',
+  resume: 'let them back in',
   resend: 'make a new link',
   revoke: 'revoke the invite',
 };
@@ -314,6 +325,20 @@ function confirmCopy(pending: Pending, workspace: string) {
         body: 'They lose access straight away. You can invite them again later.',
         confirmLabel: 'Remove',
         tone: 'danger' as const,
+      };
+    case 'suspend':
+      return {
+        title: `Suspend ${nameOf(pending.member)}?`,
+        body: 'They’re signed out and can’t sign in to this workspace until you let them back in. Nothing they did is lost.',
+        confirmLabel: 'Suspend',
+        tone: 'real-world' as const,
+      };
+    case 'resume':
+      return {
+        title: `Let ${nameOf(pending.member)} back in?`,
+        body: 'They can sign in to this workspace again with the access they had.',
+        confirmLabel: 'Let back in',
+        tone: 'real-world' as const,
       };
     case 'resend':
       return {
@@ -440,6 +465,20 @@ function PeopleList({
                     onClick={() => onAsk({ kind: 'reset', member })}
                   >
                     <KeyRound aria-hidden strokeWidth={1.5} />
+                  </IconButton>
+                ) : null}
+                {mayModify && can('users.deactivate') ? (
+                  <IconButton
+                    size="sm"
+                    variant="quiet"
+                    label={member.status === 'suspended' ? `Let ${name} back in` : `Suspend ${name}`}
+                    onClick={() => onAsk({ kind: member.status === 'suspended' ? 'resume' : 'suspend', member })}
+                  >
+                    {member.status === 'suspended' ? (
+                      <CircleCheck aria-hidden strokeWidth={1.5} />
+                    ) : (
+                      <Ban aria-hidden strokeWidth={1.5} />
+                    )}
                   </IconButton>
                 ) : null}
                 {mayModify && can('users.deactivate') ? (

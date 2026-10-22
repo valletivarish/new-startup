@@ -178,6 +178,10 @@ describe('new client functions', () => {
     expect(lastCall()).toMatchObject(['/backend/organization/members/m1', { method: 'DELETE' }]);
     await api.sendMemberPasswordReset('m1');
     expect(lastCall()).toMatchObject(['/backend/organization/members/m1/password-reset', { method: 'POST' }]);
+    await api.setMemberStatus('m1', 'suspended');
+    expect(lastCall()).toMatchObject(['/backend/organization/members/m1/status', { method: 'PATCH', body: '{"status":"suspended"}' }]);
+    await api.getSourceCounts('j1');
+    expect(lastCall()[0]).toBe('/backend/people/sources?jobId=j1');
     await api.getHiringSummary();
     expect(lastCall()[0]).toBe('/backend/hiring/summary');
     await api.listJobCandidates('j1', { status: 'declined' });

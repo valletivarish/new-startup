@@ -12,6 +12,7 @@ import type { RequestWithAuth } from '../authz/authz.guard.js';
 import { ApiError } from '../errors.js';
 import type { CandidatesService } from '../hiring/candidates.service.js';
 import type { JobsService } from '../hiring/jobs.service.js';
+import { isSampleJob } from '../hiring/sample-job.js';
 import { PaginationQuery } from '../pagination.js';
 import { DATABASE } from '../tokens.js';
 import { CANDIDATES_SERVICE, JOBS_SERVICE, VOICE_SESSION_SERVICE } from '../tokens.more.js';
@@ -87,6 +88,11 @@ export class V1JobsController {
     if (rows.length === 0) throw ApiError.notFound('Job');
   }
 
+  /** The Sample job is a demo of the dashboard: /v1 never reads or writes it (it is not in the list either). */
+  private async assertNotSample(a: ReturnType<typeof actorOf>, jobId: string) {
+    if (await isSampleJob(this.database, a, jobId)) throw ApiError.notFound('Job');
+  }
+
   @Get()
   @RequirePermission('jobs.read')
   async list(@Req() req: RequestWithAuth) {
@@ -119,7 +125,10 @@ export class V1JobsController {
   @Get(':id')
   @RequirePermission('jobs.read')
   async get(@Req() req: RequestWithAuth, @Param('id') id: string) {
-    return toV1Job(await this.jobs.get(actorOf(req), parse(Id, id)));
+    const a = actorOf(req);
+    const job = await this.jobs.get(a, parse(Id, id));
+    if (job.isSample) throw ApiError.notFound('Job');
+    return toV1Job(job);
   }
 
   @Patch(':id')
@@ -135,6 +144,7 @@ export class V1JobsController {
     const a = actorOf(req);
     return this.write(req, reply, async () => {
       await this.assertJobMode(a, id);
+      await this.assertNotSample(a, id);
       await this.jobs.update(a, id, {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -165,6 +175,7 @@ export class V1JobsController {
 
     return this.write(req, reply, async () => {
       await this.assertJobMode(a, jobId);
+      await this.assertNotSample(a, jobId);
       const results = await this.candidates.createBatch(
         a,
         items.map((c) => ({
@@ -204,6 +215,7 @@ export class V1JobsController {
     const a = actorOf(req);
     // Looking a number up is reading it: no probing for phones without contact-detail access.
     if (q.phone && !a.pii) throw ApiError.forbidden('Searching by phone needs candidates.read_pii.');
+    await this.assertNotSample(a, parse(Id, jobId));
     const page = await this.candidates.listPage(a, {
       jobId: parse(Id, jobId),
       limit: q.limit,
@@ -224,6 +236,7 @@ export class V1JobsController {
     const a = actorOf(req);
     const row = await this.candidates.get(a, parse(Id, id));
     if (row.jobId !== parse(Id, jobId)) throw ApiError.notFound('Candidate');
+    await this.assertNotSample(a, row.jobId);
     return toV1Candidate(row, a.pii);
   }
 
@@ -242,6 +255,7 @@ export class V1JobsController {
     const a = actorOf(req);
     const jobId = parse(Id, rawJobId);
     const candidateId = parse(Id, rawId);
+    await this.assertNotSample(a, jobId);
     let packet = await this.jobs.getCandidateResults(a, jobId, candidateId);
     const latest = packet.results;
     const answersMissing =

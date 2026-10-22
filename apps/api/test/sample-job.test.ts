@@ -198,13 +198,15 @@ describe('what a person without candidates.read sees', () => {
 describe('the Sample job stays out of the numbers', () => {
   it('/hiring/summary counts neither the job nor its person', async () => {
     const summary = await json<{
-      counts: { openJobs: number; candidates: number };
+      counts: { agents: number; openJobs: number; candidates: number };
       totals: { jobs: number };
       jobs: unknown[];
       queues: Record<string, { total: number; items: unknown[] }>;
     }>(api, owner, 'GET', '/hiring/summary');
     expect(summary.body.counts.openJobs).toBe(0);
     expect(summary.body.counts.candidates).toBe(0);
+    // The sample's own screening setup is not "an agent you set up": first-run must not tick it.
+    expect(summary.body.counts.agents).toBe(0);
     expect(summary.body.totals.jobs).toBe(0);
     expect(summary.body.jobs).toEqual([]);
     for (const q of Object.values(summary.body.queues)) expect(q).toEqual({ total: 0, items: [] });
@@ -257,6 +259,24 @@ describe('the Sample job stays out of the numbers', () => {
     expect(ids).not.toContain(sample.id);
     expect(ids).toContain(real);
     expect(realSession).toBeTruthy();
+  });
+
+  it('/v1 cannot read or change it, or its person', async () => {
+    const sample = (await sampleOf(owner))!;
+    const cid = await sampleCandidateId(owner, sample.id);
+    const minted = await json<{ key: string }>(api, owner, 'POST', '/organization/api-keys', {
+      name: 'ATS3', mode: 'live', scopes: ['jobs', 'candidates', 'calls', 'results'],
+    });
+    const headers = { authorization: `Bearer ${minted.body.key}` };
+    const hit = (method: 'GET' | 'PATCH' | 'POST', url: string, payload?: object) =>
+      api.request({ method, url, headers, ...(payload ? { payload } : {}) });
+    expect((await hit('GET', `/v1/jobs/${sample.id}`)).statusCode).toBe(404);
+    expect((await hit('PATCH', `/v1/jobs/${sample.id}`, { title: 'Renamed' })).statusCode).toBe(404);
+    expect((await hit('GET', `/v1/jobs/${sample.id}/candidates`)).statusCode).toBe(404);
+    expect((await hit('GET', `/v1/jobs/${sample.id}/candidates/${cid}`)).statusCode).toBe(404);
+    expect((await hit('POST', `/v1/jobs/${sample.id}/candidates`, { fullName: 'X Y', phone: '9000000777', consent: true })).statusCode).toBe(404);
+    const rows = await sql_<{ title: string }>(sql`select title from jobs where id = ${sample.id}`);
+    expect(rows[0]!.title).toBe('Sample: Software engineer');
   });
 
   it('/v1 does not list it', async () => {
@@ -379,6 +399,9 @@ describe('one tap deletes the Sample job', () => {
 
     const res = await json(api, owner, 'DELETE', `/jobs/${sample.id}/sample`);
     expect(res.status, res.text).toBe(204);
+    const logged = await sql_<{ n: number }>(sql`
+      select count(*)::int as n from audit_events where resource_id = ${sample.id} and event_type = 'hiring.sample_job_deleted'`);
+    expect(logged[0]!.n).toBe(1);
 
     expect(await sampleOf(owner)).toBeUndefined();
     const job = await sql_<{ n: number }>(sql`select count(*)::int as n from jobs where id = ${sample.id}`);

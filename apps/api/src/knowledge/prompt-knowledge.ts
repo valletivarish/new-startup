@@ -7,7 +7,7 @@
  * an issue so HR can see it on the job's Set up page.
  */
 
-import { sql, withTenantContext } from '@platform/db';
+import { sql, type withTenantContext } from '@platform/db';
 
 export const JD_PROMPT_MAX = 20_000;
 export const JOB_DOCS_PROMPT_MAX = 20_000;

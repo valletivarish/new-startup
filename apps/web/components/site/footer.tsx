@@ -36,7 +36,7 @@ export function SiteFooter() {
           "grid grid-cols-2 gap-x-8 gap-y-10 pb-12 pt-4 md:grid-cols-12 md:pb-16",
         )}
       >
-        <div className="col-span-2 md:col-span-5">
+        <div className="col-span-2 md:col-span-12 xl:col-span-5">
           <Link
             href="/"
             className="inline-flex min-h-11 items-center gap-2.5 rounded-[10px] text-[1.0625rem] font-medium text-white no-underline"
@@ -51,7 +51,7 @@ export function SiteFooter() {
         </div>
         <nav
           aria-label="Footer"
-          className="col-span-2 grid grid-cols-2 gap-x-8 gap-y-10 md:col-span-7 md:grid-cols-3"
+          className="col-span-2 grid grid-cols-2 gap-x-8 gap-y-10 md:col-span-12 md:grid-cols-3 xl:col-span-7"
         >
           <div>
             <h2 className={HEAD}>On this page</h2>

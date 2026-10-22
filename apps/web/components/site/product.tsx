@@ -143,17 +143,17 @@ export function ProductSection() {
             photo={summaryPhoto}
             sizes="(min-width: 1280px) 1184px, 100vw"
             position="50% 50%"
-            className="p-3 sm:p-8 lg:grid lg:min-h-[44rem] lg:grid-cols-[1fr_minmax(0,40rem)_1fr] lg:items-center lg:gap-10 lg:p-12"
+            className="p-3 sm:p-8 xl:grid xl:min-h-[44rem] xl:grid-cols-[1fr_minmax(0,40rem)_1fr] xl:items-center xl:gap-10 xl:p-12"
           >
             <div aria-hidden className="absolute inset-0 -z-[5] bg-[rgb(5_5_5/0.28)]" />
-            <div className="hidden gap-12 self-center lg:grid">
+            <div className="hidden gap-12 self-center xl:grid">
               <Point {...asks} />
               <Point {...answers} />
             </div>
             <RecordPanel />
-            <Point {...record} className="hidden self-end lg:block" />
+            <Point {...record} className="hidden self-end xl:block" />
           </PhotoFrame>
-          <ul role="list" className="m-0 mt-6 grid list-none gap-4 p-0 sm:grid-cols-3 lg:hidden">
+          <ul role="list" className="m-0 mt-6 grid list-none gap-4 p-0 sm:grid-cols-3 xl:hidden">
             {POINTS.map((point) => (
               <li key={point.title}>
                 <h3 className="m-0 text-[1.0625rem] font-medium tracking-[-0.01em] text-white">{point.title}</h3>

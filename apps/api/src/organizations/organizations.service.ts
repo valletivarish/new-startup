@@ -160,6 +160,10 @@ export function createOrganizationsService(
         // Unique-violation on the slug — raced or taken. No half-created
         // organization survives; the transaction rolled back atomically.
         if ((error as { cause?: { code?: string } }).cause?.code === '23505') {
+          // Two companies can share a name: an automatic slug that is taken gets a short suffix.
+          if (!slug) {
+            return service.create({ userId, name, slug: `${finalSlug.slice(0, 35)}-${randomUUID().slice(0, 4)}` });
+          }
           throw ApiError.conflict(`Slug "${finalSlug}" is already in use`);
         }
         throw error;

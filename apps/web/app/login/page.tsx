@@ -174,7 +174,7 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={mode === 'register' ? 8 : undefined}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               />
             </Field>

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Lock, Minus, PenLine, RotateCw } from 'lucide-react';
-import { listPermissions, listRoles, type Role } from '@/lib/api';
+import { listPermissions, listRoles, members as fetchMembers, type Role } from '@/lib/api';
 import { toUserMessage } from '@/lib/errors';
 import { useUseCase } from '@/lib/use-cases';
 import { cn } from '@/lib/utils';
@@ -45,6 +45,11 @@ export function AccessLevels() {
   const { labels } = useUseCase();
   const roles = useQuery({ queryKey: teamKeys.roles, queryFn: listRoles });
   const loading = useHeldLoading(roles.isPending);
+  // The API gives no per-level count, so count the team list (shared with the Team table above).
+  // Without permission to read it the column stays blank, never 0.
+  const team = useQuery({ queryKey: teamKeys.members, queryFn: fetchMembers, retry: false });
+  const countFor = (key: string) =>
+    team.data ? team.data.members.filter((m) => m.roleKey === key).length : undefined;
   // Kept while the sheet closes, so its content stays drawn through the exit.
   const [open, setOpen] = useState<Role | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -84,6 +89,7 @@ export function AccessLevels() {
       >
         {sortLevels(roles.data.roles).map((level) => {
           const blurb = accessBlurb(level.key, level.description, labels);
+          const count = level.memberCount ?? countFor(level.key);
           return (
             <ListRow key={level.id}>
               <ListRowPrimary
@@ -106,7 +112,7 @@ export function AccessLevels() {
               </ListCell>
               {/* Unknown on older backends: left out, never 0. */}
               <ListCell className="text-meta tabular-nums">
-                {level.memberCount != null ? peopleCount(level.memberCount) : ''}
+                {count != null ? peopleCount(count) : ''}
               </ListCell>
             </ListRow>
           );

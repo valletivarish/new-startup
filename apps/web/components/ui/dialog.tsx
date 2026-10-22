@@ -44,6 +44,23 @@ const DialogCloseButton = React.forwardRef<
 ));
 DialogCloseButton.displayName = 'DialogCloseButton';
 
+/*
+  The control that last had focus or was last pressed outside any modal. A dialog with an
+  autoFocus field has already moved focus by the time Radix reports it opening, so
+  document.activeElement is no longer the opener; this still is. Safari doesn't focus a
+  button on click, so a press counts too.
+*/
+let lastOpener: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  const remember = (event: Event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const el = event.type === 'focusin' ? target : target?.closest('button, a[href], [role="button"]');
+    if (el instanceof HTMLElement && !el.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')) lastOpener = el;
+  };
+  document.addEventListener('focusin', remember, true);
+  document.addEventListener('pointerdown', remember, true);
+}
+
 /**
  * Radix hands focus back only to a DialogTrigger. Most dialogs here open from state, so
  * remember whatever had focus on open and return to it on close.
@@ -60,7 +77,9 @@ function useReturnFocus(
     },
     onCloseAutoFocus(event: Event) {
       onCloseAutoFocus?.(event);
-      const el = opener.current;
+      // Radix skips onOpenAutoFocus when a field inside already took focus (autoFocus): fall back to the remembered opener.
+      const el = opener.current ?? lastOpener;
+      opener.current = null;
       if (event.defaultPrevented || !el?.isConnected || el === document.body) return;
       event.preventDefault();
       el.focus();

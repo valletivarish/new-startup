@@ -8,7 +8,9 @@ import { deleteSampleJob } from './sample-job.js';
 import { computeFitPercent } from './fit-percent.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { criteriaFromProvisionSnapshot } from '../providers/elevenlabs/provision-snapshot.js';
-import { parseStoredFit, parseStoredRequirements, type CallFit, type JobRequirements } from './requirements.js';
+import type { AuditService } from '../audit/audit.service.js';
+import { screenJobPurpose } from './job-purpose.js';
+import { parseStoredFit, parseStoredRequirements, type CallFit, type GeminiDeps, type JobRequirements } from './requirements.js';
 
 export interface Actor {
   readonly organizationId: string;
@@ -43,6 +45,8 @@ export interface JobRow {
   readonly ttsModel: string;
   /** The demo job a new workspace starts with: left out of Reports, usage and webhooks. */
   readonly isSample: boolean;
+  /** Result of the "is this a hiring role" check: null = not checked yet. 'flagged' blocks real calls. */
+  readonly purposeCheck: 'ok' | 'flagged' | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** True when knowledge docs are attached (file or saved JD text). */
@@ -183,8 +187,11 @@ export interface JobsService {
   getRequirements(actor: Actor, jobId: string): Promise<JobRequirements | null>;
   /** null clears them (calls stop getting a fit). */
   setRequirements(actor: Actor, jobId: string, requirements: JobRequirements | null): Promise<void>;
-  /** Result of the "is this a hiring role" check (hiring/job-purpose.ts); 'flagged' blocks real calls. */
-  setPurposeCheck(actor: Actor, jobId: string, check: 'ok' | 'flagged'): Promise<void>;
+  /**
+   * Result of the "is this a hiring role" check (hiring/job-purpose.ts); 'flagged' blocks real calls.
+   * `onlyIfUnset` writes only when the job has never been checked.
+   */
+  setPurposeCheck(actor: Actor, jobId: string, check: 'ok' | 'flagged', onlyIfUnset?: boolean): Promise<void>;
   /** One row of listCandidates; 404 when the candidate is not on this job. */
   getJobCandidate(
     actor: Actor,
@@ -240,6 +247,7 @@ type JobRecord = {
   voice_persona?: string | null;
   tts_model?: string | null;
   is_sample?: boolean | null;
+  purpose_check?: string | null;
   created_at: string;
   updated_at: string;
   has_jd_docs?: boolean | string | number | null;
@@ -369,6 +377,7 @@ function toJob(r: JobRecord): JobRow {
     voicePersona: r.voice_persona ?? 'kore',
     ttsModel: r.tts_model ?? 'gemini_flash',
     isSample: r.is_sample === true,
+    purposeCheck: r.purpose_check === 'ok' || r.purpose_check === 'flagged' ? r.purpose_check : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     hasJdDocs,
@@ -409,7 +418,13 @@ function assertScreeningLanguage(lang: string): ScreeningLanguage {
   return lang as ScreeningLanguage;
 }
 
-export function createJobsService(database: Database): JobsService {
+/** What saving a job needs to check its purpose; without it (readers like the webhook emitter) nothing is checked. */
+export interface PurposeScreenDeps {
+  readonly audit: AuditService;
+  readonly gemini: GeminiDeps;
+}
+
+export function createJobsService(database: Database, purpose?: PurposeScreenDeps): JobsService {
   async function updateCandidateStatuses(
     actor: Actor,
     jobId: string,
@@ -494,7 +509,7 @@ export function createJobsService(database: Database): JobsService {
   ): Promise<JobRecord> {
     const rows = await tx.execute<JobRecord>(sql`
       select id, title, description, status, agent_id,
-             screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample,
+             screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
              requirements, created_at::text, updated_at::text,
              exists (
                select 1
@@ -554,7 +569,12 @@ export function createJobsService(database: Database): JobsService {
     }));
   }
 
-  return {
+  /** Never throws (screenJobPurpose catches); a flagged job cannot place real calls. */
+  const screen = async (actor: Actor, jobId: string): Promise<void> => {
+    if (purpose) await screenJobPurpose({ jobs: service, ...purpose }, actor, jobId);
+  };
+
+  const service: JobsService = {
     async list(actor) {
       const rows = await withTenantContext(
         database.db,
@@ -562,7 +582,7 @@ export function createJobsService(database: Database): JobsService {
         async (tx) =>
           tx.execute<JobRecord>(sql`
             select id, title, description, status, agent_id,
-                   screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample,
+                   screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
                    requirements, created_at::text, updated_at::text,
                    exists (
                      select 1
@@ -608,7 +628,7 @@ export function createJobsService(database: Database): JobsService {
     },
 
     async create(actor, input) {
-      return withTenantContext(
+      const created = await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => {
@@ -650,6 +670,8 @@ export function createJobsService(database: Database): JobsService {
           return { id };
         },
       );
+      await screen(actor, created.id);
+      return created;
     },
 
     async update(actor, jobId, input) {
@@ -699,6 +721,10 @@ export function createJobsService(database: Database): JobsService {
           `);
         },
       );
+      // Saved text, or set Active: check it is a hiring role.
+      if (input.title !== undefined || input.description !== undefined || input.status === 'open') {
+        await screen(actor, jobId);
+      }
     },
 
     async attachKnowledge(actor, jobId, sourceId) {
@@ -1040,7 +1066,7 @@ export function createJobsService(database: Database): JobsService {
       return parseStoredRequirements(job.requirements);
     },
 
-    async setPurposeCheck(actor, jobId, check) {
+    async setPurposeCheck(actor, jobId, check, onlyIfUnset = false) {
       await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
@@ -1048,6 +1074,7 @@ export function createJobsService(database: Database): JobsService {
           await tx.execute(sql`
             update jobs set purpose_check = ${check}
             where id = ${jobId} and organization_id = ${actor.organizationId}
+              ${onlyIfUnset ? sql`and purpose_check is null` : sql``}
           `);
         },
       );
@@ -1165,4 +1192,5 @@ export function createJobsService(database: Database): JobsService {
       return packet;
     },
   };
+  return service;
 }

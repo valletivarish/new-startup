@@ -20,7 +20,7 @@ function startFakeGemini(): Promise<{ server: Server; url: string }> {
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
-      const verdict = /Buy our water purifier/.test(raw) ? 'not_hiring' : 'hiring';
+      const verdict = /Buy our water purifier/.test(raw) ? 'not_hiring' : /UNSURE/.test(raw) ? 'unclear' : 'hiring';
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ verdict, reason: 'fake' }) }] } }] }));
     });
@@ -121,5 +121,58 @@ describe('job purpose check', () => {
       payload: { title: 'Sales Executive', description: 'Sell water purifiers to homes in Pune. 1+ year in field sales. Salary 3 LPA plus incentives.' },
     });
     expect((await call(jobId, candidateId)).statusCode).toBe(201);
+  });
+});
+
+const purposeOf = async (jobId: string) => {
+  const db = superDatabase();
+  try {
+    const rows = await withoutTenantContext(db.db, (tx) =>
+      tx.execute<{ purpose_check: string | null }>(sql`select purpose_check from jobs where id = ${jobId}`),
+    );
+    return rows[0]!.purpose_check;
+  } finally {
+    await db.close();
+  }
+};
+
+describe('every way of saving a job runs the check', () => {
+  let key: string;
+  const v1 = (method: 'POST' | 'PATCH', url: string, payload: object) =>
+    api.request({ method, url, headers: { authorization: `Bearer ${key}` }, payload });
+
+  beforeAll(async () => {
+    const minted = await api.request({
+      method: 'POST',
+      url: '/organization/api-keys',
+      cookie: owner.cookie,
+      payload: { name: 'ATS', mode: 'live', scopes: ['jobs', 'candidates', 'calls', 'results'] },
+    });
+    key = (JSON.parse(minted.body) as { key: string }).key;
+  });
+
+  it('/v1 create flags a pitch', async () => {
+    const res = await v1('POST', '/v1/jobs', { title: 'Special offer', description: 'Buy our water purifier today. Call now.' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await purposeOf((JSON.parse(res.body) as { id: string }).id)).toBe('flagged');
+  });
+
+  it('/v1 patch flags a job whose text turns into a pitch', async () => {
+    const created = await v1('POST', '/v1/jobs', { title: 'Sales Executive', description: 'Sell water purifiers to homes in Pune. 1+ year in field sales.' });
+    const id = (JSON.parse(created.body) as { id: string }).id;
+    expect(await purposeOf(id)).toBe('ok');
+    const res = await v1('PATCH', `/v1/jobs/${id}`, { description: 'Buy our water purifier today. Call now.' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await purposeOf(id)).toBe('flagged');
+  });
+
+  it('an unsure answer never clears a flag, and sets ok on a job never checked', async () => {
+    const { jobId } = await createJob('Special offer', 'Buy our water purifier today. Call now.');
+    expect(await purposeOf(jobId)).toBe('flagged');
+    await api.request({ method: 'PATCH', url: `/jobs/${jobId}`, cookie: owner.cookie, payload: { description: 'UNSURE' } });
+    expect(await purposeOf(jobId)).toBe('flagged');
+
+    const fresh = await createJob('Planner', 'UNSURE what this is');
+    expect(await purposeOf(fresh.jobId)).toBe('ok');
   });
 });

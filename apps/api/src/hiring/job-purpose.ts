@@ -61,8 +61,8 @@ export async function classifyJobPurpose(
 }
 
 /**
- * Check one job and store the result. 'not_hiring' flags it; 'hiring' and 'unclear' pass (unclear
- * is logged). Never throws: saving a job never fails because of this check.
+ * Check one job and store the result. 'not_hiring' flags it; 'hiring' passes; 'unclear' passes but keeps
+ * any stored result (unclear is logged). Never throws: saving a job never fails because of this check.
  */
 export async function screenJobPurpose(
   deps: { jobs: Pick<JobsService, 'get' | 'setPurposeCheck'>; audit: AuditService; gemini: GeminiDeps },
@@ -75,7 +75,9 @@ export async function screenJobPurpose(
       { title: job.title, description: job.description },
       deps.gemini,
     );
-    await deps.jobs.setPurposeCheck(actor, jobId, verdict === 'not_hiring' ? 'flagged' : 'ok');
+    // Only a definite answer overwrites. An unsure answer (or a model error) must not clear a flag.
+    if (verdict === 'unclear') await deps.jobs.setPurposeCheck(actor, jobId, 'ok', true);
+    else await deps.jobs.setPurposeCheck(actor, jobId, verdict === 'not_hiring' ? 'flagged' : 'ok');
     if (verdict !== 'hiring') {
       await deps.audit.record({
         organizationId: actor.organizationId,

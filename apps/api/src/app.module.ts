@@ -193,6 +193,7 @@ export class AppModule {
       jobs: createJobsService(deps.database),
       audit: createAuditService(deps.database, deps.logger),
     };
+    const gemini = fitDeps.gemini;
     // Set by the ZOHO_SERVICE factory; a call can only end after the app is up.
     let zoho: ZohoService | null = null;
     // Both end paths (own loop, provider webhook/reconcile) land here once answers are saved.
@@ -566,7 +567,8 @@ export class AppModule {
         },
         {
           provide: JOBS_SERVICE,
-          useFactory: () => createJobsService(deps.database),
+          inject: [AUDIT_SERVICE],
+          useFactory: (audit: ReturnType<typeof createAuditService>) => createJobsService(deps.database, { audit, gemini }),
         },
         {
           provide: CANDIDATES_SERVICE,

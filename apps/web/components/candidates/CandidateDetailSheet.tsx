@@ -29,7 +29,11 @@ import { UserInitials } from '@/components/shared/user-initials';
 import { PhoneField } from '@/components/PhoneField';
 import { VoiceTestPanel } from '@/src/integrations/elevenlabs/VoiceTestPanel';
 import type { CandidateStage, CandidateStageHistoryEvent, Job, JobCandidateAssignment } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { jobReadinessQueryKey } from '@/features/readiness/use-job-readiness';
+import { callBlock } from '@/features/readiness/call-block';
 import { sourceTag } from '@/features/sources';
+import { getCallCheck, getJobReadiness } from '@/lib/api';
 import { formatPhone, formatPhoneMasked, formatWhen } from '@/lib/format';
 import { toPublicId } from '@/lib/public-id';
 import { useUseCase } from '@/lib/use-cases';
@@ -144,24 +148,25 @@ export function CandidateDetailSheet({
   const draft = phoneDrafts[row.candidateId];
   const phoneDirty = draft !== undefined && draft.trim() !== phone;
 
-  // Why a phone call can't go out now; null when it can.
-  const blocker: ReactNode = !job.agentId ? (
-    <>
-      This job has no call setup yet.{' '}
-      <Link href={`/jobs/${toPublicId(job.id)}/setup`} className="font-medium text-text underline underline-offset-4">
-        Add one in Set up
-      </Link>
-    </>
-  ) : !agentPublished ? (
-    <>
-      The call setup isn’t live yet.{' '}
-      <Link href={`/agents/${toPublicId(job.agentId)}`} className="font-medium text-text underline underline-offset-4">
-        Open the call settings
-      </Link>
-    </>
-  ) : !outboundPhone ? (
-    'Your workspace’s calling number isn’t connected yet, so phone calls can’t go out. Try a test call in your browser below.'
-  ) : !phone ? (
+  // Why a phone call can't go out now; null when it can. The job's steps and the dial's own refusals
+  // (hours, limits, the sample job) come from the server, in its words; only the person's own number is judged here.
+  const mayAsk = can('calls.initiate');
+  const readiness = useQuery({
+    queryKey: jobReadinessQueryKey(job.id),
+    queryFn: () => getJobReadiness(job.id),
+    enabled: mayAsk,
+    staleTime: 10_000,
+  });
+  const refusal = useQuery({
+    queryKey: ['call-check', job.id, row.candidateId],
+    queryFn: () => getCallCheck(job.id, row.candidateId),
+    enabled: mayAsk,
+    staleTime: 30_000,
+    // The calling hours open and close while the page stays open.
+    refetchInterval: 60_000,
+  });
+  const serverBlock = callBlock(readiness.data, refusal.data?.reason, toPublicId(job.id));
+  const blocker: ReactNode = !phone ? (
     <>
       {first} has no mobile number yet.{' '}
       <Button type="button" variant="link" className={INLINE} onClick={() => setSheetTab('overview')}>
@@ -175,8 +180,22 @@ export function CandidateDetailSheet({
         Go to Details
       </Button>
     </>
+  ) : serverBlock ? (
+    <>
+      {serverBlock.text}
+      {serverBlock.action ? (
+        <>
+          {' '}
+          <Link href={serverBlock.action.href} className="font-medium text-text underline underline-offset-4">
+            {serverBlock.action.label}
+          </Link>
+        </>
+      ) : null}
+    </>
+  ) : onCall ? (
+    'A call to this person is already in progress.'
   ) : null;
-  const mayCall = can('calls.initiate') && !blocker;
+  const mayCall = mayAsk && !blocker;
 
   // The latest call never connected: nothing to judge, so the footer offers another try instead.
   const missed = noConnectReason(row.callStatus, row.failureReason);

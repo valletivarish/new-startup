@@ -2,12 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { PhoneOutgoing } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { agentStateFor } from '@/components/shared/agent-state';
 import { AnswersList } from '@/components/shared/answers-list';
 import { RecordingPlayer, type RecordingPlayerHandle } from '@/components/shared/recording-player';
 import { TranscriptCard, toTranscriptTurns } from '@/components/shared/transcript';
-import { voiceSessionRecordingUrl, type CandidateScreeningResults } from '@/lib/api';
+import { hasVoiceSessionRecording, voiceSessionRecordingUrl, type CandidateScreeningResults } from '@/lib/api';
 import { callStateKey } from '@/lib/status-labels';
 import { firstNameOf } from '@/components/home/copy';
 import { answerItems } from './answers';
@@ -59,13 +60,22 @@ export function ScreeningSessionCard({
   const shown = callStateKey({ callStatus: session.status, stage, hasResults, failureReason: session.failureReason });
   // Live: who spoke last. After the call: what became of it.
   const face = live ? (turns.at(-1)?.speaker === 'agent' ? 'speaking' : 'listening') : agentStateFor(shown);
-  const recording =
+  const maybeRecording =
     canPlayRecording && hasPlayableRecording(session) && session.voiceSessionId && agentId
-      ? voiceSessionRecordingUrl(agentId, session.voiceSessionId)
+      ? { agentId, id: session.voiceSessionId }
       : null;
+  // Ask whether the audio exists before pointing a player at it: no request for audio that isn't there.
+  const audio = useQuery({
+    queryKey: ['recording-status', maybeRecording?.id],
+    queryFn: () => hasVoiceSessionRecording(maybeRecording!.agentId, maybeRecording!.id),
+    enabled: maybeRecording !== null,
+    staleTime: 60_000,
+  });
+  const recording = maybeRecording && audio.data === true ? voiceSessionRecordingUrl(maybeRecording.agentId, maybeRecording.id) : null;
 
   // A finished call with no audio says so, without asking the server for it.
-  const quietNoRecording = canPlayRecording && !recording && !live && !failed && hasResults;
+  const quietNoRecording =
+    canPlayRecording && !recording && !live && !failed && hasResults && !(maybeRecording && audio.isPending);
 
   const callAgain =
     canCallAgain && onCallAgain ? (

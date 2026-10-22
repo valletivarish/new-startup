@@ -809,6 +809,23 @@ export class JobsController {
     });
   }
 
+  /**
+   * Why a phone call to this person can't go out right now (hours, limits, the sample job, a flagged
+   * job, closed in a connected system), or null. The same checks the dial runs. Job-level steps such
+   * as the calling number come from GET /jobs/:id/readiness.
+   */
+  @RequirePermission('calls.initiate')
+  @Get(':jobId/candidates/:candidateId/call-check')
+  async callCheck(
+    @Req() req: RequestWithAuth,
+    @Param('jobId') jobId: string,
+    @Param('candidateId') candidateId: string,
+  ) {
+    return {
+      reason: await this.voice.whyCannotCall(actorOf(req), parse(Uuid, jobId), parse(Uuid, candidateId)),
+    };
+  }
+
   @RequirePermission('candidates.read')
   @Get(':jobId/candidates/:candidateId/stage-history')
   async candidateStageHistory(

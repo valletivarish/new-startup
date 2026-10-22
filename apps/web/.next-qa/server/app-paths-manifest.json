@@ -1,0 +1,13 @@
+{
+  "/icon.svg/route": "app/icon.svg/route.js",
+  "/login/page": "app/login/page.js",
+  "/jobs/page": "app/jobs/page.js",
+  "/jobs/[id]/page": "app/jobs/[id]/page.js",
+  "/jobs/[id]/people/page": "app/jobs/[id]/people/page.js",
+  "/reports/page": "app/reports/page.js",
+  "/settings/team/page": "app/settings/team/page.js",
+  "/settings/company/page": "app/settings/company/page.js",
+  "/settings/advanced/page": "app/settings/advanced/page.js",
+  "/settings/account/page": "app/settings/account/page.js",
+  "/people/page": "app/people/page.js"
+}

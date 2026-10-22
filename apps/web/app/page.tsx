@@ -11,6 +11,7 @@ import { LiquidNav } from '../components/site/nav-liquid';
 import { PricingSection } from '../components/site/pricing';
 import { ProductSection } from '../components/site/product';
 import { SampleCallDialog } from '../components/site/sample-call';
+import { ToolsSection } from '../components/site/tools-section';
 
 const TITLE = `${WORDMARK} | AI screening calls to your job applicants`;
 // The hero's line under the headline.
@@ -29,8 +30,8 @@ export const metadata: Metadata = {
 };
 
 /*
-  The website, styled after Oripio's Synergos. Six bands: the sky hero, what comes back, how it
-  works (the one telling of the pilot), pricing, the FAQ, and the dusk band that closes the page
+  The website, styled after Oripio's Synergos. Seven bands: the sky hero, what comes back, how it
+  works (the one telling of the pilot), the tools it works with, pricing, the FAQ, and the dusk band that closes the page
   and carries the footer. The sample call is not a band: "Hear a sample call" opens its player in
   a dialog (SampleCallDialog), from the hero, the closing band, the chat and `/#sample-call`.
   Server-rendered; the live call card, the pricing slider, the menu and the scroll motion hydrate
@@ -50,6 +51,7 @@ export default function HomePage() {
         <SiteHero />
         <ProductSection />
         <HowItWorksSection />
+        <ToolsSection />
         <PricingSection />
         <FaqSection />
         <ClosingSection />

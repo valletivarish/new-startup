@@ -28,14 +28,11 @@ import { ApiError } from '../errors.js';
 import { parse } from '../validate.js';
 import {
   AGENTS_SERVICE,
-  AGENT_RUNTIME,
   SESSIONS_SERVICE,
 } from '../tokens.more.js';
 import type { AgentsService } from './agents.service.js';
 import { listEnabledPacks } from './packs/index.js';
 import type { SessionsService } from './sessions.service.js';
-import type { AgentRuntime } from '@platform/providers';
-import { InboundEventInput } from './events.js';
 
 function actorOf(req: RequestWithAuth) {
   const ctx = requireOrganization(
@@ -245,7 +242,6 @@ export class AgentsController {
 export class AgentSessionsController {
   constructor(
     @Inject(SESSIONS_SERVICE) private readonly sessions: SessionsService,
-    @Inject(AGENT_RUNTIME) private readonly runtime: AgentRuntime,
   ) {}
 
   @RequirePermission('agents.sessions.manage')
@@ -291,36 +287,5 @@ export class AgentSessionsController {
   @Get(':id/events')
   async events(@Req() req: RequestWithAuth, @Param('id') id: string) {
     return { events: await this.sessions.listEvents(actorOf(req), parse(Uuid, id)) };
-  }
-
-  /**
-   * Ingest an inbound event and run it through the runtime.
-   *
-   * This is the single entry point a text client, and later a voice gateway,
-   * uses to advance a conversation.
-   */
-  @RequirePermission('agents.sessions.manage')
-  @Post(':id/events')
-  async ingest(
-    @Req() req: RequestWithAuth,
-    @Param('id') id: string,
-    @Body() body: unknown,
-  ) {
-    const input = parse(InboundEventInput, body);
-    const result = await this.runtime.process(actorOf(req), parse(Uuid, id), {
-      type: input.type,
-      payload: input.payload,
-      ...(input.idempotencyKey !== undefined
-        ? { idempotencyKey: input.idempotencyKey }
-        : {}),
-      ...(input.correlationId !== undefined
-        ? { correlationId: input.correlationId }
-        : {}),
-    });
-    return {
-      inboundEvent: result.inboundEvent,
-      outboundEvents: result.outboundEvents,
-      deduplicated: result.deduplicated,
-    };
   }
 }

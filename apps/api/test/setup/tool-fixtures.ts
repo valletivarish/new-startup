@@ -89,43 +89,6 @@ export async function startSessionAs(
   return (JSON.parse(res.body) as { id: string }).id;
 }
 
-export interface TurnResult {
-  readonly statusCode: number;
-  readonly types: readonly string[];
-  readonly events: readonly {
-    type: string;
-    payload: Record<string, unknown>;
-  }[];
-  readonly last: { type: string; payload: Record<string, unknown> } | undefined;
-}
-
-/** Send a message as an arbitrary actor and summarise the outbound stream. */
-export async function turn(
-  api: ApiHarness,
-  actor: TestActor,
-  sessionId: string,
-  content: string,
-): Promise<TurnResult> {
-  const res = await api.request({
-    method: 'POST',
-    url: `/sessions/${sessionId}/events`,
-    cookie: actor.cookie,
-    payload: { type: 'UserMessageReceived', payload: { content } },
-  });
-  if (res.statusCode !== 201) {
-    return { statusCode: res.statusCode, types: [], events: [], last: undefined };
-  }
-  const body = JSON.parse(res.body) as {
-    outboundEvents: { type: string; payload: Record<string, unknown> }[];
-  };
-  return {
-    statusCode: res.statusCode,
-    types: body.outboundEvents.map((e) => e.type),
-    events: body.outboundEvents,
-    last: body.outboundEvents.at(-1),
-  };
-}
-
 /** Read the tool execution records for a session. */
 export async function executions(
   api: ApiHarness,

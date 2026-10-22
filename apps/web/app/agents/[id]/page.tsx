@@ -4,7 +4,7 @@
  * One agent (D2): its state beside the controls that change it, a test call in the browser,
  * the numbers it hands calls to, and where its words come from. Voice, persona and hand-off
  * are set here; each job's description and must-ask questions are set on the job.
- * Agents that aren't hiring agents also get the builder's advanced settings and session log.
+ * Agents that aren't hiring agents also get the builder's advanced settings.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { ErrorState } from '@/components/ui/error-state';
-import { Field, Input, Select, Textarea } from '@/components/ui/input';
+import { Field, Select, Textarea } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 import { PageHeader, PageMain } from '@/components/ui/page-header';
 import { Skeleton, SkeletonRecord, useHeldLoading } from '@/components/ui/skeleton';
@@ -31,27 +31,19 @@ import {
   ApiClientError,
   agentAction,
   createDraft,
-  createSession,
   getAgent,
   grantAgentTool,
   listAgentTools,
-  listSessionEvents,
-  listSessions,
-  listToolExecutions,
   listTools,
   listVersions,
   me,
   publishVersion,
   revokeAgentTool,
-  sendSessionMessage,
   updateDraft,
   type Agent,
-  type AgentSession,
   type AgentVersion,
   type Me,
-  type SessionEvent,
   type Tool,
-  type ToolExecution,
 } from '@/lib/api';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { formatPhone } from '@/lib/format';
@@ -94,14 +86,9 @@ export default function AgentDetailPage() {
   const [profile, setProfile] = useState<Me | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [versions, setVersions] = useState<AgentVersion[]>([]);
-  const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [draftText, setDraftText] = useState('');
-  const [activeSession, setActiveSession] = useState<string | null>(null);
-  const [events, setEvents] = useState<SessionEvent[]>([]);
-  const [message, setMessage] = useState('');
   const [catalogue, setCatalogue] = useState<Tool[]>([]);
   const [agentTools, setAgentTools] = useState<Tool[]>([]);
-  const [executions, setExecutions] = useState<ToolExecution[]>([]);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [transferEdit, setTransferEdit] = useState<string[]>([]);
   const [savingTransfer, setSavingTransfer] = useState(false);
@@ -129,9 +116,6 @@ export default function AgentDetailPage() {
         (published?.configuration as Record<string, unknown> | undefined);
       if (draft) setDraftText(JSON.stringify(draft.configuration, null, 2));
       setTransferEdit(transferPhonesFromConfig(cfg));
-      if (p.activeOrganization?.permissions.includes('agents.sessions.read')) {
-        setSessions((await listSessions(agentId)).sessions);
-      }
       const [all, granted] = await Promise.all([
         listTools(),
         listAgentTools(agentId),
@@ -260,14 +244,6 @@ export default function AgentDetailPage() {
       setTransferError(messageText(m));
     } finally {
       setSavingTransfer(false);
-    }
-  }
-
-  async function openSession(id: string) {
-    setActiveSession(id);
-    setEvents((await listSessionEvents(id)).events);
-    if (can('agents.sessions.read')) {
-      setExecutions((await listToolExecutions(id)).executions);
     }
   }
 
@@ -455,7 +431,6 @@ export default function AgentDetailPage() {
 
             {showBuilderChrome ? (
               <Advanced
-                agent={agent}
                 versions={versions}
                 draft={draft}
                 published={published}
@@ -463,17 +438,10 @@ export default function AgentDetailPage() {
                 setDraftText={setDraftText}
                 catalogue={catalogue}
                 agentTools={agentTools}
-                sessions={sessions}
-                activeSession={activeSession}
-                events={events}
-                executions={executions}
-                message={message}
-                setMessage={setMessage}
                 open={showAdvanced}
                 setOpen={setShowAdvanced}
                 can={can}
                 run={run}
-                openSession={openSession}
                 agentId={agentId}
               />
             ) : null}
@@ -545,9 +513,8 @@ function Group({ title, open, children }: { title: string; open?: boolean; child
   );
 }
 
-/** The builder's settings and session log, for agents that aren't hiring agents. */
+/** The builder's settings, for agents that aren't hiring agents. */
 function Advanced({
-  agent,
   versions,
   draft,
   published,
@@ -555,20 +522,12 @@ function Advanced({
   setDraftText,
   catalogue,
   agentTools,
-  sessions,
-  activeSession,
-  events,
-  executions,
-  message,
-  setMessage,
   open,
   setOpen,
   can,
   run,
-  openSession,
   agentId,
 }: {
-  agent: Agent;
   versions: AgentVersion[];
   draft: AgentVersion | undefined;
   published: AgentVersion | undefined;
@@ -576,17 +535,10 @@ function Advanced({
   setDraftText: (text: string) => void;
   catalogue: Tool[];
   agentTools: Tool[];
-  sessions: AgentSession[];
-  activeSession: string | null;
-  events: SessionEvent[];
-  executions: ToolExecution[];
-  message: string;
-  setMessage: (text: string) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
   can: (permission: string) => boolean;
   run: (action: () => Promise<unknown>, ok: string, context: string) => Promise<boolean>;
-  openSession: (id: string) => Promise<void>;
   agentId: string;
 }) {
   return (
@@ -765,131 +717,6 @@ function Advanced({
             </Group>
           ) : null}
 
-          {can('agents.sessions.read') ? (
-            <Group title="Test sessions">
-              {can('agents.sessions.manage') && agent.status === 'published' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void run(
-                      async () => {
-                        const s = await createSession(agentId);
-                        await openSession(s.id);
-                      },
-                      'Session started.',
-                      'start a session',
-                    )
-                  }
-                >
-                  Start a test session
-                </Button>
-              ) : null}
-              {sessions.length === 0 ? (
-                <p className="m-0 text-text-3">No sessions yet.</p>
-              ) : (
-                <ul role="list" className="m-0 list-none divide-y divide-border p-0">
-                  {sessions.map((s) => (
-                    <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-x-2 py-1.5">
-                      <Button type="button" variant="link" className="h-auto px-0" onClick={() => void openSession(s.id)}>
-                        {s.id.slice(0, 8)}
-                      </Button>
-                      <span className="text-meta text-text-3 tabular-nums">
-                        Setup {s.agentVersion} · {s.status}
-                        {s.endedReason ? ` (${s.endedReason})` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Group>
-          ) : null}
-
-          {activeSession ? (
-            <Group title="Session log" open>
-              <ol className="m-0 space-y-1 pl-5 font-mono text-meta">
-                {events.map((e) => {
-                  const citations = Array.isArray(e.payload?.['citations'])
-                    ? (e.payload['citations'] as { documentName: string }[])
-                    : [];
-                  const tone =
-                    e.type === 'ErrorOccurred' || e.type === 'ToolFailed'
-                      ? 'text-status-danger-text'
-                      : e.direction === 'inbound'
-                        ? 'text-status-warning-text'
-                        : 'text-status-success-text';
-                  return (
-                    <li key={e.id}>
-                      <span className={tone}>
-                        {e.sequence}. {e.type}
-                      </span>
-                      {typeof e.payload?.['content'] === 'string' ? (
-                        <span className="text-text-2"> {String(e.payload['content'])}</span>
-                      ) : null}
-                      {typeof e.payload?.['message'] === 'string' ? (
-                        <span className="text-text-2"> {String(e.payload['message'])}</span>
-                      ) : null}
-                      {typeof e.payload?.['toolName'] === 'string' ? (
-                        <span className="text-text-2"> {String(e.payload['toolName'])}</span>
-                      ) : null}
-                      {citations.length > 0 ? (
-                        <span className="text-text-2">
-                          {' '}
-                          · from {citations.map((c) => c.documentName).join(', ')}
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ol>
-
-              {executions.length > 0 ? (
-                <>
-                  <h3 className="m-0 text-label font-semibold">Integration calls</h3>
-                  <ul role="list" className="m-0 list-none p-0 font-mono text-meta">
-                    {executions.map((x) => (
-                      <li key={x.id} className="py-0.5">
-                        <span className={x.status === 'completed' ? 'text-status-success-text' : 'text-status-danger-text'}>
-                          {x.toolName}, {x.status}
-                        </span>
-                        {x.denialReason ? ` (${x.denialReason})` : ''}
-                        {x.durationMs !== null ? ` · ${x.durationMs}ms` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              {can('agents.sessions.manage') ? (
-                <form
-                  className="flex flex-col gap-2 sm:flex-row"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void run(
-                      async () => {
-                        await sendSessionMessage(activeSession, message);
-                        setMessage('');
-                        await openSession(activeSession);
-                      },
-                      'Message sent.',
-                      'send the message',
-                    );
-                  }}
-                >
-                  <Input
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Send a message to the agent"
-                    aria-label="Message to the agent"
-                    className="sm:flex-1"
-                  />
-                  <Button type="submit" variant="secondary">
-                    Send
-                  </Button>
-                </form>
-              ) : null}
-            </Group>
-          ) : null}
         </div>
       ) : null}
     </section>

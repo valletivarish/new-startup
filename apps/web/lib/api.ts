@@ -444,23 +444,6 @@ export interface AgentVersion {
   publishedAt: string | null;
 }
 
-export interface AgentSession {
-  id: string;
-  agentId: string;
-  agentVersion: number;
-  status: string;
-  startedAt: string;
-  endedReason: string | null;
-}
-
-export interface SessionEvent {
-  id: string;
-  sequence: number;
-  type: string;
-  direction: string;
-  payload: Record<string, unknown>;
-}
-
 export interface WizardField {
   key: string;
   label: string;
@@ -510,23 +493,6 @@ export const publishVersion = (agentId: string, versionId: string) =>
 
 export const agentAction = (agentId: string, action: 'publish' | 'pause' | 'archive') =>
   call(`/backend/agents/${agentId}/${action}`, { method: 'POST', body: '{}' });
-
-export const listSessions = (agentId?: string) =>
-  call<{ sessions: AgentSession[] }>(
-    `/backend/sessions${agentId ? `?agentId=${agentId}` : ''}`,
-  );
-export const createSession = (agentId: string) =>
-  call<AgentSession>('/backend/sessions', {
-    method: 'POST',
-    body: JSON.stringify({ agentId }),
-  });
-export const listSessionEvents = (sessionId: string) =>
-  call<{ events: SessionEvent[] }>(`/backend/sessions/${sessionId}/events`);
-export const sendSessionMessage = (sessionId: string, content: string) =>
-  call(`/backend/sessions/${sessionId}/events`, {
-    method: 'POST',
-    body: JSON.stringify({ type: 'UserMessageReceived', payload: { content } }),
-  });
 
 // --- Knowledge (Phase 3) ----------------------------------------------------
 
@@ -645,18 +611,6 @@ export interface Tool {
   version: number;
 }
 
-export interface ToolExecution {
-  id: string;
-  sessionId: string;
-  toolName: string;
-  callId: string;
-  status: string;
-  denialReason: string | null;
-  durationMs: number | null;
-  outputChars: number | null;
-  createdAt: string;
-}
-
 export const listTools = () => call<{ tools: Tool[] }>('/backend/tools');
 export const installBuiltInTools = () =>
   call<{ tools: Tool[] }>('/backend/tools/install-builtins', {
@@ -678,11 +632,6 @@ export const grantAgentTool = (agentId: string, toolId: string) =>
   });
 export const revokeAgentTool = (agentId: string, toolId: string) =>
   call(`/backend/agents/${agentId}/tools/${toolId}`, { method: 'DELETE' });
-
-export const listToolExecutions = (sessionId: string) =>
-  call<{ executions: ToolExecution[] }>(
-    `/backend/sessions/${sessionId}/tool-executions`,
-  );
 
 // --- Voice sessions (browser demo + outbound phone) -------------------------
 

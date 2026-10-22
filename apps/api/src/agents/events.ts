@@ -144,17 +144,3 @@ export const EventPayloads = {
 export function payloadSchemaFor(type: EventType): z.ZodTypeAny {
   return EventPayloads[type];
 }
-
-/** An inbound event as submitted by a client. */
-export const InboundEventInput = z.object({
-  type: EventType,
-  payload: z.unknown().default({}),
-  /**
-   * Client-supplied deduplication key. A retry carrying the same key returns
-   * the original event rather than appending a second one.
-   */
-  idempotencyKey: z.string().trim().min(8).max(200).optional(),
-  correlationId: z.string().trim().max(200).optional(),
-});
-
-export type InboundEventInput = z.infer<typeof InboundEventInput>;

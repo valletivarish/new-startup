@@ -25,7 +25,6 @@ import { createNotificationTransport } from '../notifications/create-notificatio
 import { createObjectStorage } from '../knowledge/create-object-storage.js';
 import { startTelemetry } from '../observability/telemetry.js';
 import { createDocumentProcessor } from '../knowledge/processor.js';
-import { createDeterministicEmbeddingProvider } from '../knowledge/deterministic-embedding-provider.js';
 import { createChunker } from '../knowledge/chunker.js';
 import { createAuditService } from '../audit/audit.service.js';
 
@@ -68,13 +67,12 @@ await queue.boss.work<EmailJob>(EMAIL_QUEUE, async (jobs) => {
 // ---------------------------------------------------------------------------
 // Knowledge indexing.
 //
-// The whole point of doing this here: extraction, chunking and embedding are
+// The whole point of doing this here: extraction and chunking are
 // slow and retryable, so they belong on the worker rather than in a request.
 // ---------------------------------------------------------------------------
 const audit = createAuditService(database, logger);
 const processDocument = createDocumentProcessor({
   database,
-  embeddings: createDeterministicEmbeddingProvider(),
   chunker: createChunker(),
   storage: createObjectStorage(env),
   logger,

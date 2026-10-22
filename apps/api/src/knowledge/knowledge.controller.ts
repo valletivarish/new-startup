@@ -1,10 +1,8 @@
 /**
  * Knowledge endpoints.
  *
- * Every route declares one permission; a foreign id is a 404. The retrieval
- * route deserves particular attention: its organization context is built
- * ENTIRELY from `actorOf(req)` — the request body carries a query and
- * optional narrowing ids, never a tenant.
+ * Every route declares one permission; a foreign id is a 404. The organization comes
+ * from the session (`actorOf(req)`), never from the request body.
  */
 
 import {
@@ -20,14 +18,13 @@ import {
   Req,
 } from '@nestjs/common';
 import { z } from 'zod';
-import type { KnowledgeRetriever } from '@platform/providers';
 
 import { RequirePermission } from '../authz/decorators.js';
 import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import { ApiError } from '../errors.js';
 import { parse } from '../validate.js';
-import { KNOWLEDGE_SERVICE, KNOWLEDGE_RETRIEVER } from '../tokens.more.js';
+import { KNOWLEDGE_SERVICE } from '../tokens.more.js';
 import type { KnowledgeService } from './knowledge.service.js';
 import { MAX_DOCUMENT_BYTES } from './formats.js';
 
@@ -72,26 +69,10 @@ const CreateDocument = z.object({
   contentEncoding: z.enum(['utf8', 'base64']).optional(),
 });
 
-/**
- * Retrieval input.
- *
- * Note what this schema does NOT contain: any organization field. There is
- * deliberately no way to express one, so a forged tenant cannot even be
- * parsed, let alone honoured.
- */
-const SearchInput = z.object({
-  query: z.string().trim().min(1).max(2000),
-  topK: z.number().int().min(1).max(50).optional(),
-  minSimilarity: z.number().min(0).max(1).optional(),
-  sourceIds: z.array(z.string().uuid()).max(50).optional(),
-  documentIds: z.array(z.string().uuid()).max(50).optional(),
-});
-
 @Controller('knowledge')
 export class KnowledgeController {
   constructor(
     @Inject(KNOWLEDGE_SERVICE) private readonly knowledge: KnowledgeService,
-    @Inject(KNOWLEDGE_RETRIEVER) private readonly retriever: KnowledgeRetriever,
   ) {}
 
   // ---- Sources ------------------------------------------------------------
@@ -172,43 +153,5 @@ export class KnowledgeController {
   @Post('documents/:id/reindex')
   async reindex(@Req() req: RequestWithAuth, @Param('id') id: string) {
     return this.knowledge.reindexDocument(actorOf(req), parse(Uuid, id));
-  }
-
-  // ---- Retrieval ----------------------------------------------------------
-
-  /**
-   * Search the organization's knowledge.
-   *
-   * The retrieval context is assembled from the session only. Narrowing ids
-   * are passed through, and a foreign id simply matches nothing because RLS
-   * and the explicit tenant filter both still apply.
-   */
-  @RequirePermission('knowledge.read')
-  @Post('search')
-  async search(@Req() req: RequestWithAuth, @Body() body: unknown) {
-    const actor = actorOf(req);
-    const input = parse(SearchInput, body);
-
-    const result = await this.retriever.retrieve(
-      input.query,
-      {
-        organizationId: actor.organizationId,
-        actorUserId: actor.userId,
-        ...(input.sourceIds ? { sourceIds: input.sourceIds } : {}),
-        ...(input.documentIds ? { documentIds: input.documentIds } : {}),
-      },
-      {
-        ...(input.topK !== undefined ? { topK: input.topK } : {}),
-        ...(input.minSimilarity !== undefined
-          ? { minSimilarity: input.minSimilarity }
-          : {}),
-      },
-    );
-
-    return {
-      outcome: result.outcome,
-      chunks: result.chunks,
-      ...(result.error ? { error: result.error } : {}),
-    };
   }
 }

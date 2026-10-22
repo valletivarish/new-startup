@@ -201,19 +201,29 @@ export function Sidebar({
     if (peek === 'closed') setRipple((n) => n + 1);
     setPeek('open');
   }
-  function close() {
+  function close(fromMouse = false) {
     if (peek !== 'open') return;
     // A menu opened from the rail lives in a portal; leaving for it must not fold the rail. Nor
-    // does the mouse leaving while someone is tabbing through it.
-    if (panel.current?.querySelector('[data-state="open"], :focus-visible')) return;
+    // does focus leaving while someone is tabbing through it (the mouse moving away still folds it).
+    if (panel.current?.querySelector(fromMouse ? '[data-state="open"]' : '[data-state="open"], :focus-visible')) return;
     setPeek('closing');
     closeTimer.current = window.setTimeout(() => setPeek('closed'), CLOSE_MS);
   }
+  // A menu that closes while the mouse is already elsewhere (Escape, a click outside) sends no
+  // pointerleave, so the rail would stay open. Fold it on the next mouse move outside the panel.
+  useEffect(() => {
+    if (peek !== 'open') return;
+    const onMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'mouse' && !panel.current?.contains(event.target as Node)) close(true);
+    };
+    document.addEventListener('pointermove', onMove);
+    return () => document.removeEventListener('pointermove', onMove);
+  });
   const onPointerEnter = (event: PointerEvent) => {
     if (event.pointerType === 'mouse') open();
   };
   const onPointerLeave = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') close();
+    if (event.pointerType === 'mouse') close(true);
   };
   const onFocus = (event: FocusEvent) => {
     if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) open();
@@ -260,40 +270,44 @@ export function Sidebar({
               : 'duration-[240ms] ease-[var(--ease-out)]',
           )}
         >
-          {/* 64px tall from the canvas's 12px top margin, so it lines up with the canvas header. */}
-          <div className="mt-3 flex h-16 shrink-0 items-center justify-between gap-1 [@media(pointer:coarse)]:group-data-[rail=on]/side:h-auto [@media(pointer:coarse)]:group-data-[rail=on]/side:flex-col [@media(pointer:coarse)]:group-data-[rail=on]/side:py-2.5 [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:h-auto [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:flex-col [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:py-2.5">
-            <BrandLink href="/jobs" className="px-1" labelClassName={RAIL.srOnly} />
-            {/* With a mouse the rail opens on hover, so its toggle only shows once open ("Keep open"). */}
-            <span className="shrink-0 [@media(pointer:fine)]:group-data-[rail=on]/side:hidden [@media(pointer:fine)]:max-lg:group-data-[rail=auto]/side:hidden">
-              <IconButton
-                label={peeking ? 'Keep sidebar open' : rail ? 'Expand sidebar' : 'Collapse sidebar'}
-                variant="quiet"
-                tooltipSide="right"
-                onClick={toggle}
-              >
-                {peeking ? (
-                  <Pin strokeWidth={1.5} />
-                ) : rail ? (
-                  <PanelLeftOpen strokeWidth={1.5} />
-                ) : (
-                  <PanelLeftClose strokeWidth={1.5} />
-                )}
-              </IconButton>
-            </span>
-          </div>
+          {/* While the rail peeks open or folds back, the content keeps its open width and the panel
+              clips it, so nothing re-wraps as the width animates. */}
+          <div className="flex min-h-0 w-full flex-1 flex-col group-data-[peek]/side:w-[13.5rem]">
+            {/* 64px tall from the canvas's 12px top margin, so it lines up with the canvas header. */}
+            <div className="mt-3 flex h-16 shrink-0 items-center justify-between gap-1 [@media(pointer:coarse)]:group-data-[rail=on]/side:h-auto [@media(pointer:coarse)]:group-data-[rail=on]/side:flex-col [@media(pointer:coarse)]:group-data-[rail=on]/side:py-2.5 [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:h-auto [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:flex-col [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:py-2.5">
+              <BrandLink href="/jobs" className="px-1" labelClassName={RAIL.srOnly} />
+              {/* With a mouse the rail opens on hover, so its toggle only shows once open ("Keep open"). */}
+              <span className="shrink-0 [@media(pointer:fine)]:group-data-[rail=on]/side:hidden [@media(pointer:fine)]:max-lg:group-data-[rail=auto]/side:hidden">
+                <IconButton
+                  label={peeking ? 'Keep sidebar open' : rail ? 'Expand sidebar' : 'Collapse sidebar'}
+                  variant="quiet"
+                  tooltipSide="right"
+                  onClick={toggle}
+                >
+                  {peeking ? (
+                    <Pin strokeWidth={1.5} />
+                  ) : rail ? (
+                    <PanelLeftOpen strokeWidth={1.5} />
+                  ) : (
+                    <PanelLeftClose strokeWidth={1.5} />
+                  )}
+                </IconButton>
+              </span>
+            </div>
 
-          <div className="mt-1">
-            <WorkspaceSwitcher profile={profile} rail={rail && !peeking} />
-          </div>
+            <div className="mt-1">
+              <WorkspaceSwitcher profile={profile} rail={rail && !peeking} />
+            </div>
 
-          {/* Negative margin plus padding: focus outlines are not clipped by the scroll box. */}
-          <nav aria-label="Main" className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1">
-            <NavList items={gate(nav.main, permissions)} pathname={pathname} ripple={ripple} />
-          </nav>
+            {/* Negative margin plus padding: focus outlines are not clipped by the scroll box. */}
+            <nav aria-label="Main" className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1">
+              <NavList items={gate(nav.main, permissions)} pathname={pathname} ripple={ripple} />
+            </nav>
 
-          <div className="mt-3 flex shrink-0 flex-col gap-2">
-            {permissions?.includes('users.invite') ? <InviteCard contactLabel={contactLabel} /> : null}
-            <UserMenu profile={profile} variant="row" rail={rail && !peeking} />
+            <div className="mt-3 flex shrink-0 flex-col gap-2">
+              {permissions?.includes('users.invite') ? <InviteCard contactLabel={contactLabel} /> : null}
+              <UserMenu profile={profile} variant="row" rail={rail && !peeking} />
+            </div>
           </div>
         </div>
       </aside>

@@ -54,18 +54,6 @@ function subscribeMode(notify: () => void) {
   };
 }
 
-/*
-  Every page renders its own shell, so following a link remounts the sidebar. A rail the pointer
-  opened and then clicked in is handed to the next page open; otherwise it would snap shut under
-  the pointer. The next mouse move off it folds it as usual.
-*/
-let openedByClickAt = 0;
-const takeHandOff = () => {
-  const fresh = Date.now() - openedByClickAt < 1500;
-  openedByClickAt = 0;
-  return fresh;
-};
-
 const DESKTOP = '(min-width: 1024px)';
 function subscribeDesktop(notify: () => void) {
   const query = window.matchMedia(DESKTOP);
@@ -180,11 +168,14 @@ function InviteCard({ contactLabel }: { contactLabel: string }) {
 export function Sidebar({
   profile,
   permissions,
+  failed,
   nav,
   pathname,
   contactLabel,
 }: {
   profile: Me | null;
+  /** The profile didn't load: the account row offers Try again and Sign out. */
+  failed?: { retry: () => void };
   /** undefined while unknown: gated rows wait as placeholders. null: only ungated rows. */
   permissions: readonly string[] | null | undefined;
   nav: { main: NavItem[] };
@@ -198,7 +189,7 @@ export function Sidebar({
 
   // The rail opens over the page while a mouse is on it or focus is inside it: 'open', then
   // 'closing' while it folds back (labels stay laid out so they can fade), then 'closed'.
-  const [peek, setPeek] = useState<'closed' | 'open' | 'closing'>(() => (takeHandOff() ? 'open' : 'closed'));
+  const [peek, setPeek] = useState<'closed' | 'open' | 'closing'>('closed');
   const closeTimer = useRef<number | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   const [ripple, setRipple] = useState(0);
@@ -247,10 +238,26 @@ export function Sidebar({
   const peeking = rail && peek !== 'closed';
   const railAttr = peeking ? 'off' : mode === 'collapsed' ? 'on' : mode === 'expanded' ? 'off' : 'auto';
 
+  // Collapsing or expanding slides the sidebar's width (and the page's with it) over CLOSE_MS. The content
+  // keeps its open width and the panel clips it, as in a peek, so nothing re-wraps on the way.
+  // 'pinned': the open rail was pinned, so the panel stays at full width while the page makes room.
+  const [moving, setMoving] = useState<false | 'pinned' | 'on'>(false);
+  const moveTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(moveTimer.current), []);
   function toggle() {
-    setPeek('closed');
-    if (rail) writeMode(desktop ? 'auto' : 'expanded');
-    else writeMode(desktop ? 'collapsed' : 'auto');
+    window.clearTimeout(moveTimer.current);
+    window.clearTimeout(closeTimer.current);
+    setMoving(rail && peek === 'open' ? 'pinned' : 'on');
+    moveTimer.current = window.setTimeout(() => setMoving(false), CLOSE_MS);
+    if (rail) {
+      setPeek('closed');
+      writeMode(desktop ? 'auto' : 'expanded');
+    } else {
+      // Labels fade while the width folds, then the rail layout takes over.
+      setPeek('closing');
+      closeTimer.current = window.setTimeout(() => setPeek('closed'), CLOSE_MS);
+      writeMode(desktop ? 'collapsed' : 'auto');
+    }
   }
 
   return (
@@ -261,8 +268,11 @@ export function Sidebar({
         aria-label="Sidebar"
         data-rail={railAttr}
         data-peek={peeking ? peek : undefined}
+        data-moving={moving || undefined}
         className={cn(
           'group/side relative hidden w-[15.5rem] shrink-0 md:block',
+          // Only while someone toggles it: a saved choice landing after hydration must not slide.
+          'data-[moving]:transition-[width] data-[moving]:duration-[240ms] data-[moving]:ease-[var(--ease-out)] motion-reduce:transition-none',
           // CSS decides the auto rail, so the server's first paint is right at every width.
           mode === 'collapsed' && 'w-[4.5rem]',
           mode === 'auto' && 'max-lg:w-[4.5rem]',
@@ -274,12 +284,10 @@ export function Sidebar({
           onPointerLeave={onPointerLeave}
           onFocus={onFocus}
           onBlur={onBlur}
-          onClickCapture={(event) => {
-            if (peeking && event.detail > 0 && (event.target as Element).closest('a')) openedByClickAt = Date.now();
-          }}
           className={cn(
             'absolute inset-y-0 left-0 z-40 flex w-full flex-col overflow-hidden bg-ground px-4 pb-3',
-            'transition-[width,box-shadow,border-radius] motion-reduce:transition-none',
+            // While the sidebar itself changes width the panel just follows it.
+            'transition-[width,box-shadow,border-radius] group-data-[moving]/side:transition-[box-shadow,border-radius] group-data-[moving=pinned]/side:w-[15.5rem] motion-reduce:transition-none',
             peek === 'open' && rail
               ? 'w-[15.5rem] rounded-r-card shadow-float duration-[420ms] ease-[var(--ease-spring)]'
               : 'duration-[240ms] ease-[var(--ease-out)]',
@@ -287,7 +295,7 @@ export function Sidebar({
         >
           {/* While the rail peeks open or folds back, the content keeps its open width and the panel
               clips it, so nothing re-wraps as the width animates. */}
-          <div className="flex min-h-0 w-full flex-1 flex-col group-data-[peek]/side:w-[13.5rem]">
+          <div className="flex min-h-0 w-full flex-1 flex-col group-data-[peek]/side:w-[13.5rem] group-data-[moving]/side:w-[13.5rem]">
             {/* 64px tall from the canvas's 12px top margin, so it lines up with the canvas header. */}
             <div className="mt-3 flex h-16 shrink-0 items-center justify-between gap-1 [@media(pointer:coarse)]:group-data-[rail=on]/side:h-auto [@media(pointer:coarse)]:group-data-[rail=on]/side:flex-col [@media(pointer:coarse)]:group-data-[rail=on]/side:py-2.5 [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:h-auto [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:flex-col [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:py-2.5">
               <BrandLink href="/jobs" className="px-1" labelClassName={RAIL.srOnly} />
@@ -311,7 +319,7 @@ export function Sidebar({
             </div>
 
             <div className="mt-1">
-              <WorkspaceSwitcher profile={profile} rail={rail && !peeking} />
+              <WorkspaceSwitcher profile={profile} rail={rail && !peeking} failed={Boolean(failed)} />
             </div>
 
             {/* Negative margin plus padding: focus outlines are not clipped by the scroll box. */}
@@ -321,7 +329,7 @@ export function Sidebar({
 
             <div className="mt-3 flex shrink-0 flex-col gap-2">
               {permissions?.includes('users.invite') ? <InviteCard contactLabel={contactLabel} /> : null}
-              <UserMenu profile={profile} variant="row" rail={rail && !peeking} />
+              <UserMenu profile={profile} variant="row" rail={rail && !peeking} failed={failed} />
             </div>
           </div>
         </div>

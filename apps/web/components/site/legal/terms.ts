@@ -15,7 +15,7 @@ export const TERMS: LegalDoc = {
       title: 'The service',
       blocks: [
         'HRVoice is an AI phone-screening service for hiring teams. It calls the candidates you give it, asks the questions you set for a job, follows up on the answers, and returns a recording, a transcript, the answers, a summary and a sort of Meets all, Needs a look or Doesn’t meet against requirements you write. You can use it in the app, through our API, webhooks and connectors, and through the careers-page form.',
-        'Calls are in English today. We may change, add or retire features. If we remove a feature you rely on, we will give you reasonable notice.',
+        'Calls run in English and ten Indian languages, chosen for each job. We may change, add or retire features. If we remove a feature you rely on, we will give you reasonable notice.',
       ],
     },
     {

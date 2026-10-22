@@ -75,7 +75,7 @@ export function SiteHero() {
         )}
       >
         <Tag tone="sky" live className="site-rise" style={rise(0.1)}>
-          For hiring teams in India · English
+          For hiring teams in India · 11 languages
         </Tag>
         <h1
           id="hero-title"

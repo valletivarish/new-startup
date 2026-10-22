@@ -5,6 +5,7 @@ import { CodeBlock } from '../../components/site/code-block';
 import { SiteFooter } from '../../components/site/footer';
 import { CONTAINER, Italic, Tag, WORDMARK, siteButton } from '../../components/site/kit';
 import { LiquidNav } from '../../components/site/nav-liquid';
+import { FLAGS, withoutNoCode } from '../../components/site/tools';
 import { cn } from '../../components/ui/cn';
 import {
   ERROR_INFO,
@@ -301,7 +302,7 @@ export default async function DevelopersPage() {
           <nav aria-label="On this page" className="lg:sticky lg:top-28 lg:col-span-3 lg:self-start">
             <h2 className="m-0 text-[0.8125rem] font-medium text-site-fg-3">On this page</h2>
             <ul role="list" className="m-0 mt-2 grid list-none grid-cols-2 p-0 lg:grid-cols-1">
-              {CONTENTS.map((c) => (
+              {withoutNoCode(CONTENTS, FLAGS).map((c) => (
                 <li key={c.href}>
                   <a href={c.href} className="inline-flex min-h-11 items-center text-[0.9375rem] text-site-fg-2 no-underline hover:text-white">
                     {c.label}
@@ -526,6 +527,7 @@ export default async function DevelopersPage() {
               </ul>
             </Section>
 
+            {FLAGS.noCodeLive ? (
             <Section id="no-code" title="No-code tools">
               <P>
                 Connect HRVoice to the tools your team already uses, without writing code. Each one works through this
@@ -552,6 +554,7 @@ export default async function DevelopersPage() {
                 will send an invite link or the connector file. Start with a test key: test calls are free.
               </P>
             </Section>
+            ) : null}
 
             <Section id="errors" title="Errors">
               <P>Every error has the same shape. Quote <Code>request_id</Code> if you contact us.</P>

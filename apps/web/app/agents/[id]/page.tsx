@@ -248,9 +248,9 @@ export default function AgentDetailPage() {
       await updateDraft(agentId, draftId, next);
       if (can('agents.deploy')) {
         await publishVersion(agentId, draftId);
-        toast.success('Hand-off numbers saved. The agent uses them from the next call.');
+        toast.success('Team numbers saved.');
       } else {
-        toast.success('Hand-off numbers saved', {
+        toast.success('Team numbers saved', {
           description: 'They apply once a workspace admin publishes the agent.',
         });
       }
@@ -416,11 +416,10 @@ export default function AgentDetailPage() {
             {isHiring ? (
               <section aria-labelledby="agent-handoff" className={CARD}>
                 <h2 id="agent-handoff" className="m-0 text-section text-text">
-                  Hand calls to your team
+                  Team numbers
                 </h2>
                 <p className="mb-0 mt-1 max-w-[65ch] text-text-2">
-                  When a {labels.contact.one.toLowerCase()} asks for a person, the agent transfers
-                  the call to one of these numbers.
+                  Saved with this call. Calls aren’t passed to these numbers yet.
                 </p>
                 {can('agents.update') ? (
                   <form
@@ -431,7 +430,7 @@ export default function AgentDetailPage() {
                     }}
                   >
                     <PhoneListField
-                      label="Hand-off numbers"
+                      label="Team numbers"
                       error={transferError}
                       value={transferEdit}
                       onChange={setTransferEdit}
@@ -443,7 +442,7 @@ export default function AgentDetailPage() {
                     </div>
                   </form>
                 ) : transferPhones.length === 0 ? (
-                  <p className="mb-0 mt-4 text-text-3">No hand-off numbers yet.</p>
+                  <p className="mb-0 mt-4 text-text-3">No team numbers yet.</p>
                 ) : (
                   <ul role="list" className="m-0 mt-4 list-none space-y-1 p-0 tabular-nums text-text">
                     {transferPhones.map((phone) => (

@@ -202,7 +202,7 @@ const STEPS = [
   {
     icon: PhoneCall,
     title: 'Calls go out',
-    body: 'We set up your calling number with you. Then HRVoice phones each candidate, and passes the call to your team if they ask for a person.',
+    body: 'We set up your calling number with you. Then HRVoice phones each candidate and asks your questions.',
     moment: <CallsMoment />,
     span: 'lg:col-span-7 lg:col-start-1 lg:row-start-2',
     sky: false,

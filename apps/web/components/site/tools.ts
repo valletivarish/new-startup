@@ -72,3 +72,8 @@ export function integrationsAnswer(flags: ToolFlags): string {
   parts.push('Results stay in your HRVoice dashboard.');
   return parts.join(' ');
 }
+
+/** Developer-page contents without the no-code entry until its flag is on. */
+export function withoutNoCode<T extends { href: string }>(items: readonly T[], flags: ToolFlags): T[] {
+  return flags.noCodeLive ? [...items] : items.filter((i) => i.href !== '#no-code');
+}

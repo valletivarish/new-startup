@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockTime, dayLabel, groupMessages, shouldForgetChat, tabForHash } from './support-chat-ui';
+import { clockTime, dayLabel, groupMessages, shouldForgetChat, shouldPollChat, tabForHash } from './support-chat-ui';
 import type { SupportMessage } from './support';
 
 const at = (d: string, h: number, m: number) => new Date(`${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString();
@@ -71,5 +71,14 @@ describe('shouldForgetChat', () => {
     expect(shouldForgetChat(0)).toBe(false);
     expect(shouldForgetChat(500)).toBe(false);
     expect(shouldForgetChat(429)).toBe(false);
+  });
+});
+
+describe('shouldPollChat', () => {
+  it('polls only a known chat, on the shown tab, in a visible page', () => {
+    expect(shouldPollChat({ token: 't', active: true, hidden: false })).toBe(true);
+    expect(shouldPollChat({ token: null, active: true, hidden: false })).toBe(false);
+    expect(shouldPollChat({ token: 't', active: false, hidden: false })).toBe(false);
+    expect(shouldPollChat({ token: 't', active: true, hidden: true })).toBe(false);
   });
 });

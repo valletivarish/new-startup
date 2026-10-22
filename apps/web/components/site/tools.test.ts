@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { integrationsAnswer, supportedTools } from './tools';
+import { integrationsAnswer, supportedTools, withoutNoCode } from './tools';
 
 const ids = (flags: { zohoLive: boolean; noCodeLive: boolean }, group?: 'in' | 'out') =>
   supportedTools(flags)
@@ -47,5 +47,15 @@ describe('integrationsAnswer', () => {
     expect(off).toMatch(/CSV/);
     expect(integrationsAnswer({ zohoLive: true, noCodeLive: false })).toMatch(/Zoho Recruit/);
     expect(integrationsAnswer({ zohoLive: false, noCodeLive: true })).toMatch(/Zapier, Make, n8n and Power Automate/);
+  });
+});
+
+describe('withoutNoCode', () => {
+  const items = [{ href: '#mcp' }, { href: '#no-code' }, { href: '#errors' }];
+  it('drops the no-code entry while its flag is off', () => {
+    expect(withoutNoCode(items, { zohoLive: false, noCodeLive: false }).map((i) => i.href)).toEqual(['#mcp', '#errors']);
+  });
+  it('keeps every entry once the flag is on', () => {
+    expect(withoutNoCode(items, { zohoLive: false, noCodeLive: true })).toEqual(items);
   });
 });

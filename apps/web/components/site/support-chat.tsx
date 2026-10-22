@@ -5,7 +5,7 @@ import { ArrowUp, Loader2 } from 'lucide-react';
 import { cn } from '../ui/cn';
 import { ApiClientError, formatApiError } from '../../lib/api';
 import { looksLikeEmail, POLL_MS, VISITOR_CHAT_KEY, type Ticket } from '../../lib/support';
-import { clockTime, groupMessages, shouldForgetChat } from '../../lib/support-chat-ui';
+import { clockTime, groupMessages, shouldForgetChat, shouldPollChat } from '../../lib/support-chat-ui';
 import { getVisitorChat, replyVisitorChat, startVisitorChat } from '../../lib/support-api';
 import { useOnline } from '../../lib/use-online';
 
@@ -60,7 +60,10 @@ export function SupportConversation({ active }: { active: boolean }) {
   const bodyField = useRef<HTMLTextAreaElement>(null);
   const seen = useRef<Set<string> | null>(null);
 
-  useEffect(() => setToken(readChatToken()), []);
+  // Read the stored key when the tab shows, not on every page load (other tabs may have changed it).
+  useEffect(() => {
+    if (active) setToken(readChatToken());
+  }, [active]);
 
   // The thread: loaded when this tab shows, refreshed every few seconds while it does.
   useEffect(() => {
@@ -88,10 +91,14 @@ export function SupportConversation({ active }: { active: boolean }) {
           } else setUnreachable(true);
         });
     void load();
-    const timer = window.setInterval(() => !document.hidden && void load(), POLL_MS);
+    const poll = () => shouldPollChat({ token, active, hidden: document.hidden }) && void load();
+    const timer = window.setInterval(poll, POLL_MS);
+    // Polling pauses in a hidden page; catch up the moment it is visible again.
+    document.addEventListener('visibilitychange', poll);
     return () => {
       stop = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
     };
   }, [token, active]);
 

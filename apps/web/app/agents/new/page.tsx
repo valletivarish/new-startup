@@ -48,7 +48,6 @@ const CRUMBS = [{ label: 'Agents', href: '/agents' }, { label: 'Set up an agent'
 export default function NewAgentPage() {
   const { labels } = useUseCase();
   const job = labels.workItem.one.toLowerCase();
-  const contact = labels.contact.one.toLowerCase();
   const [profile, setProfile] = useState<Me | null>(null);
   const [step, setStep] = useState<Step>('configure');
   const [selectedPack, setSelectedPack] = useState<PackDefinition | null>(null);
@@ -279,8 +278,8 @@ export default function NewAgentPage() {
               />
             </Field>
             <PhoneListField
-              label="Hand-off numbers (optional)"
-              hint={`When a ${contact} asks for a person, the call goes to one of these.`}
+              label="Team numbers (optional)"
+              hint="Saved with this call. Calls aren’t passed to these numbers yet."
               value={transferPhones}
               onChange={setTransferPhones}
             />
@@ -302,7 +301,7 @@ export default function NewAgentPage() {
             <dl className="m-0 mt-5 divide-y divide-border rounded-card-sm border border-border">
               <ReviewRow label="Name">{name}</ReviewRow>
               <ReviewRow label="What it does">{purpose}</ReviewRow>
-              <ReviewRow label="Hand-off numbers">
+              <ReviewRow label="Team numbers">
                 {phones.length > 0 ? phones.join(', ') : <span className="text-text-3">None</span>}
               </ReviewRow>
             </dl>

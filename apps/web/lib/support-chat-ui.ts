@@ -64,3 +64,7 @@ export function groupMessages(messages: readonly SupportMessage[], now: Date): R
   }
   return rows;
 }
+
+/** The thread refreshes only for a known chat, on the shown tab, while the page is visible. */
+export const shouldPollChat = (s: { token: string | null; active: boolean; hidden: boolean }) =>
+  !!s.token && s.active && !s.hidden;

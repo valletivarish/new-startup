@@ -253,7 +253,7 @@ const ENTRIES: readonly Entry[] = [
       'multilingual',
     ],
     answer:
-      'English only today. If your candidates need another language, tell us when you sign up. We will tell you straight whether we can call in it yet.',
+      'Calls run in English and ten Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and Punjabi. You pick the language for each job. English is the best tested, and Urdu is weaker on numbers, so hear a test call in your language before you go live.',
   },
   {
     id: 'line',
@@ -293,7 +293,7 @@ const ENTRIES: readonly Entry[] = [
   },
   {
     id: 'person',
-    ask: 'Can a call go to a person?',
+    ask: 'Can a call be passed to a person?',
     words: [
       'person',
       'human',
@@ -308,7 +308,7 @@ const ENTRIES: readonly Entry[] = [
       'bot',
     ],
     answer:
-      'Yes. Add phone numbers for people on your team. If a candidate asks to speak to a person, the call is transferred. And if a candidate asks whether they are talking to a person, it says plainly that it is an automated screening assistant.',
+      'No. HRVoice doesn’t pass a call to your team. If a candidate asks whether they are talking to a person, it says plainly that it is an automated screening assistant, then carries on. Your team gets the recording, the answers and a summary, and follows up with the candidate.',
   },
   {
     id: 'data',

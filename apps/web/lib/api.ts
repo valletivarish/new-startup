@@ -1119,6 +1119,15 @@ export interface PersonListRow {
   phone?: string | null;
 }
 
+/** How many people came from each source, and when the newest one arrived (GET /people/sources). */
+export interface SourceCount {
+  source: string;
+  count: number;
+  lastAt: string;
+}
+export const getSourceCounts = (jobId?: string) =>
+  call<{ sources: SourceCount[] }>(`/backend/people/sources${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`);
+
 /**
  * GET /people: everyone on the open jobs, newest first, in one request however many jobs there
  * are (apps/api hiring/people.ts). `q` matches name, job title and (with permission) mobile.

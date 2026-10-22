@@ -16,7 +16,7 @@ import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { useTelephony } from '../../features/telephony/use-telephony';
 import { AppShell } from '@/components/AppShell';
-import { AddPeople, sourceTag } from '@/features/sources';
+import { AddPeople, sourceTag, WhereTheyCameFrom } from '@/features/sources';
 import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
 import { getZohoStatus } from '@/lib/connected-systems';
 import { CandidateDetailSheet, type CandidateSheetTab } from '@/components/candidates/CandidateDetailSheet';
@@ -206,6 +206,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
   const canReadCandidates = can('candidates.read');
+    void queryClient.invalidateQueries({ queryKey: ['source-counts'] });
   // The workspace's calling number; whether THIS job can call is the readiness model in the header.
   const telephony = useTelephony({ enabled: canScreen });
   const outboundPhone = telephony.data?.outboundPhone ?? false;
@@ -807,6 +808,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         ) : nobodyYet && !listError ? (
           <div className="rounded-card border border-border bg-canvas">
             <EmptyState
+            {mode === 'people' ? <WhereTheyCameFrom jobId={jobId} /> : null}
               agent="idle"
               title={`No ${contactMany} on this job yet`}
               description={

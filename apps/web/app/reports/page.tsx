@@ -25,6 +25,7 @@ import { Skeleton, SkeletonGroup, useHeldLoading } from '@/components/ui/skeleto
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
 import { StatusBadge } from '@/components/ui/state-tag';
 import { forReports } from '@/features/sample/sample-job';
+import { SourceCountsBars } from '@/features/sources';
 import { listJobCandidates, listJobs, listVoiceSessions, type Job, type Me, type VoiceSession } from '@/lib/api';
 import { toUserMessage } from '@/lib/errors';
 import { toPublicId } from '@/lib/public-id';
@@ -390,6 +391,8 @@ function Report({
           ) : null}
         </div>
       ) : null}
+
+      <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />
 
       {jobs && (jobs.length > 0 || (!job && usage.unassigned.screens > 0)) ? (
         <ByJob

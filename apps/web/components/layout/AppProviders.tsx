@@ -29,7 +29,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Always mounted so going offline is announced; reconnecting refetches through TanStack's onlineManager. */}
-      <OfflineBanner online={online} />
+      {/* The app shell draws its own inside the canvas; this one would sit hidden under it and announce twice. */}
+      <OfflineBanner online={online} className="[body:has([data-app-shell])_&]:hidden" />
       {children}
       <CommandMenu />
       <MovedNote />

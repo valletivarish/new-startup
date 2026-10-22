@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
-import { ArrowLeftRight, Check, ChevronRight, ChevronsUpDown, LogOut, RotateCw, UserRound } from 'lucide-react';
+import { Check, ChevronsUpDown, LogOut, RotateCw, UserRound } from 'lucide-react';
 import {
   formatApiError,
   myOrganizations,
@@ -254,20 +254,15 @@ export function UserMenu({
               Your account
             </Link>
           </Menu.Item>
+          {/* Inline, not a submenu: a flyout has no room beside this menu on a phone. */}
           {ws.canSwitch ? (
-            <Menu.Sub>
-              <Menu.SubTrigger className={MENU.item}>
-                <ArrowLeftRight aria-hidden strokeWidth={1.5} />
-                <span className="flex-1">Switch workspace</span>
-                <ChevronRight aria-hidden strokeWidth={1.5} />
-              </Menu.SubTrigger>
-              <Menu.Portal>
-                <Menu.SubContent sideOffset={6} collisionPadding={12} className={MENU.panel}>
-                  <WorkspaceChoices ws={ws} />
-                </Menu.SubContent>
-              </Menu.Portal>
-            </Menu.Sub>
+            <>
+              <Menu.Separator className={MENU.separator} />
+              <Menu.Label className={cn(MENU.label, 'text-caption text-text-3')}>Switch workspace</Menu.Label>
+              <WorkspaceChoices ws={ws} />
+            </>
           ) : null}
+          {admin.length > 0 && ws.canSwitch ? <Menu.Separator className={MENU.separator} /> : null}
           {admin.map((item) => (
             <Menu.Item key={item.href} asChild className={MENU.item}>
               <Link href={item.href}>

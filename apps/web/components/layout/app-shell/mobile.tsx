@@ -25,7 +25,11 @@ export function MobileTopBar({ profile, actions }: { profile: Me | null; actions
       <IconButton label="Search" onClick={() => openCommandMenu()}>
         <Search strokeWidth={1.5} />
       </IconButton>
-      {profile?.activeOrganization?.permissions.includes('support.use') ? <HelpButton /> : null}
+      {!profile ? (
+        <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
+      ) : profile.activeOrganization?.permissions.includes('support.use') ? (
+        <HelpButton />
+      ) : null}
       <UserMenu profile={profile} variant="avatar" />
     </header>
   );

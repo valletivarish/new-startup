@@ -70,7 +70,7 @@ function Home({ related, onOpen }: { related: { jobId?: string; candidateId?: st
         <SheetTitle>Get help</SheetTitle>
         <SheetDescription>Write to the HRVoice team. Replies show up here and come to you by email.</SheetDescription>
       </SheetHeader>
-      <SheetBody className="grid content-start gap-8">
+      <SheetBody className="grid grid-cols-[minmax(0,1fr)] content-start gap-8">
         <StatusNotice />
         <section aria-labelledby="help-start" className="grid gap-3">
           <h2 id="help-start" className="m-0 text-title font-medium text-text">
@@ -106,7 +106,7 @@ function Home({ related, onOpen }: { related: { jobId?: string; candidateId?: st
           ) : list.data.tickets.length === 0 ? (
             <p className="m-0 text-body text-text-2">None yet. Anything you send appears here.</p>
           ) : (
-            <ul role="list" className="m-0 grid list-none gap-2 p-0">
+            <ul role="list" className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
               {list.data.tickets.map((t) => (
                 <li key={t.id}>
                   <TicketRow ticket={t} onOpen={() => onOpen(t.id)} />

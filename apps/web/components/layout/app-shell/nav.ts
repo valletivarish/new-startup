@@ -55,8 +55,8 @@ export const isAppPath = (pathname: string): boolean => APP_ROOTS.has(pathname.s
 export function routeHeader(pathname: string): { title?: string; breadcrumb?: { label: string; href?: string }[] } {
   if (pathname === '/admin/costs') return { title: 'Costs' };
   if (pathname === '/admin/support') return { title: 'Support inbox' };
-  if (pathname === '/agents') return { title: 'Agents' };
-  if (pathname === '/agents/new') return { breadcrumb: [{ label: 'Agents', href: '/agents' }, { label: 'Set up an agent' }] };
+  if (pathname === '/admin/agents') return { title: 'Agents' };
+  if (pathname === '/admin/agents/new') return { breadcrumb: [{ label: 'Agents', href: '/admin/agents' }, { label: 'Set up an agent' }] };
   return {};
 }
 

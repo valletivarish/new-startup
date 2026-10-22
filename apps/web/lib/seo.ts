@@ -22,7 +22,6 @@ export const PRIVATE_PATHS = [
   '/people',
   '/reports',
   '/settings',
-  '/agents',
   '/admin',
   '/c/',
   '/invitations',

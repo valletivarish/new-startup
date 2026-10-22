@@ -33,7 +33,7 @@ describe('app shell nav', () => {
   });
 
   it('knows which paths live inside the app frame', () => {
-    for (const path of ['/jobs', '/jobs/abc/review', '/people', '/settings/team', '/agents/new', '/admin/costs']) {
+    for (const path of ['/jobs', '/jobs/abc/review', '/people', '/settings/team', '/admin/agents/new', '/admin/costs']) {
       expect(isAppPath(path)).toBe(true);
     }
     for (const path of ['/', '/login', '/privacy', '/c/abc', '/design-system', '/jobsearch']) {
@@ -43,7 +43,7 @@ describe('app shell nav', () => {
 
   it('names the header on routes whose heading needs no data', () => {
     expect(routeHeader('/admin/costs')).toEqual({ title: 'Costs' });
-    expect(routeHeader('/agents/new').breadcrumb?.map((c) => c.label)).toEqual(['Agents', 'Set up an agent']);
+    expect(routeHeader('/admin/agents/new').breadcrumb?.map((c) => c.label)).toEqual(['Agents', 'Set up an agent']);
     expect(routeHeader('/jobs')).toEqual({});
   });
 

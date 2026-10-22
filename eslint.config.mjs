@@ -116,7 +116,7 @@ export default tseslint.config(
   },
   {
     files: [
-      'apps/web/app/agents/\\[id\\]/page.tsx',
+      'apps/web/app/admin/agents/\\[id\\]/page.tsx',
       'apps/web/app/design-system/showcase.tsx',
       'apps/web/app/developers/page.tsx',
       'apps/web/app/reports/page.tsx',

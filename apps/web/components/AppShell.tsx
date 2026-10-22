@@ -121,7 +121,12 @@ export function AppShell({ profile: pageProfile, children, title, breadcrumb, ac
                 {apple ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
-            {permissions?.includes('support.use') ? <HelpButton /> : null}
+            {permissions === undefined ? (
+              // Holds the help button's place until permissions arrive, so the search pill doesn't slide left.
+              <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
+            ) : permissions?.includes('support.use') ? (
+              <HelpButton />
+            ) : null}
             <UserMenu profile={profile} variant="avatar" />
           </header>
 

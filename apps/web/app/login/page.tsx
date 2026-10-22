@@ -11,9 +11,11 @@ import {
   SESSION_ENDED_MESSAGE,
   ensureOrganization,
   me,
+  myOrganizations,
   requestPasswordReset,
   signIn,
   signUp,
+  switchOrganization,
   takeSessionEndedNotice,
 } from '../../lib/api';
 import { safeReturnPath } from '../../lib/auth-redirect';
@@ -123,8 +125,10 @@ function LoginForm() {
         if (!joiningViaInvite) {
           const profile = await me();
           if (!profile.activeOrganization) {
-            const fallback = `${profile.user.name || 'My'}'s company`.slice(0, 100);
-            await ensureOrganization(fallback.length >= 2 ? fallback : 'My company');
+            // Open their first workspace if they have one. With none (new, removed or paused), the app
+            // says so and offers to join or create one, rather than quietly making a company for them.
+            const first = (await myOrganizations()).organizations[0];
+            if (first) await switchOrganization(first.id);
           }
         }
       }

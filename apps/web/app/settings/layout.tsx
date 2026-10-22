@@ -7,7 +7,7 @@
  */
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { House, Lock } from 'lucide-react';
@@ -30,7 +30,6 @@ import { useSettings } from './use-settings';
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const { me, profile, hasOrg, can } = useSettings();
   const pathname = usePathname();
-  const router = useRouter();
   const online = useOnline();
   const loading = useHeldLoading(me.isPending);
   // Sources exists only when a hiring system can be connected on this server (or one already is).
@@ -59,11 +58,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   // Wait for the status before judging /settings/sources, so a deep link doesn't flash "no access".
   const waitingOnSources = current === 'sources' && hasOrg && can('integrations.read') && zoho.isPending;
 
-  // No workspace: /settings/company and the rest have nothing to show; Your account is theirs.
-  const needsAccountPage = Boolean(profile) && !hasOrg && !sections.some((s) => s.slug === current);
-  useEffect(() => {
-    if (needsAccountPage) router.replace('/settings/account');
-  }, [needsAccountPage, router]);
+  // With no workspace the app shell shows the no-workspace screen on every part except Your account.
 
   let body: ReactNode = null;
   if (me.isError) {
@@ -72,7 +67,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       const m = toUserMessage(me.error, 'load your settings');
       body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void me.refetch()} retrying={me.isFetching} />;
     }
-  } else if (!profile || loading || waitingOnSources || current === '' || needsAccountPage) {
+  } else if (!profile || loading || waitingOnSources || current === '') {
     // Bare /settings is redirected to Company (next.config); never judge it "not shared".
     body = <SkeletonCard />;
   } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError && !zoho.data) {
@@ -122,12 +117,12 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
               <Button asChild variant="secondary" size="sm">
                 <Link href="/jobs">
                   <House aria-hidden strokeWidth={1.5} />
-                  Go to Jobs
+                  Join or create one
                 </Link>
               </Button>
             }
           >
-            Open or create one from Jobs. Your account settings are below.
+            Join one you’ve been invited to, or create your own. Your account settings are below.
           </Alert>
         ) : null}
         {profile ? (

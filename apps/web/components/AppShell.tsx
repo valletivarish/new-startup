@@ -26,6 +26,7 @@ import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile
 import { buildNav, isActive, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
+import { NoWorkspace } from '@/components/layout/no-workspace';
 
 const noSubscribe = () => () => {};
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform);
@@ -159,6 +160,11 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
       : undefined;
   // The profile didn't load: the shell says so and offers Try again and Sign out, instead of pulsing placeholders.
   const failed = !profile && me.isError ? { retry: () => void me.refetch() } : undefined;
+  // No workspace open (never had one, removed, or paused): every page leads to the one screen that
+  // says so and offers what to do. Your account stays reachable, it needs no workspace.
+  if (profile && !profile.activeOrganization && !pathname.startsWith('/settings/account')) {
+    return <NoWorkspace profile={profile} />;
+  }
   const section = nav.main.find((item) => isActive(pathname, item.href))?.label;
   const heading = title ?? section;
 

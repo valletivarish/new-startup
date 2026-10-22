@@ -174,12 +174,20 @@ export const updateUser = (input: { name: string }) =>
 export const changePassword = (input: { currentPassword: string; newPassword: string }) =>
   call<unknown>('/api/auth/change-password', { method: 'POST', body: JSON.stringify(input) });
 
+/** Where a person with no workspace lost access (removed, or paused by an admin). */
+export interface LostAccess {
+  organizationName: string;
+  reason: 'removed' | 'suspended';
+}
+
 // Platform surface
 export interface Me {
   user: { id: string; name: string; email: string; emailVerified: boolean };
   activeOrganization: { id: string; role: string; permissions: string[] } | null;
   /** Platform owner (PLATFORM_ADMIN_EMAILS): sees the cross-company cost dashboard. */
   isPlatformAdmin?: boolean;
+  /** Only with no workspace open: the one they lost access to, if any. */
+  lostAccess?: LostAccess | null;
 }
 export const me = () => call<Me>('/backend/auth/me');
 
@@ -192,6 +200,21 @@ export interface OrganizationSummary {
 }
 export const myOrganizations = () =>
   call<{ organizations: OrganizationSummary[] }>('/backend/auth/organizations');
+
+/** An invitation waiting for the signed-in person's own (verified) email. */
+export interface PendingInvitation {
+  id: string;
+  organizationName: string;
+  roleName: string;
+  invitedByName: string;
+  expiresAt: string;
+}
+export const myInvitations = () => call<{ invitations: PendingInvitation[] }>('/backend/auth/my-invitations');
+export const acceptMyInvitation = (id: string) =>
+  call<{ organizationId: string }>(`/backend/auth/my-invitations/${encodeURIComponent(id)}/accept`, {
+    method: 'POST',
+    body: '{}',
+  });
 
 export const switchOrganization = (organizationId: string) =>
   call('/backend/auth/switch-organization', {

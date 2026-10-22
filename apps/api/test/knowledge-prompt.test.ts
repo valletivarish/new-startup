@@ -101,10 +101,10 @@ async function promptOfNextCall(): Promise<string> {
   expect(req.statusCode, req.body).toBe(202);
   const callRequestId = (JSON.parse(req.body) as { id: string }).id;
   await placeTestCall().place({ organizationId: orgId, userId: owner.userId, callRequestId });
-  const [cr] = await superSql<{ status: string; voice_session_id: string }>(sql`
-    select status, voice_session_id from call_requests where id = ${callRequestId}
+  const [cr] = await superSql<{ status: string; voice_session_id: string; reason: string | null }>(sql`
+    select status, voice_session_id, reason from call_requests where id = ${callRequestId}
   `);
-  expect(cr!.status).toBe('placed');
+  expect(cr!.status, JSON.stringify(cr)).toBe('placed');
   const [vs] = await superSql<{ prompt: string }>(sql`
     select provision_snapshot->>'agentPrompt' as prompt from voice_sessions where id = ${cr!.voice_session_id}
   `);
@@ -158,6 +158,18 @@ describe('documents in the call prompt', () => {
     expect(count(prompt, 'JDMARK')).toBe(1);
     // The job description comes before the job's documents.
     expect(prompt.indexOf('JDMARK')).toBeLessThan(prompt.indexOf('JOBMARK'));
+    expect(await warnings()).toEqual([]);
+  });
+
+  it('a job description saved from the dashboard appears once, not as the description and again as an attached file', async () => {
+    const saved = await post(`/jobs/${jobId}/jd/text`, { text: 'SAVEDJD the role plans night shifts for the Pune site.' });
+    expect(saved.statusCode, saved.body).toBe(201);
+    // One test call may run at a time: end the earlier one.
+    await superSql(sql`update voice_sessions set status = 'ended', ended_at = now() where job_id = ${jobId} and status in ('pending', 'active')`);
+    const prompt = await promptOfNextCall();
+    expect(count(prompt, 'SAVEDJD')).toBe(1);
+    // Files HR uploaded themselves still ride along.
+    expect(count(prompt, 'JOBMARK')).toBe(1);
     expect(await warnings()).toEqual([]);
   });
 

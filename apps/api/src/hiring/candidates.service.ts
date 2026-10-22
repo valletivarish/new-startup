@@ -30,6 +30,9 @@ export interface CandidateRow {
   readonly updatedAt: string;
 }
 
+/** Where a candidate came from: the value stored in candidates.source. */
+export type CandidateSource = 'manual' | 'resume' | 'csv' | 'careers_form' | 'link' | 'zoho' | 'api';
+
 export interface CandidatesService {
   list(
     actor: Actor,
@@ -50,6 +53,8 @@ export interface CandidatesService {
       /** Set when consent was recorded; stamps consent_at = now(). */
       consentSource?: 'customer' | 'candidate';
       isTest?: boolean;
+      /** Which entry path this is; without it the dashboard rule applies (resume, else manual). */
+      source?: CandidateSource;
     },
   ): Promise<{ id: string; phone: string; phoneFromResume: boolean }>;
   /**
@@ -68,6 +73,7 @@ export interface CandidatesService {
       resumeText?: string;
       consentSource: 'customer' | 'candidate';
       isTest: boolean;
+      source?: CandidateSource;
     },
   ): Promise<{ id: string; created: boolean }>;
   /**
@@ -154,14 +160,15 @@ function toCandidate(r: CandidateRecord): CandidateRow {
 function resolveCreateFields(input: {
   phone?: string;
   resumeText?: string;
-}): { phone: string; source: 'manual' | 'resume'; phoneFromResume: boolean } {
+  source?: CandidateSource;
+}): { phone: string; source: CandidateSource; phoneFromResume: boolean } {
   const hasResume = input.resumeText !== undefined && input.resumeText.trim() !== '';
   const provided = input.phone?.trim() ?? '';
 
   if (provided) {
     return {
       phone: provided,
-      source: hasResume ? 'resume' : 'manual',
+      source: input.source ?? (hasResume ? 'resume' : 'manual'),
       phoneFromResume: false,
     };
   }
@@ -170,7 +177,7 @@ function resolveCreateFields(input: {
     const extracted = extractPhonesFromText(input.resumeText!);
     const phone = extracted[0];
     if (phone) {
-      return { phone, source: 'resume', phoneFromResume: true };
+      return { phone, source: input.source ?? 'resume', phoneFromResume: true };
     }
   }
 
@@ -499,7 +506,7 @@ export function createCandidatesService(database: Database): CandidatesService {
                   ${actor.organizationId}, ${jobId}, ${row.fullName},
                   ${row.phone}, ${row.countryCode},
                   ${row.email ?? null}, null,
-                  'manual', 'new'
+                  'csv', 'new'
                 )
                 returning id
               `);

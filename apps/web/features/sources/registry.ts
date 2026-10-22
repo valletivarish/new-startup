@@ -30,7 +30,7 @@ export const sourcePanels: Record<string, SourcePanel> = {
   resume: () => import('./panels/add-person'),
   csv: () => import('./panels/import-csv'),
   link: () => import('./panels/ask-link'),
-  embed: () => import('./panels/elsewhere').then((m) => ({ default: m.CareersPanel })),
+  careers_form: () => import('./panels/elsewhere').then((m) => ({ default: m.CareersPanel })),
   zoho: () => import('./panels/elsewhere').then((m) => ({ default: m.ZohoPanel })),
   api: () => import('./panels/elsewhere').then((m) => ({ default: m.ApiPanel })),
 };

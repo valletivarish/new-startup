@@ -27,6 +27,8 @@ export interface HiringPerson {
   /** Why the latest call didn't connect, when the backend says. */
   failureReason?: string | null;
   phone?: string | null;
+  /** candidates.source: where they came from. */
+  source?: string | null;
 }
 
 /** Where a job's people stand, by Home's queues. "Not moving forward" counts only toward the total. */
@@ -166,6 +168,7 @@ export async function fetchHiringPeople(q?: string): Promise<HiringPeopleSnapsho
         callStatus: row.callStatus ?? 'not_called',
         failureReason: row.failureReason ?? null,
         phone: row.candidate.phone ?? null,
+        source: row.candidate.source ?? null,
       });
     }
   }

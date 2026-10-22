@@ -197,6 +197,7 @@ export function createCandidateLinksService(deps: {
                 ...(link.email ? { email: link.email } : {}),
                 consentSource: 'candidate',
                 isTest: link.is_test,
+                source: 'link',
               })
             ).id;
           } catch (error) {

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql, withoutTenantContext } from '@platform/db';
 
+import { runSourceBackfill } from './setup/source-backfill.js';
 import { superDatabase } from './setup/fixtures.js';
 import {
   createOrganization,
@@ -70,8 +71,8 @@ const panel = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', job: string, cookie:
 const priya = { fullName: 'Priya Sharma', phone: '+91 90000 00101', email: 'priya@example.test', consent: true };
 
 const candidatesOn = (job: string) =>
-  superSql<{ id: string; phone: string; consent_source: string | null; consent_at: string | null }>(sql`
-    select id, phone, consent_source, consent_at from candidates where job_id = ${job}`);
+  superSql<{ id: string; phone: string; consent_source: string | null; consent_at: string | null; source: string }>(sql`
+    select id, phone, consent_source, consent_at, source from candidates where job_id = ${job}`);
 const requestsOn = (job: string) =>
   superSql<{ source: string; status: string; created_by_key_id: string | null }>(sql`
     select source, status, created_by_key_id from call_requests where job_id = ${job}`);
@@ -236,8 +237,12 @@ describe('careers-page form: applying', () => {
     // Only when the call comes: never a score, fit or result.
     expect(JSON.parse(res.body)).toEqual({ callAfter: NINE_AM });
     const [c] = await candidatesOn(jobId);
-    expect(c).toMatchObject({ phone: '9000000101', consent_source: 'candidate' });
+    expect(c).toMatchObject({ phone: '9000000101', consent_source: 'candidate', source: 'careers_form' });
     expect(c!.consent_at).not.toBeNull();
+    // An older row stored as manual is relabelled by the backfill: embed call + candidate consent.
+    await superSql(sql`update candidates set source = 'manual' where id = ${c!.id}`);
+    await runSourceBackfill();
+    expect((await candidatesOn(jobId))[0]!.source).toBe('careers_form');
     expect(await requestsOn(jobId)).toEqual([{ source: 'embed', status: 'queued', created_by_key_id: pubId }]);
     expect(await candidatesOn(otherJobId)).toHaveLength(0);
   });

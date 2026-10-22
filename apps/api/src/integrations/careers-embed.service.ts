@@ -324,6 +324,7 @@ export function createCareersEmbedService(deps: {
             ...(input.email ? { email: input.email } : {}),
             consentSource: 'candidate',
             isTest: form.isTest,
+            source: 'careers_form',
           })
         ).id;
       } catch (error) {

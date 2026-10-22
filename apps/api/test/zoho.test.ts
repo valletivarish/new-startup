@@ -227,6 +227,9 @@ describe('Zoho Recruit connector', () => {
     const [count] = await superSql<{ n: number }>(sql`
       select count(*)::int as n from candidates where job_id = ${orgA.jobId} and external_id like 'zoho:%' and consent_source = 'customer'`);
     expect(count!.n).toBe(450);
+    const [tagged] = await superSql<{ n: number }>(sql`
+      select count(*)::int as n from candidates where job_id = ${orgA.jobId} and external_id like 'zoho:%' and source = 'zoho'`);
+    expect(tagged!.n).toBe(450);
     // Never deeper than page 3 (the stuck second), back to page 1 after.
     expect(Math.max(...fake.applicationReads.map((r) => r.page))).toBeLessThanOrEqual(3);
     // The equal-timestamp branch really ran: pages 2 and 3 inside the one second.

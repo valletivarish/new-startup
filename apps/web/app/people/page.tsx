@@ -24,6 +24,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows, useHeldLoading } from '@/components/ui/skeleton';
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
 import { ApiClientError, type Job } from '@/lib/api';
+import { sourceTag } from '@/features/sources';
 import { loginPathForReturn } from '@/lib/auth-redirect';
 import { toUserMessage } from '@/lib/errors';
 import { formatPhone } from '@/lib/format';
@@ -393,7 +394,9 @@ function People({
                 avatar={<UserInitials name={row.fullName} />}
                 title={row.fullName}
                 // Without permission to see numbers, the API leaves them out: say nothing rather than "none".
-                meta={showPhone ? formatPhone(row.phone) || 'No mobile number' : undefined}
+                meta={[showPhone ? formatPhone(row.phone) || 'No mobile number' : null, sourceTag(row.source)]
+                  .filter(Boolean)
+                  .join(' · ')}
                 href={personHref(row)}
               />
               {oneJob ? null : (

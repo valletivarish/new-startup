@@ -24,7 +24,7 @@ describe('sources', () => {
     expect(sourceTag('manual')).toBe('Typed in');
     expect(sourceTag('resume')).toBe('Resume');
     expect(sourceTag('csv')).toBe('CSV');
-    expect(sourceTag('embed')).toBe('Careers page');
+    expect(sourceTag('careers_form')).toBe('Careers page');
     expect(sourceTag('zoho')).toBe('Zoho Recruit');
     expect(sourceTag('api')).toBe('API');
     expect(sourceTag('link')).toBe('Link');

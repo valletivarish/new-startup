@@ -37,7 +37,7 @@ Languages: English (en-IN) and Hindi incl. Hinglish. Hiring use case only.
    `GET /internal/voice/calls/:callSid` (shared secret, docker network only).
 5. Pipeline: Exotel 8 kHz → Silero VAD → Deepgram → Gemini (streamed) → TTS (streamed) → Exotel.
    Agent speaks first; interruptions cut playback; 7 s silence → one re-prompt, two → polite end;
-   one tool `end_call(reason)`; hard cap 8 minutes (`VOICE_MAX_CALL_SECONDS`).
+   one tool `end_call(reason)`; hard cap 6 minutes (`VOICE_MAX_CALL_SECONDS`, also applied to the ElevenLabs baseline).
 6. On end, `apps/voice` posts transcript, usage (call/STT seconds, LLM tokens, TTS characters),
    response-time p50/p90 and interruption count to `POST /internal/voice/calls/:callSid/result`
    (retried with backoff, spooled to disk until accepted).

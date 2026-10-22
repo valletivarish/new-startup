@@ -203,7 +203,7 @@ GOODBYE_SILENT = {
 }
 GOODBYE_TIME = {
     "en": "We're out of time for this call. Thank you for your answers. The hiring team will review them and get back to you. Goodbye.",
-    "hi": "आज के लिए हमारा समय पूरा हुआ। आपके जवाबों के लिए धन्यवाद।",
+    "hi": "इस कॉल का समय पूरा हो गया है। आपके जवाबों के लिए धन्यवाद। हायरिंग टीम इन्हें देखेगी और आपसे संपर्क करेगी।",
 }
 
 END_CALL = FunctionSchema(
@@ -439,7 +439,7 @@ async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dic
         await worker.cancel()
 
     async def time_limit():
-        await asyncio.sleep(int(plan.get("maxCallSeconds", 480)))
+        await asyncio.sleep(int(plan.get("maxCallSeconds", 360)))
         outcome["reason"] = "max_duration"
         await worker.queue_frames([TTSSpeakFrame(GOODBYE_TIME.get(lang, GOODBYE_TIME["en"])), EndFrame()])
 

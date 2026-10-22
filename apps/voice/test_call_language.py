@@ -49,7 +49,16 @@ def test_stt_routing():
     assert stt._get_language_codes() == ["ml-IN"]
 
 
+def test_time_up_line_means_the_same_in_hindi_and_the_cap_is_six_minutes():
+    hi = bot.GOODBYE_TIME["hi"]
+    assert "इस कॉल का समय पूरा हो गया" in hi and "टीम" in hi  # this call's time is up; the team will review
+    assert "आज के लिए" not in hi  # the old "our time for today is over"
+    import inspect
+    assert 'plan.get("maxCallSeconds", 360)' in inspect.getsource(bot.run_call)
+
+
 if __name__ == "__main__":
+    test_time_up_line_means_the_same_in_hindi_and_the_cap_is_six_minutes()
     test_language_rule_comes_first()
     test_end_call_waits_for_every_question()
     test_stt_routing()

@@ -231,6 +231,12 @@ const EnvSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  /** Real calls only go out 9 am - 8 pm IST (Privacy and Terms say so). Off only in tests, which run at any hour. */
+  CALLING_HOURS_ENFORCED: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
+
   /** Own voice loop (apps/voice). Off = every job uses the ElevenLabs agent. */
   VOICE_OWN_LOOP_ENABLED: z
     .string()

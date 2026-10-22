@@ -7,6 +7,7 @@ backoff, then spools to disk; `flush_spool` re-sends spooled results.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 from pathlib import Path
@@ -33,38 +34,62 @@ async def fetch_plan(call_id: str) -> dict | None:
     return res.json()
 
 
-async def _post(call_id: str, result: dict) -> bool:
+ROUTES = {"result": "result", "recording": "recording"}
+
+
+async def _post_json(call_id: str, body: dict, kind: str) -> bool:
+    """POST one of a call's deliveries; True when the API took it (or will never want it)."""
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=60) as client:
             res = await client.post(
-                f"{API_URL}/internal/voice/calls/{call_id}/result", headers=_headers(), json=result
+                f"{API_URL}/internal/voice/calls/{call_id}/{ROUTES[kind]}", headers=_headers(), json=body
             )
         if res.status_code == 404:
-            logger.warning(f"result for {call_id} rejected (404); dropping")
+            logger.warning(f"{kind} for {call_id} rejected (404); dropping")
+            return True
+        if res.status_code == 422 and kind == "recording":
+            # Wrong type or too big for this call: sending it again will not change that.
+            logger.warning(f"recording for {call_id} refused (422); dropping")
             return True
         return res.is_success
     except httpx.HTTPError as err:
-        logger.warning(f"result post failed for {call_id}: {err}")
+        logger.warning(f"{kind} post failed for {call_id}: {err}")
         return False
 
 
-async def deliver_result(call_id: str, result: dict, attempts: int = 4) -> None:
+async def _post(call_id: str, result: dict) -> bool:
+    return await _post_json(call_id, result, "result")
+
+
+async def _deliver(call_id: str, body: dict, kind: str, spool_name: str, attempts: int) -> None:
     for attempt in range(attempts):
-        if await _post(call_id, result):
+        if await _post_json(call_id, body, kind):
             return
         await asyncio.sleep(2**attempt)
     SPOOL.mkdir(parents=True, exist_ok=True)
-    (SPOOL / f"{call_id}.json").write_text(json.dumps(result))
-    logger.error(f"result for {call_id} spooled after {attempts} failed attempts")
+    (SPOOL / spool_name).write_text(json.dumps(body))
+    logger.error(f"{kind} for {call_id} spooled after {attempts} failed attempts")
+
+
+async def deliver_result(call_id: str, result: dict, attempts: int = 4) -> None:
+    await _deliver(call_id, result, "result", f"{call_id}.json", attempts)
+
+
+async def deliver_recording(call_id: str, audio: bytes, content_type: str, attempts: int = 3) -> None:
+    """Upload the call's audio after its result. A recording is never worth losing the call over."""
+    body = {"contentType": content_type, "audioBase64": base64.b64encode(audio).decode("ascii")}
+    await _deliver(call_id, body, "recording", f"{call_id}.rec.json", attempts)
 
 
 async def flush_spool() -> int:
-    """Re-send spooled results; returns how many were delivered."""
+    """Re-send spooled results and recordings; returns how many were delivered."""
     if not SPOOL.exists():
         return 0
     delivered = 0
     for path in sorted(SPOOL.glob("*.json")):
-        if await _post(path.stem, json.loads(path.read_text())):
+        recording = path.name.endswith(".rec.json")
+        call_id = path.name.removesuffix(".rec.json" if recording else ".json")
+        if await _post_json(call_id, json.loads(path.read_text()), "recording" if recording else "result"):
             path.unlink(missing_ok=True)
             delivered += 1
     return delivered

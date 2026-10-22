@@ -1,0 +1,8 @@
+{
+  "/icon.svg/route": "app/icon.svg/route.js",
+  "/reports/page": "app/reports/page.js",
+  "/admin/costs/page": "app/admin/costs/page.js",
+  "/people/page": "app/people/page.js",
+  "/settings/team/page": "app/settings/team/page.js",
+  "/people/[id]/page": "app/people/[id]/page.js"
+}

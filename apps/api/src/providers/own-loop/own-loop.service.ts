@@ -116,7 +116,7 @@ export function createOwnLoopService(
   /** Call ended: emits the client webhook event. Must not throw. */
   onCallEnded: (organizationId: string, voiceSessionId: string) => Promise<void> = async () => {},
   testLine: TestLine | null = null,
-  recordings: Pick<RecordingStore, 'enabled' | 'save'> | null = null,
+  recordings: Pick<RecordingStore, 'enabled' | 'accepts' | 'save'> | null = null,
 ): OwnLoopService {
   async function lookup(callId: string): Promise<SessionRow | null> {
     if (!callId.trim()) return null;
@@ -229,11 +229,11 @@ export function createOwnLoopService(
       const row = await lookup(callId);
       if (!row) throw ApiError.notFound('Call');
       if (!recordings?.enabled) return;
-      try {
-        await recordings.save({ organizationId: row.organization_id, voiceSessionId: row.id }, audio);
-      } catch {
-        throw ApiError.validation([{ field: 'audio', message: 'The recording could not be stored.' }]);
+      // Wrong kind or size is the caller's to fix (422); a storage failure propagates as a 5xx so apps/voice retries.
+      if (!recordings.accepts(audio)) {
+        throw ApiError.validation([{ field: 'audioBase64', message: 'Not an audio file a call this long can produce.' }]);
       }
+      await recordings.save({ organizationId: row.organization_id, voiceSessionId: row.id }, audio);
     },
 
     async placeTestCall(actor, { jobId, candidateId }) {

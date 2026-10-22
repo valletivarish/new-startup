@@ -29,6 +29,8 @@ export const maxRecordingBytes = (maxCallSeconds: number): number => (maxCallSec
 
 export interface RecordingStore {
   readonly enabled: boolean;
+  /** Whether this audio is the kind and size a call of this length can produce. */
+  accepts(audio: { body: Buffer; contentType: string }): boolean;
   /** Store the audio for the session `voiceSessionId` of `organizationId`; replaces an earlier one. */
   save(
     target: { organizationId: string; voiceSessionId: string },
@@ -73,11 +75,13 @@ export function createRecordingStore(
   return {
     enabled: env.VOICE_RECORDING_ENABLED,
 
+    accepts: ({ body, contentType }) =>
+      (RECORDING_TYPES as readonly string[]).includes(contentType) &&
+      body.length > 0 &&
+      body.length <= maxRecordingBytes(env.VOICE_MAX_CALL_SECONDS),
+
     async save({ organizationId, voiceSessionId }, { body, contentType }) {
-      if (!(RECORDING_TYPES as readonly string[]).includes(contentType)) throw new Error('recording: unsupported type');
-      if (body.length === 0 || body.length > maxRecordingBytes(env.VOICE_MAX_CALL_SECONDS)) {
-        throw new Error('recording: size out of range');
-      }
+      if (!this.accepts({ body, contentType })) throw new Error('recording: unsupported audio');
       const key = `recordings/${voiceSessionId}.${EXTENSION[contentType]}`;
       await storage.put({ organizationId, key, contentType, body });
       await asOrg(organizationId, SYSTEM_ACTOR_ID, (tx) =>

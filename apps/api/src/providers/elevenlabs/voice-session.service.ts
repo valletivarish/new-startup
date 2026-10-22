@@ -43,6 +43,8 @@ import type {
 import { toE164Phone } from './phone-e164.js';
 import { assertWithinLimits, assertWithinTestLimits } from '../../integrations/call-limits.js';
 import { buildVoiceProvisionConfig } from './provision-config.js';
+import { referenceDocumentsBlock } from '../../hiring/guardrails.js';
+import { JOB_PURPOSE_BLOCKED_MESSAGE } from '../../hiring/job-purpose.js';
 import { buildVoiceProvisionSnapshot } from './provision-snapshot.js';
 import type { CostService } from '../../costs/costs.service.js';
 import type { ExotelClient } from '../exotel/exotel.js';
@@ -1147,11 +1149,15 @@ export function createVoiceSessionService(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) =>
-          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string; tts_model: string }>(sql`
-            select voice_engine, voice_persona, tts_model from jobs
+          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string; tts_model: string; purpose_check: string | null }>(sql`
+            select voice_engine, voice_persona, tts_model, purpose_check from jobs
             where id = ${jobId} and organization_id = ${actor.organizationId}
           `),
       );
+      // A job flagged as not a hiring role (hiring/job-purpose.ts) never places a real candidate call.
+      if (!isTest && engineRows[0]?.purpose_check === 'flagged') {
+        throw new ApiError('forbidden', JOB_PURPOSE_BLOCKED_MESSAGE, undefined, { reason: 'job_purpose' });
+      }
       const jobEngine = engineRows[0]?.voice_engine;
       // Test calls always run on the own loop: the job's own-loop engine, else Google.
       const engine: VoiceEngine = isTest
@@ -1224,7 +1230,7 @@ export function createVoiceSessionService(
           knowledgeSnapshot: plan.knowledgeSnapshot ?? null,
           // No provider knowledge base here: the reference text rides in the prompt.
           agentPrompt: plan.knowledgeSnapshot
-            ? `${plan.provisionFields.agentPrompt}\n\n## Reference documents\n${plan.knowledgeSnapshot.content.slice(0, 20_000)}`
+            ? `${plan.provisionFields.agentPrompt}\n\n${referenceDocumentsBlock(plan.knowledgeSnapshot.content)}`
             : plan.provisionFields.agentPrompt,
           firstMessage,
           ...(firstMessageLocalized ? { firstMessageLocalized } : {}),

@@ -55,6 +55,8 @@ export const jobs = pgTable(
       .default([]),
     /** Null = no requirements set, so calls get no fit (migration 0035). */
     requirements: jsonb('requirements').$type<JobRequirementsRecord>(),
+    /** 'ok' | 'flagged' (not a hiring role, so no real calls); null = not checked (migration 0040). */
+    purposeCheck: text('purpose_check'),
     /** en | hi | bn | mr | te | ta | gu | ur | kn | ml | pa (migration 0033) — drives call language when job screening is set. */
     screeningLanguage: text('screening_language').notNull().default('en'),
     /** Voice engine arm for this job's calls (migration 0031). */

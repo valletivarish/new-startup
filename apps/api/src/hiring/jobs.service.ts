@@ -171,6 +171,8 @@ export interface JobsService {
   getRequirements(actor: Actor, jobId: string): Promise<JobRequirements | null>;
   /** null clears them (calls stop getting a fit). */
   setRequirements(actor: Actor, jobId: string, requirements: JobRequirements | null): Promise<void>;
+  /** Result of the "is this a hiring role" check (hiring/job-purpose.ts); 'flagged' blocks real calls. */
+  setPurposeCheck(actor: Actor, jobId: string, check: 'ok' | 'flagged'): Promise<void>;
   /** One row of listCandidates; 404 when the candidate is not on this job. */
   getJobCandidate(
     actor: Actor,
@@ -1006,6 +1008,19 @@ export function createJobsService(database: Database): JobsService {
         async (tx) => loadJob(tx, actor, jobId),
       );
       return parseStoredRequirements(job.requirements);
+    },
+
+    async setPurposeCheck(actor, jobId, check) {
+      await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => {
+          await tx.execute(sql`
+            update jobs set purpose_check = ${check}
+            where id = ${jobId} and organization_id = ${actor.organizationId}
+          `);
+        },
+      );
     },
 
     async setRequirements(actor, jobId, requirements) {

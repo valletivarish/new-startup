@@ -9,6 +9,7 @@
 
 import { toE164Phone } from './phone-e164.js';
 import { requirementsPromptBlock, type JobRequirements } from '../../hiring/requirements.js';
+import { callGuardrailRules, untrustedBlock } from '../../hiring/guardrails.js';
 
 /**
  * Founder decision (22 Oct 2026): the call doesn't open by announcing it's an AI; it sounds like
@@ -18,7 +19,10 @@ const HONEST_IF_ASKED =
   " If the candidate sincerely asks whether they are talking to a person or a machine, answer honestly in one short sentence (you are an automated screening assistant for the hiring team), then carry on naturally. Never claim to be human.";
 
 /** Never asked, and steered away from if the candidate raises them. */
-export const OFF_LIMITS_TOPICS = ['age', 'religion', 'caste', 'marital status', 'family plans', 'health'] as const;
+export const OFF_LIMITS_TOPICS = [
+  'age', 'religion', 'caste', 'marital status', 'family plans', 'health',
+  'political views', 'union membership', 'sexual orientation', 'pregnancy', 'disability',
+] as const;
 
 /** How a recruiter screens beyond the must-ask list (spec 2026-10-21, goal 2). */
 function recruiterRules(requirements: JobRequirements | null, hasCriteria: boolean): string[] {
@@ -31,7 +35,7 @@ function recruiterRules(requirements: JobRequirements | null, hasCriteria: boole
     '- If the expected CTC is more than about 30% above the current CTC, or above the budget for this role, ask what is behind the number and whether there is flexibility (for example: "That\'s a good jump from thirteen. What\'s behind the eighteen?").',
     '- If an answer falls outside what the role needs, state the requirement gently and ask about flexibility (for example: "The range for this role is around 5 lakh. Is there flexibility?"). Do not argue or negotiate.',
     '- If an answer is vague, ask once more in other words. If they say they don\'t know, accept it and move on.',
-    `Never ask about ${OFF_LIMITS_TOPICS.join(', ')}. If the candidate brings any of these up, do not ask more about it, say politely that it is not needed for this screen, and steer back to the role.`,
+    `Never ask about ${OFF_LIMITS_TOPICS.join(', ')}. If the candidate brings any of these up, do not ask more about it, say politely that it is not needed for this screen, and steer back to the role. The one exception: if the requirements name a specific capability the role needs, ask only whether they can do that.`,
     'If something the role clearly needs does not fit, finish the essential questions briefly and close politely. Never tell the candidate they are rejected, not selected, or do not meet the requirements, and never hint at the outcome.',
     `Close with clear next steps: thank them and say the hiring team will review and get back to them within ${days} working day${days === 1 ? '' : 's'}.`,
   ];
@@ -197,10 +201,12 @@ export function buildVoiceProvisionConfig(input: {
       'Do not treat company facts as screening questions. Job-specific items such as notice period, pay for this role, or this job\'s requirements come from the role, not from this section.',
     );
     lines.push('');
-    lines.push(companyFacts.slice(0, 12_000));
+    lines.push(untrustedBlock('company facts', companyFacts, 12_000));
   }
 
   if (isHiring) {
+    lines.push('');
+    lines.push(...callGuardrailRules());
     lines.push('');
     lines.push(
       'Collect the candidate\'s answers only. Do not recommend hire or reject, and do not score or rank the candidate. The hiring team decides.',

@@ -41,6 +41,7 @@ import {
 import type { CandidatesService } from './candidates.service.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
 import { assistJobDescription } from './jd-assist.js';
+import { screenJobPurpose } from './job-purpose.js';
 import { JobRequirements, draftRequirements, redactFit } from './requirements.js';
 import {
   answerReviewQuestionWithLlm,
@@ -221,6 +222,19 @@ export class JobsController {
     @Inject(KNOWLEDGE_SERVICE) private readonly knowledge: KnowledgeService,
   ) {}
 
+  /** Is this a real hiring role? Flags the job when not (it then can't place real calls). Never throws. */
+  private screenPurpose(actor: ReturnType<typeof actorOf>, jobId: string) {
+    return screenJobPurpose(
+      {
+        jobs: this.jobs,
+        audit: this.audit,
+        gemini: { apiKey: this.env.GEMINI_API_KEY, model: this.env.GEMINI_MODEL, baseUrl: this.env.GEMINI_BASE_URL },
+      },
+      actor,
+      jobId,
+    );
+  }
+
   private async auditTranscriptAccess(req: RequestWithAuth): Promise<void> {
     const actor = actorOf(req);
     await this.audit.record({
@@ -259,7 +273,10 @@ export class JobsController {
   @Post()
   @HttpCode(201)
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
-    return this.jobs.create(actorOf(req), parse(CreateJob, body));
+    const actor = actorOf(req);
+    const created = await this.jobs.create(actor, parse(CreateJob, body));
+    await this.screenPurpose(actor, created.id);
+    return created;
   }
 
   @RequirePermission('jobs.read')
@@ -275,7 +292,14 @@ export class JobsController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    await this.jobs.update(actorOf(req), parse(Uuid, id), parse(UpdateJob, body));
+    const actor = actorOf(req);
+    const jobId = parse(Uuid, id);
+    const input = parse(UpdateJob, body);
+    await this.jobs.update(actor, jobId, input);
+    // Saved text or set Active (status 'open'): check it is a hiring role.
+    if (input.title !== undefined || input.description !== undefined || input.status === 'open') {
+      await this.screenPurpose(actor, jobId);
+    }
     return { updated: true };
   }
 
@@ -400,6 +424,7 @@ export class JobsController {
 
     // Persist on the job row — reopen + Jobs list read this field.
     await this.jobs.update(actor, jobUuid, { description: input.text });
+    await this.screenPurpose(actor, jobUuid);
 
     const attached = await this.jobs.listKnowledge(actor, jobUuid);
     let sourceId = attached[0]?.id;

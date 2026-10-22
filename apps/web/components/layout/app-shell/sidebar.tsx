@@ -2,14 +2,17 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from 'react';
-import { Pin, PanelLeftClose, PanelLeftOpen, Sparkle } from 'lucide-react';
-import type { Me } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { Pin, PanelLeftClose, PanelLeftOpen, Sparkle, X } from 'lucide-react';
+import { members as fetchMembers, type Me } from '@/lib/api';
+import { teamKeys } from '@/components/settings/access';
 import { cn } from '@/lib/utils';
 import { BrandLink } from '@/components/brand/logo-mark';
 import { buttonVariants } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { UserMenu, WorkspaceSwitcher } from './account';
+import { readDismissed, showInviteCard, writeDismissed } from './invite-card-state';
 import { gate, isActive, type NavItem } from './nav';
 import { NavIcon } from './nav-icons';
 import { PLACEHOLDER, RAIL } from './parts';
@@ -153,14 +156,31 @@ const LABEL = cn(
 const CLOSE_MS = 240;
 
 /** D2's bottom card. Leaves short screens (under 800px tall) to the nav, and the rail. */
-function InviteCard({ contactLabel }: { contactLabel: string }) {
+function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: string }) {
+  // Only someone alone in the workspace needs the nudge; it also goes away when dismissed (kept per person, per browser).
+  const team = useQuery({ queryKey: teamKeys.members, queryFn: fetchMembers });
+  const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
+  useEffect(() => setDismissed(readDismissed(userId)), [userId]);
+  if (!showInviteCard({ memberCount: team.data?.members.length, dismissed })) return null;
   return (
     <div
       className={cn(
-        'rounded-card-sm border border-border bg-canvas p-4 shadow-xs [@media(max-height:50rem)]:hidden',
+        'relative rounded-card-sm border border-border bg-canvas p-4 shadow-xs [@media(max-height:50rem)]:hidden',
         RAIL.hidden,
       )}
     >
+      <IconButton
+        label="Hide this"
+        variant="quiet"
+        size="sm"
+        className="absolute right-1.5 top-1.5"
+        onClick={() => {
+          writeDismissed(userId);
+          setDismissed(true);
+        }}
+      >
+        <X aria-hidden strokeWidth={1.5} />
+      </IconButton>
       <span aria-hidden className="grid size-8 place-items-center rounded-xs bg-primary text-primary-foreground">
         <Sparkle fill="currentColor" strokeWidth={1.5} className="size-4" />
       </span>
@@ -320,7 +340,7 @@ export function Sidebar({
             </nav>
 
             <div className="mt-3 flex shrink-0 flex-col gap-2">
-              {permissions?.includes('users.invite') ? <InviteCard contactLabel={contactLabel} /> : null}
+              {permissions?.includes('users.invite') ? <InviteCard contactLabel={contactLabel} userId={profile?.user.id ?? ''} /> : null}
               <UserMenu profile={profile} variant="row" rail={rail && !peeking} />
             </div>
           </div>

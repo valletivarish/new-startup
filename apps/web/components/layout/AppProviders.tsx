@@ -6,7 +6,7 @@ import { CommandMenu } from '@/components/layout/CommandMenu';
 import { MovedNote } from '@/components/layout/moved-note';
 import { OfflineBanner } from '@/components/ui/offline-banner';
 import { Toaster } from '@/components/ui/toaster';
-import { isRetryable } from '@/lib/errors';
+import { queryRetry, queryRetryDelay } from '@/lib/query-retry';
 import { useOnline } from '@/lib/use-online';
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -17,9 +17,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
           queries: {
             staleTime: 30_000,
             refetchOnWindowFocus: false,
-            // Up to 2 retries with backoff for no-connection and 5xx; a 4xx won't change by asking again.
+            // One quick retry for no-connection and 5xx so an error shows fast; never for a 4xx.
             // Offline, queries pause (networkMode 'online') and refetch on reconnect.
-            retry: (failureCount, error) => failureCount < 2 && isRetryable(error),
+            retry: queryRetry,
+            retryDelay: queryRetryDelay,
           },
         },
       }),

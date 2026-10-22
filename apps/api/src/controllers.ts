@@ -610,21 +610,31 @@ export class CatalogueController {
           select e.id, e.actor_user_id, e.event_type, e.resource_type, e.resource_id,
                  e.metadata, e.created_at::text,
                  coalesce(nullif(u.name, ''), u.email) as actor_name,
-                 case
-                   when e.resource_type = 'candidate' then c.full_name
-                   else null
-                 end as subject_name,
+                 c.full_name as subject_name,
                  coalesce(j.title, j2.title) as job_title
           from audit_events e
           left join users u on u.id = e.actor_user_id
+          -- Page-visit rows keep the address they were opened from, so the record is read from it.
+          left join lateral (
+            select
+              coalesce(
+                case when e.resource_type = 'candidate' then e.resource_id end,
+                e.metadata->>'candidateId',
+                substring(e.metadata->>'url' from '/candidates/([0-9a-fA-F-]{36})')
+              ) as candidate_ref,
+              coalesce(
+                e.metadata->>'jobId',
+                substring(e.metadata->>'url' from '/jobs/([0-9a-fA-F-]{36})'),
+                substring(e.metadata->>'url' from '[?&]jobId=([0-9a-fA-F-]{36})')
+              ) as job_ref
+          ) ref on true
           left join candidates c
-            on e.resource_type = 'candidate'
-           and e.resource_id ~ '^[0-9a-fA-F-]{36}$'
-           and c.id = e.resource_id::uuid
+            on ref.candidate_ref ~ '^[0-9a-fA-F-]{36}$'
+           and c.id = ref.candidate_ref::uuid
            and c.organization_id = ${actor.organizationId}
           left join jobs j
-            on (e.metadata->>'jobId') ~ '^[0-9a-fA-F-]{36}$'
-           and j.id = (e.metadata->>'jobId')::uuid
+            on ref.job_ref ~ '^[0-9a-fA-F-]{36}$'
+           and j.id = ref.job_ref::uuid
            and j.organization_id = ${actor.organizationId}
           left join jobs j2
             on j2.id = c.job_id

@@ -26,7 +26,11 @@ export function Thread({
   const end = useRef<HTMLLIElement>(null);
   const last = messages[messages.length - 1]?.id;
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    // Scroll the thread's own scroll box to its end. scrollIntoView would also move the page
+    // (and every ancestor) when a conversation is opened.
+    let box = end.current?.parentElement ?? null;
+    while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
   }, [last]);
 
   return (

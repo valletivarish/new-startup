@@ -22,6 +22,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows, useHeldLoading } from '@/components/ui/skeleton';
 import { ListRow, ListRows } from '@/components/ui/strip';
 import { accessName } from './access';
+import { groupRepeats } from './activity-group';
 import { SectionHead } from './sections';
 
 type AuditFilter = 'all' | 'stage' | 'access';
@@ -127,6 +128,12 @@ function summarizeAudit(ev: AuditEventRow): string {
   if (ev.eventType === 'authz.sensitive_access') {
     const permission = str(meta.permission);
     base = (permission && OPENED[permission]) || 'Opened a restricted record';
+    // A list has no single record: say which list instead of a bare "Opened contact details".
+    const path = str(meta.url)?.split('?')[0] ?? '';
+    if (permission === 'candidates.read_pii' && !who) {
+      if (path.startsWith('/people')) base = 'Opened the people list with contact details';
+      else if (/^\/candidates\/?$/.test(path)) base = 'Opened a job’s candidates with contact details';
+    }
   } else {
     // Last resort: the event's own words, without the dotted namespace.
     base =
@@ -194,7 +201,7 @@ export function ActivityLog() {
   }, [load]);
 
   const visible = useMemo(
-    () => (filter === 'all' ? events.filter((ev) => CHANGES.has(ev.eventType)) : events),
+    () => groupRepeats(filter === 'all' ? events.filter((ev) => CHANGES.has(ev.eventType)) : events, summarizeAudit),
     [events, filter],
   );
 
@@ -284,13 +291,18 @@ export function ActivityLog() {
   } else {
     body = (
       <ListRows aria-label="Activity">
-        {visible.map((ev) => (
+        {visible.map(({ event: ev, count, firstAt }) => (
           <ListRow key={ev.id} reflow={false} className="grid-cols-[auto_minmax(0,1fr)]">
             <UserInitials name={ev.actorName} />
             <div className="min-w-0 py-1">
-              <p className="m-0 break-words text-text">{summarizeAudit(ev)}</p>
+              <p className="m-0 break-words text-text">
+                {summarizeAudit(ev)}
+                {count > 1 ? <span className="text-text-3"> · {count} times</span> : null}
+              </p>
               <p className="m-0 mt-0.5 text-meta tabular-nums text-text-3">
-                {[ev.actorName?.trim(), formatWhen(ev.createdAt)].filter(Boolean).join(' · ')}
+                {[ev.actorName?.trim(), formatWhen(firstAt) === formatWhen(ev.createdAt) ? formatWhen(ev.createdAt) : `${formatWhen(firstAt)} to ${formatWhen(ev.createdAt)}`]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             </div>
           </ListRow>

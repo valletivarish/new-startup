@@ -31,7 +31,8 @@ import { toUserMessage } from '@/lib/errors';
 import { useMe } from '@/lib/use-me';
 
 const CARD = 'rounded-card border border-border bg-canvas p-5 sm:p-6';
-const TABLE_WRAP = 'mt-4 overflow-x-auto';
+// Scrolls sideways when a table is wider than the screen; it runs to the card's edge so the cut-off reads as scrolling.
+const TABLE_WRAP = '-mx-5 mt-4 overflow-x-auto px-5 sm:-mx-6 sm:px-6';
 const TH = 'whitespace-nowrap px-3 py-2 text-left text-label font-medium text-text-2';
 const TD = 'whitespace-nowrap px-3 py-2.5 text-body text-text tabular-nums';
 

@@ -76,3 +76,6 @@ reports/
 .playwright-mcp/
 apps/web/.next-preview/
 apps/web/.impeccable/
+
+# Per-engineer dev build dirs
+apps/web/.next-*/

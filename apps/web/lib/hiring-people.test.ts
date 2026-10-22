@@ -3,25 +3,21 @@ import type * as Api from './api';
 import {
   ApiClientError,
   getHiringSummary,
-  listAgents,
-  listJobCandidates,
   listJobs,
-  NotAvailableError,
+  listPeople,
   type HiringQueueItem,
   type HiringSummary,
   type Job,
-  type JobCandidateAssignment,
+  type PersonListRow,
 } from './api';
 import {
   fetchHiringPeople,
   fetchJobsOverview,
   fetchHomeSnapshot,
-  filterPeopleByJob,
   formatJobPeopleSummary,
   groupQueueByJob,
   homeQueueOf,
   jobFunnel,
-  homeSnapshotFromLists,
   homeSnapshotFromSummary,
   needsSetup,
   type HomeSnapshot,
@@ -31,9 +27,8 @@ import {
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
   getHiringSummary: vi.fn(),
-  listAgents: vi.fn(),
-  listJobCandidates: vi.fn(),
   listJobs: vi.fn(),
+  listPeople: vi.fn(),
 }));
 
 const job = (id: string, status = 'open'): Job => ({
@@ -49,16 +44,17 @@ const job = (id: string, status = 'open'): Job => ({
   hasJdDocs: true,
 });
 
-const row = (
-  id: string,
-  status: string,
-  callStatus: JobCandidateAssignment['callStatus'] = 'not_called',
-): JobCandidateAssignment => ({
-  id,
+const row = (id: string, status: string, callStatus: PersonListRow['callStatus'] = 'not_called') => ({ id, status, callStatus });
+
+const person = (id: string, jobId = 'a'): PersonListRow => ({
   candidateId: id,
-  status,
-  callStatus,
-  candidate: { id, fullName: `Person ${id}`, source: 'manual' },
+  fullName: `Person ${id}`,
+  jobId,
+  jobTitle: `Job ${jobId}`,
+  status: 'new',
+  callStatus: 'not_called',
+  failureReason: null,
+  source: 'manual',
 });
 
 const failure = (status: number) => new ApiClientError(status, { code: 'http_error', message: '' });
@@ -92,17 +88,6 @@ describe('formatJobPeopleSummary', () => {
   });
 });
 
-describe('filterPeopleByJob', () => {
-  it('keeps one job when a job is selected', () => {
-    const rows = [
-      { jobId: 'job-a', fullName: 'Ada' },
-      { jobId: 'job-b', fullName: 'Priya' },
-    ];
-    expect(filterPeopleByJob(rows, 'all')).toHaveLength(2);
-    expect(filterPeopleByJob(rows, 'job-b').map((r) => r.fullName)).toEqual(['Priya']);
-  });
-});
-
 describe('unknown funnels (audit H6)', () => {
   it('claims nothing about a job whose people did not load', () => {
     expect(formatJobPeopleSummary(undefined)).toBe('');
@@ -122,33 +107,6 @@ describe('homeQueueOf', () => {
     expect(homeQueueOf('reviewed', 'completed')).toBeNull();
     expect(homeQueueOf('declined', 'failed')).toBeNull();
     expect(homeQueueOf('new', 'calling')).toBeNull();
-  });
-});
-
-describe('homeSnapshotFromLists', () => {
-  it('counts before slicing, so totals are true (audit H5)', () => {
-    const rows = Array.from({ length: 10 }, (_, i) => row(`c${i}`, 'new'));
-    const snapshot = homeSnapshotFromLists([job('a')], 1, [{ job: job('a'), rows }]);
-    expect(snapshot.queues?.notCalled.total).toBe(10);
-    expect(snapshot.queues?.notCalled.items).toHaveLength(8);
-    expect(snapshot.candidates).toBe(10);
-  });
-
-  it('puts each person in one queue and names their job', () => {
-    const snapshot = homeSnapshotFromLists([job('a'), job('b', 'draft')], 2, [
-      { job: job('a'), rows: [row('1', 'new', 'completed'), row('2', 'new', 'failed'), row('3', 'reviewed', 'completed')] },
-      { job: job('b', 'draft'), rows: [row('4', 'screening')] },
-    ]);
-    expect(snapshot.queues?.readyForReview.items.map((i) => i.fullName)).toEqual(['Person 1']);
-    expect(snapshot.queues?.notConnected.items[0]).toMatchObject({ jobTitle: 'Job a', failureReason: null });
-    expect(snapshot.queues?.onHold.total).toBe(1);
-    expect(snapshot.queues?.notCalled.total).toBe(0);
-    expect(snapshot).toMatchObject({ agents: 2, jobs: 2, openJobs: 1, firstJobId: 'a', candidates: 4 });
-  });
-
-  it('says unknown, not zero, without permission to read candidates', () => {
-    const snapshot = homeSnapshotFromLists([job('a', 'closed')], null, null);
-    expect(snapshot).toEqual({ agents: null, jobs: 1, openJobs: 0, firstJobId: 'a', candidates: null, queues: null });
   });
 });
 
@@ -205,49 +163,21 @@ describe('groupQueueByJob', () => {
 });
 
 describe('fetchHomeSnapshot', () => {
-  const all = () => true;
   beforeEach(() => vi.resetAllMocks());
 
-  it('uses the summary when the backend has it', async () => {
+  it('is one request: the summary', async () => {
     vi.mocked(getHiringSummary).mockResolvedValue(summary());
-    await expect(fetchHomeSnapshot(all)).resolves.toMatchObject({ candidates: 7 });
+    await expect(fetchHomeSnapshot()).resolves.toMatchObject({ candidates: 7 });
     expect(listJobs).not.toHaveBeenCalled();
-  });
-
-  it('loads every job list when the summary is not available (older backends)', async () => {
-    vi.mocked(getHiringSummary).mockRejectedValue(new NotAvailableError(404, { code: 'http_error', message: '' }));
-    vi.mocked(listJobs).mockResolvedValue({ jobs: [job('a'), job('b')] });
-    vi.mocked(listAgents).mockResolvedValue({
-      agents: [{ status: 'published' }, { status: 'archived' }] as Awaited<ReturnType<typeof listAgents>>['agents'],
-    });
-    vi.mocked(listJobCandidates).mockImplementation(async (jobId) => ({
-      candidates: jobId === 'a' ? [row('1', 'new', 'completed')] : [],
-      nextCursor: null,
-      totals: { all: 0, new: 0, screening: 0, reviewed: 0 },
-    }));
-    const snapshot = await fetchHomeSnapshot(all);
-    expect(listJobCandidates).toHaveBeenCalledTimes(2);
-    expect(snapshot).toMatchObject({ agents: 1, jobs: 2, candidates: 1 });
-    expect(snapshot.queues?.readyForReview.total).toBe(1);
-  });
-
-  it('skips what the person may not read', async () => {
-    vi.mocked(getHiringSummary).mockRejectedValue(new NotAvailableError(404, { code: 'http_error', message: '' }));
-    vi.mocked(listJobs).mockResolvedValue({ jobs: [job('a')] });
-    const snapshot = await fetchHomeSnapshot((permission) => permission === 'jobs.read');
-    expect(listAgents).not.toHaveBeenCalled();
-    expect(listJobCandidates).not.toHaveBeenCalled();
-    expect(snapshot).toMatchObject({ agents: null, candidates: null, queues: null });
   });
 
   it('fails loudly instead of showing zeros (audit H6)', async () => {
     vi.mocked(getHiringSummary).mockRejectedValue(failure(500));
-    await expect(fetchHomeSnapshot(all)).rejects.toBeInstanceOf(ApiClientError);
+    await expect(fetchHomeSnapshot()).rejects.toBeInstanceOf(ApiClientError);
     expect(listJobs).not.toHaveBeenCalled();
   });
 });
 
-const unavailable = () => new NotAvailableError(404, { code: 'http_error', message: '' });
 const funnelOf = (total: number): JobFunnel => ({ ...empty, total, notCalled: total });
 const summaryOfJobs = (n: number): HiringSummary =>
   summary({
@@ -261,38 +191,33 @@ const summaryOfJobs = (n: number): HiringSummary =>
   });
 const jobsOf = (n: number) => Array.from({ length: n }, (_, i) => job(`j${i}`));
 
-describe('fetchHiringPeople', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getHiringSummary).mockRejectedValue(unavailable());
+describe('fetchHiringPeople: a fixed number of requests', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it.each([1, 30])('makes 2 requests for %i jobs and none per job', async (n) => {
+    vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(n) });
+    vi.mocked(listPeople).mockResolvedValue({ people: [person('1'), person('2', 'j1')], nextCursor: null });
+    const { jobs, people, more } = await fetchHiringPeople();
+    expect(jobs).toHaveLength(n);
+    expect(people).toHaveLength(2);
+    expect(more).toBe(false);
+    expect(listJobs).toHaveBeenCalledTimes(1);
+    expect(listPeople).toHaveBeenCalledTimes(1);
+    expect(getHiringSummary).not.toHaveBeenCalled();
   });
 
-  it('lists a job whose people it may not read, with no funnel', async () => {
-    vi.mocked(listJobs).mockResolvedValue({ jobs: [job('a')] });
-    vi.mocked(listJobCandidates).mockRejectedValue(failure(403));
-    const { jobs, funnels, people } = await fetchHiringPeople();
-    expect(jobs).toHaveLength(1);
-    expect(funnels).toEqual({});
-    expect(people).toEqual([]);
-  });
-
-  it('fails the load when a job’s people fail to load (audit H6)', async () => {
-    vi.mocked(listJobs).mockResolvedValue({ jobs: [job('a')] });
-    vi.mocked(listJobCandidates).mockRejectedValue(failure(500));
-    await expect(fetchHiringPeople()).rejects.toBeInstanceOf(ApiClientError);
-  });
-
-  it('takes funnels from the summary, whole even while a search narrows the rows', async () => {
-    vi.mocked(getHiringSummary).mockResolvedValue(summaryOfJobs(1));
+  it('passes the search and job to the server and says when there are more people than it loaded', async () => {
     vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(1) });
-    vi.mocked(listJobCandidates).mockResolvedValue({
-      candidates: [row('1', 'new')],
-      nextCursor: null,
-      totals: { all: 0, new: 0, screening: 0, reviewed: 0 },
-    });
-    const { funnels, people } = await fetchHiringPeople('ada');
-    expect(funnels).toEqual({ j0: funnelOf(1) });
-    expect(people).toHaveLength(1);
+    vi.mocked(listPeople).mockResolvedValue({ people: [person('1')], nextCursor: 'next' });
+    const { more } = await fetchHiringPeople(' ada ', 'j0');
+    expect(listPeople).toHaveBeenCalledWith({ q: 'ada', jobId: 'j0', limit: 500 });
+    expect(more).toBe(true);
+  });
+
+  it('fails the load when the people fail to load (audit H6)', async () => {
+    vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(1) });
+    vi.mocked(listPeople).mockRejectedValue(failure(500));
+    await expect(fetchHiringPeople()).rejects.toBeInstanceOf(ApiClientError);
   });
 });
 
@@ -308,7 +233,7 @@ describe('fetchJobsOverview: a fixed number of requests (audit H8)', () => {
     expect(jobs).toHaveLength(n);
     expect(listJobs).toHaveBeenCalledTimes(1);
     expect(getHiringSummary).toHaveBeenCalledTimes(1);
-    expect(listJobCandidates).not.toHaveBeenCalled();
+    expect(listPeople).not.toHaveBeenCalled();
     // Jobs whose people can't be read have no funnel (null in the summary).
     expect(Object.keys(funnels)).toHaveLength(Math.ceil(n / 2));
     expect(funnels['j0']).toEqual(funnelOf(1));
@@ -317,27 +242,13 @@ describe('fetchJobsOverview: a fixed number of requests (audit H8)', () => {
   it('shares one summary request with Home when both load together', async () => {
     vi.mocked(getHiringSummary).mockResolvedValue(summaryOfJobs(3));
     vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(3) });
-    await Promise.all([fetchJobsOverview(), fetchHomeSnapshot(() => true)]);
+    await Promise.all([fetchJobsOverview(), fetchHomeSnapshot()]);
     expect(getHiringSummary).toHaveBeenCalledTimes(1);
-  });
-
-  it('counts from the lists only where the backend has no summary', async () => {
-    vi.mocked(getHiringSummary).mockRejectedValue(unavailable());
-    vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(2) });
-    vi.mocked(listJobCandidates).mockResolvedValue({
-      candidates: [row('1', 'new')],
-      nextCursor: null,
-      totals: { all: 0, new: 0, screening: 0, reviewed: 0 },
-    });
-    const { funnels } = await fetchJobsOverview();
-    expect(listJobCandidates).toHaveBeenCalledTimes(2);
-    expect(funnels['j1']).toEqual(funnelOf(1));
   });
 
   it('fails on a real error rather than guessing', async () => {
     vi.mocked(getHiringSummary).mockRejectedValue(failure(500));
     vi.mocked(listJobs).mockResolvedValue({ jobs: jobsOf(1) });
     await expect(fetchJobsOverview()).rejects.toBeInstanceOf(ApiClientError);
-    expect(listJobCandidates).not.toHaveBeenCalled();
   });
 });

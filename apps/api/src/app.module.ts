@@ -113,6 +113,7 @@ import { createOwnLoopService } from './providers/own-loop/own-loop.service.js';
 import { InternalVoiceController } from './providers/own-loop/internal-voice.controller.js';
 import { CandidatesController } from './hiring/candidates.controller.js';
 import { HiringSummaryController } from './hiring/summary.controller.js';
+import { PeopleController } from './hiring/people.controller.js';
 import { createVoiceSessionAdapter, createStubVoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { createVoiceSessionService } from './providers/elevenlabs/voice-session.service.js';
 import { createJobsService } from './hiring/jobs.service.js';
@@ -222,6 +223,7 @@ export class AppModule {
         ReadinessController,
         CandidatesController,
         HiringSummaryController,
+        PeopleController,
         AdminCostsController,
         InternalVoiceController,
         ExotelWebhookController,

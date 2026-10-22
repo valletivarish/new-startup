@@ -1096,11 +1096,36 @@ export interface HiringSummary {
   >;
 }
 
+/** GET /hiring/summary → HiringSummary, in one request however many jobs there are (apps/api hiring/summary.ts). */
+export const getHiringSummary = () => call<HiringSummary>('/backend/hiring/summary');
+
+/** One person on one job, as GET /people lists them. `phone` only comes with candidates.read_pii. */
+export interface PersonListRow {
+  candidateId: string;
+  fullName: string;
+  jobId: string;
+  jobTitle: string;
+  status: string;
+  callStatus: NonNullable<JobCandidateAssignment['callStatus']>;
+  /** Why the latest call didn't connect, when known. */
+  failureReason: string | null;
+  source: string;
+  phone?: string | null;
+}
+
 /**
- * GET /hiring/summary → HiringSummary, in one request instead of one per job (audit H8).
- * apps/api serves it (hiring/summary.ts). Optional: NotAvailableError on older backends; load per job.
+ * GET /people: everyone on the open jobs, newest first, in one request however many jobs there
+ * are (apps/api hiring/people.ts). `q` matches name, job title and (with permission) mobile.
  */
-export const getHiringSummary = () => call<HiringSummary>('/backend/hiring/summary', undefined, OPTIONAL);
+export const listPeople = (opts?: { q?: string; jobId?: string; limit?: number; cursor?: string }) => {
+  const params = new URLSearchParams();
+  if (opts?.q?.trim()) params.set('q', opts.q.trim());
+  if (opts?.jobId) params.set('jobId', opts.jobId);
+  if (opts?.limit != null) params.set('limit', String(opts.limit));
+  if (opts?.cursor) params.set('cursor', opts.cursor);
+  const qs = params.toString();
+  return call<{ people: PersonListRow[]; nextCursor: string | null }>(`/backend/people${qs ? `?${qs}` : ''}`);
+};
 
 export type CandidateImportIssue =
   | 'missing_full_name'

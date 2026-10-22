@@ -60,10 +60,19 @@ import type { VoiceEngine } from '../../costs/pricing.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
 import { parseStoredRequirements, type JobRequirements } from '../../hiring/requirements.js';
 import { assertNotSampleForRealCall, SAMPLE_TEST_CALLS_PER_DAY } from '../../hiring/sample-job.js';
-import { istMidnight } from '../../integrations/calling-hours.js';
+import { istMidnight, nextCallingTime } from '../../integrations/calling-hours.js';
 import { localizeGreeting, sttProviderFor } from '../own-loop/call-language.js';
 
 /** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Kore|Iapetus>`. */
+/** Longest a baseline (ElevenLabs) call may run: the provider setting, never above the 6-minute cap. */
+export function baselineMaxCallSeconds(e: {
+  ELEVENLABS_MAX_TEST_MINUTES: number;
+  ELEVENLABS_MAX_PHONE_MINUTES: number;
+  VOICE_MAX_CALL_SECONDS: number;
+}): number {
+  return Math.min(Math.max(e.ELEVENLABS_MAX_TEST_MINUTES, e.ELEVENLABS_MAX_PHONE_MINUTES) * 60, e.VOICE_MAX_CALL_SECONDS);
+}
+
 export function googleVoiceId(language: string, persona: string): string {
   return `${language}-IN-Chirp3-HD-${persona === 'iapetus' ? 'Iapetus' : 'Kore'}`;
 }
@@ -836,9 +845,7 @@ export function createVoiceSessionService(
           existingExternalAgentId: existing?.external_agent_id,
           evaluationCriteria,
           agentType,
-          maxDurationSeconds:
-            Math.max(env.ELEVENLABS_MAX_TEST_MINUTES, env.ELEVENLABS_MAX_PHONE_MINUTES) *
-            60,
+          maxDurationSeconds: baselineMaxCallSeconds(env),
           transferPhones,
           displayName,
           organizationName,
@@ -1004,6 +1011,9 @@ export function createVoiceSessionService(
             if (jobRows.length === 0) throw ApiError.notFound('Job');
             if (jobRows[0]!.is_sample) {
               // Founder decision 6: the voice quota is shared, so the sample is capped per workspace per day.
+              // One workspace's sample starts take turns: the count below is read under this
+              // lock and the session row is inserted before the transaction (and lock) ends.
+              await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'sample-test-calls:' + actor.organizationId}))`);
               const today = await tx.execute<{ n: number }>(sql`
                 select count(*)::int as n
                 from voice_sessions vs
@@ -1145,6 +1155,10 @@ export function createVoiceSessionService(
         }
         await assertWithinTestLimits(database, actor.organizationId, at);
       } else {
+        // Privacy and Terms promise calls only between 9 am and 8 pm India time.
+        if (nextCallingTime(at)) {
+          throw ApiError.conflict('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
+        }
         await assertNotSampleForRealCall(database, actor, jobId);
         guardEnabled();
         // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.

@@ -28,6 +28,7 @@ import {
   isStage,
   moveTotals,
   STAGES,
+  stageWords,
   type StageTotals,
 } from '@/components/candidates/decisions';
 import { PersonStateTag } from '@/components/candidates/person-state';
@@ -91,22 +92,6 @@ const CALL_FILTERS: { value: CallFilter; label: string }[] = [
   { value: 'completed', label: 'Answered' },
   { value: 'failed', label: getStateMeta('call', 'failed').label },
 ];
-
-// The words a bulk decision of 24 or more is typed out with.
-const CONFIRM_PHRASE: Record<CandidateStage, string> = {
-  reviewed: 'move forward',
-  screening: 'put on hold',
-  declined: 'not moving forward',
-  new: 'clear decision',
-};
-
-// "No one is on hold": a stage filter with nobody in it.
-const NOBODY: Record<CandidateStage, string> = {
-  new: 'Everyone here has a decision',
-  screening: 'No one is on hold',
-  reviewed: 'No one has moved forward yet',
-  declined: 'No one is marked as not moving forward',
-};
 
 /**
  * The job's people board. `people` is every person on the job; `review` is the same board opened
@@ -206,7 +191,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
   const canReadCandidates = can('candidates.read');
-    void queryClient.invalidateQueries({ queryKey: ['source-counts'] });
   // The workspace's calling number; whether THIS job can call is the readiness model in the header.
   const telephony = useTelephony({ enabled: canScreen });
   const outboundPhone = telephony.data?.outboundPhone ?? false;
@@ -222,6 +206,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const touchElsewhere = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: homeQueryKey });
     void queryClient.invalidateQueries({ queryKey: hiringPeopleQueryKey });
+    void queryClient.invalidateQueries({ queryKey: ['source-counts'] });
   }, [queryClient]);
 
   // The open person: calling, phone number, decision and history, as on the person's own page.
@@ -808,7 +793,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         ) : nobodyYet && !listError ? (
           <div className="rounded-card border border-border bg-canvas">
             <EmptyState
-            {mode === 'people' ? <WhereTheyCameFrom jobId={jobId} /> : null}
               agent="idle"
               title={`No ${contactMany} on this job yet`}
               description={
@@ -824,6 +808,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             <h2 id="board-heading" className="sr-only">
               {labels.contact.many} on this job
             </h2>
+            {mode === 'people' ? <WhereTheyCameFrom jobId={jobId} /> : null}
             {showDecision || showFind || showFitFilter ? (
               <div
                 className={cn(
@@ -975,7 +960,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         : fitFilter !== 'all'
                           ? `No one in ${LANE_LABEL[fitFilter]}`
                           : pipelineFilter !== 'all'
-                            ? NOBODY[pipelineFilter]
+                            ? stageWords(pipelineFilter).nobody
                             : `No ${contactMany} here`
                   }
                   description={
@@ -1204,7 +1189,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                     Each one shows as {decisionLabel(pendingBulkStatus, stages)}. You can undo it right after.
                   </DialogDescription>
                 </DialogHeader>
-                <Field label={`Type “${CONFIRM_PHRASE[pendingBulkStatus]}” to confirm`}>
+                <Field label={`Type “${stageWords(pendingBulkStatus).confirmPhrase}” to confirm`}>
                   <Input value={bulkConfirmText} onChange={(e) => setBulkConfirmText(e.target.value)} autoFocus />
                 </Field>
                 <DialogFooter>
@@ -1222,7 +1207,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                   <Button
                     type="button"
                     loading={bulkBusy}
-                    disabled={bulkConfirmText.trim().toLowerCase() !== CONFIRM_PHRASE[pendingBulkStatus]}
+                    disabled={bulkConfirmText.trim().toLowerCase() !== stageWords(pendingBulkStatus).confirmPhrase}
                     onClick={() => void bulkStatus(pendingBulkStatus)}
                   >
                     Update {people(selectedIds.size)}

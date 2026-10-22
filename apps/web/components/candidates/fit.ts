@@ -21,36 +21,38 @@ import type { StatusTone } from "../ui/notice";
   an icon and a word (never colour alone). Mirrors apps/api/src/hiring/requirements.ts.
 */
 
-/** The lanes the dashboard shows. "not_screened" is still stored; it has no lane or chip in the UI. */
-export const FIT_LANES: readonly FitLane[] = [
-  "meets_all",
-  "check",
-  "doesnt_meet",
-];
-
-const STORED_LANES: readonly FitLane[] = [...FIT_LANES, "not_screened"];
-
-export const LANE_LABEL: Record<FitLane, string> = {
-  meets_all: "Meets all",
-  check: "Needs a look",
-  doesnt_meet: "Doesn’t meet",
-  not_screened: "", // no answers, no chip: nothing to say
-};
-
-export const isFitLane = (v: unknown): v is FitLane =>
-  (FIT_LANES as readonly unknown[]).includes(v);
-
 export interface Look {
   label: string;
   tone: StatusTone;
   icon: LucideIcon;
 }
 
-export const OVERALL: Record<FitOverall, Look> = {
-  meets_all: { label: "Meets all", tone: "success", icon: CircleCheck },
-  check: { label: "Needs a look", tone: "warning", icon: CircleHelp },
-  doesnt_meet: { label: "Doesn’t meet", tone: "danger", icon: CircleX },
+/**
+ * The lanes the dashboard shows, in order, each with its one label, tone and icon. The filter, the
+ * counts, the chip and the lane names all read this list. "not_screened" is still stored; it has no
+ * lane or chip in the UI.
+ */
+export const LANES: readonly (Look & { id: FitOverall })[] = [
+  { id: "meets_all", label: "Meets all", tone: "success", icon: CircleCheck },
+  { id: "check", label: "Needs a look", tone: "warning", icon: CircleHelp },
+  { id: "doesnt_meet", label: "Doesn’t meet", tone: "danger", icon: CircleX },
+];
+
+export const FIT_LANES: readonly FitLane[] = LANES.map((l) => l.id);
+
+const STORED_LANES: readonly FitLane[] = [...FIT_LANES, "not_screened"];
+
+export const LANE_LABEL: Record<FitLane, string> = {
+  ...(Object.fromEntries(LANES.map((l) => [l.id, l.label])) as Record<FitOverall, string>),
+  not_screened: "", // no answers, no chip: nothing to say
 };
+
+export const isFitLane = (v: unknown): v is FitLane =>
+  (FIT_LANES as readonly unknown[]).includes(v);
+
+export const OVERALL = Object.fromEntries(
+  LANES.map(({ id, ...look }) => [id, look]),
+) as Record<FitOverall, Look>;
 
 export const VERDICT: Record<FitVerdict, Look> = {
   met: { label: "Met", tone: "success", icon: CircleCheck },

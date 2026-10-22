@@ -13,6 +13,12 @@ export interface UseCaseStage {
   glyph: StateGlyph;
   /** A decision that takes the contact out of the active queue. */
   closing: boolean;
+  /** The words a bulk change to this stage is typed out with once it is big enough to need it. */
+  confirmPhrase: string;
+  /** What a filter on this stage says when nobody is in it. */
+  nobody: string;
+  /** The toast after moving someone here: "Moved Priya forward". */
+  done(who: string): string;
 }
 
 export interface UseCaseDefinition {
@@ -27,10 +33,15 @@ export interface UseCaseDefinition {
   stages: UseCaseStage[];
 }
 
-const stage = (value: CandidateStage, closing: boolean): UseCaseStage => ({
+const stage = (
+  value: CandidateStage,
+  closing: boolean,
+  words: Pick<UseCaseStage, 'confirmPhrase' | 'nobody' | 'done'>,
+): UseCaseStage => ({
   value,
   ...getStateMeta('candidate', value),
   closing,
+  ...words,
 });
 
 export const HIRING_USE_CASE: UseCaseDefinition = {
@@ -42,6 +53,27 @@ export const HIRING_USE_CASE: UseCaseDefinition = {
     contact: { one: 'Candidate', many: 'Candidates' },
     agentDefaultName: 'Hiring agent',
   },
-  stages: [stage('new', false), stage('screening', false), stage('reviewed', true), stage('declined', true)],
+  stages: [
+    stage('new', false, {
+      confirmPhrase: 'clear decision',
+      nobody: 'Everyone here has a decision',
+      done: (who) => `Cleared the decision for ${who}`,
+    }),
+    stage('screening', false, {
+      confirmPhrase: 'put on hold',
+      nobody: 'No one is on hold',
+      done: (who) => `Put ${who} on hold`,
+    }),
+    stage('reviewed', true, {
+      confirmPhrase: 'move forward',
+      nobody: 'No one has moved forward yet',
+      done: (who) => `Moved ${who} forward`,
+    }),
+    stage('declined', true, {
+      confirmPhrase: 'not moving forward',
+      nobody: 'No one is marked as not moving forward',
+      done: (who) => `Marked ${who} as not moving forward`,
+    }),
+  ],
 };
 

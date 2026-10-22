@@ -75,8 +75,9 @@ function JobsPageInner() {
   // Pending stays true while the query waits on permission; only a fetch in flight is loading.
   const loading = useHeldLoading(me.isPending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
 
-  const createButton = canCreate ? (
-    <Button type="button" onClick={() => setCreating(true)}>
+  // Drawn at once, disabled while permissions load, so the header doesn't change when they arrive.
+  const createButton = canCreate || me.isPending ? (
+    <Button type="button" disabled={!canCreate} onClick={() => setCreating(true)}>
       <Plus aria-hidden strokeWidth={1.5} />
       Create {labels.workItem.one.toLowerCase()}
     </Button>

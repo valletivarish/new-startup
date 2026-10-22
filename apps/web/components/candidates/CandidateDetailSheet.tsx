@@ -29,6 +29,7 @@ import { UserInitials } from '@/components/shared/user-initials';
 import { PhoneField } from '@/components/PhoneField';
 import { VoiceTestPanel } from '@/src/integrations/elevenlabs/VoiceTestPanel';
 import type { CandidateStage, CandidateStageHistoryEvent, Job, JobCandidateAssignment } from '@/lib/api';
+import { sourceTag } from '@/features/sources';
 import { formatPhone, formatPhoneMasked, formatWhen } from '@/lib/format';
 import { toPublicId } from '@/lib/public-id';
 import { useUseCase } from '@/lib/use-cases';
@@ -85,13 +86,6 @@ export type CandidateDetailSheetProps = {
 
 // A link-look button inside a sentence: as tall as the text around it.
 const INLINE = 'h-auto p-0 align-baseline [@media(pointer:coarse)]:h-auto';
-
-const SOURCE: Record<string, string> = { resume: 'From a resume', import: 'From a CSV', csv: 'From a CSV' };
-
-/** How someone got onto the job, in words. */
-export function sourceLabel(source: string | null | undefined): string {
-  return (source && SOURCE[source]) || 'Added by hand';
-}
 
 /**
  * One candidate, opened from the board: their call results first (summary, answers,
@@ -501,7 +495,7 @@ export function CandidateDetailSheet({
 
               <section className="grid gap-1">
                 <h3 className="m-0 text-label font-semibold text-text">Added</h3>
-                <p className="m-0 text-body text-text-2">{sourceLabel(row.candidate.source)}</p>
+                <p className="m-0 text-body text-text-2">{sourceTag(row.candidate.source)}</p>
               </section>
 
               {can('agents.sessions.read') ? (

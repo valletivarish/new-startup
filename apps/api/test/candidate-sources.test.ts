@@ -122,19 +122,40 @@ describe('candidates.source is written at every entry path', () => {
   });
 });
 
-describe('backfill of old rows (migration 0041)', () => {
+describe('backfill of old rows (migration 0041, run as platform_migrator under FORCE RLS)', () => {
   it('relabels only what a record proves, and leaves the rest as manual', async () => {
     const [org] = await superSql<{ id: string }>(sql`select organization_id as id from jobs where id = ${jobId}`);
     const orgId = org!.id;
-    const add = (name: string, phone: string, extra: { consent?: string; external?: string }) =>
+    const [user] = await superSql<{ id: string }>(sql`select id from users limit 1`);
+    const add = async (name: string, phone: string, extra: { consent?: string; external?: string }) =>
+      (
+        await superSql<{ id: string }>(sql`
+          insert into candidates (organization_id, job_id, full_name, phone, country_code, source, consent_source, external_id)
+          values (${orgId}, ${jobId}, ${name}, ${phone}, '+91', 'manual', ${extra.consent ?? null}, ${extra.external ?? null})
+          returning id`)
+      )[0]!.id;
+    const link = (candidateId: string, hours: number) =>
       superSql(sql`
-        insert into candidates (organization_id, job_id, full_name, phone, country_code, source, consent_source, external_id)
-        values (${orgId}, ${jobId}, ${name}, ${phone}, '+91', 'manual', ${extra.consent ?? null}, ${extra.external ?? null})`);
+        insert into candidate_links (organization_id, job_id, candidate_id, created_by_user_id, token_hash, expires_at, created_at)
+        values (${orgId}, ${jobId}, ${candidateId}, ${user!.id}, ${`h-${candidateId}`}, now() + interval '1 day',
+                now() + make_interval(hours => ${hours}))`);
+    const embedRequest = (candidateId: string) =>
+      superSql(sql`
+        insert into call_requests (organization_id, job_id, candidate_id, source, status)
+        values (${orgId}, ${jobId}, ${candidateId}, 'embed', 'queued')`);
+
     await add('Old Zoho', '9222200001', { consent: 'customer', external: 'zoho:A1' });
     await add('Old Api', '9222200002', { consent: 'customer', external: 'my-ats-7' });
     await add('Old Typed', '9222200003', {});
     await add('Unprovable Candidate', '9222200004', { consent: 'candidate' });
+    // Created by an unbound link: the link predates the person.
+    await link(await add('Old Link', '9222200005', { consent: 'candidate' }), -1);
+    // Typed in first, later updated through a bound link: the link is newer, so still manual.
+    await link(await add('Old Bound', '9222200006', { consent: 'candidate' }), 1);
+    await embedRequest(await add('Old Careers', '9222200007', { consent: 'candidate' }));
+
     await runSourceBackfill();
+
     const sources = Object.fromEntries(
       (
         await superSql<{ phone: string; source: string }>(
@@ -148,6 +169,16 @@ describe('backfill of old rows (migration 0041)', () => {
       '9222200003': 'manual',
       // The candidate's own consent without a link or form record proves nothing.
       '9222200004': 'manual',
+      '9222200005': 'link',
+      '9222200006': 'manual',
+      '9222200007': 'careers_form',
     });
+    // FORCE RLS is back on every table the backfill touched.
+    const forced = await superSql<{ relforcerowsecurity: boolean }>(
+      sql`select relforcerowsecurity from pg_class
+          where relname in ('candidates', 'zoho_applicants', 'candidate_links', 'call_requests')`,
+    );
+    expect(forced).toHaveLength(4);
+    expect(forced.every((r) => r.relforcerowsecurity)).toBe(true);
   });
 });

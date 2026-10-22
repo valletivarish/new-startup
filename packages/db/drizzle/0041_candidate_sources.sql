@@ -8,12 +8,29 @@
 --
 -- Old rows are relabelled only where a record proves it; everything else stays
 -- 'manual'. The updates are idempotent and only touch rows still marked 'manual'.
+--
+-- These tables have FORCE RLS with tenant-only policies, and platform_migrator (the
+-- owner) has no tenant context, so the UPDATEs would match zero rows. FORCE is dropped
+-- for the backfill and restored right after, in this same transaction (same pattern as
+-- 0018 and 0021).
 -- ---------------------------------------------------------------------------
 
 ALTER TABLE "candidates" DROP CONSTRAINT "candidates_source_check";
 --> statement-breakpoint
 ALTER TABLE "candidates" ADD CONSTRAINT "candidates_source_check"
-  CHECK ("source" IN ('manual', 'resume', 'csv', 'careers_form', 'link', 'zoho', 'api'));
+  CHECK ("source" IN ('manual', 'resume', 'csv', 'careers_form', 'link', 'zoho', 'api')) NOT VALID;
+--> statement-breakpoint
+-- NOT VALID takes no long lock; VALIDATE scans under a weaker lock that allows writes.
+ALTER TABLE "candidates" VALIDATE CONSTRAINT "candidates_source_check";
+--> statement-breakpoint
+
+ALTER TABLE "candidates" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "zoho_applicants" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "candidate_links" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "call_requests" NO FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 
 -- Zoho: the sync names its people zoho:<application id>, and zoho_applicants links them.
@@ -23,11 +40,14 @@ WHERE c."source" = 'manual'
        OR EXISTS (SELECT 1 FROM "zoho_applicants" z WHERE z."candidate_id" = c."id"));
 --> statement-breakpoint
 
--- Ask-the-candidate link: the link row is bound to the person it created.
+-- Ask-the-candidate link: an unbound link creates the person and is bound to them
+-- afterwards, so the link is older than the candidate. A link made for someone who
+-- already existed (bound link) is newer than them and proves nothing about their origin.
 UPDATE "candidates" c SET "source" = 'link'
 WHERE c."source" = 'manual'
   AND c."consent_source" = 'candidate'
-  AND EXISTS (SELECT 1 FROM "candidate_links" l WHERE l."candidate_id" = c."id");
+  AND EXISTS (SELECT 1 FROM "candidate_links" l
+              WHERE l."candidate_id" = c."id" AND l."created_at" <= c."created_at");
 --> statement-breakpoint
 
 -- Careers form: the candidate's own consent plus a call requested from the form.
@@ -41,3 +61,12 @@ WHERE c."source" = 'manual'
 UPDATE "candidates" c SET "source" = 'api'
 WHERE c."source" = 'manual'
   AND c."consent_source" = 'customer';
+--> statement-breakpoint
+
+ALTER TABLE "candidates" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "zoho_applicants" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "candidate_links" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "call_requests" FORCE ROW LEVEL SECURITY;

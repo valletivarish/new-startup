@@ -77,6 +77,18 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     body = <SkeletonCard />;
   } else if (sections.some((s) => s.slug === current)) {
     body = children;
+  } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError) {
+    // A failed status check is not "no access": say what happened and let them retry.
+    const m = toUserMessage(zoho.error, 'load your connected systems');
+    body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void zoho.refetch()} retrying={zoho.isFetching} />;
+  } else if (current === 'sources' && hasOrg && can('integrations.read')) {
+    body = (
+      <EmptyState
+        icon={<Lock />}
+        title="No hiring system can be connected here"
+        description="When one is available for this workspace, it shows up on this page."
+      />
+    );
   } else if (hasOrg) {
     body = (
       <EmptyState

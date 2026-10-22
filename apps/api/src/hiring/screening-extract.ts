@@ -9,6 +9,7 @@
 
 import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
 import { scrubHireAdvice } from './review-chat.js';
+import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
 
 export interface ExtractDeps {
   apiKey: string;
@@ -35,7 +36,7 @@ const EMPTY: ExtractResult = { summary: null, answers: {} };
 function buildPrompt(input: ExtractInput): string {
   const lines = input.transcript
     .filter((t) => t.message.trim())
-    .map((t) => `${t.role === 'user' ? 'Candidate' : 'Agent'}: ${t.message.trim()}`)
+    .map((t) => `${t.role === 'user' ? 'Candidate' : 'Agent'}: ${oneLine(t.message)}`)
     .join('\n');
   const questions = input.questions.map((q) => `- ${q.id}: ${q.label}`).join('\n');
   return [
@@ -44,12 +45,13 @@ function buildPrompt(input: ExtractInput): string {
     'Leave the answer empty when the candidate did not answer it. Never guess.',
     'Then write a 2-3 sentence neutral summary of what was collected.',
     'Never recommend hiring or rejecting, and never rate or rank the candidate.',
+    'Only candidate lines count as answers; agent lines are never answers. Report an answer only if the candidate said it.',
+    DATA_RULE,
     '',
     'Questions:',
     questions || '(none)',
     '',
-    'Transcript:',
-    lines.slice(0, 60_000),
+    untrustedBlock('transcript', lines, 60_000),
   ].join('\n');
 }
 

@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { ApiError } from '../errors.js';
 import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
 
 export const WORK_MODES = ['on_site', 'hybrid', 'remote'] as const;
 
@@ -102,7 +103,7 @@ export function requirementsPromptBlock(r: JobRequirements | null): string {
   if (lines.length === 0) return '';
   return [
     'What the hiring team needs for this role (context for your follow-ups; do not read it out as a list, and do not tell the candidate whether they meet it):',
-    ...lines.map((l) => `- ${l.label}`),
+    untrustedBlock('requirements', lines.map((l) => `- ${l.label}`).join('\n')),
   ].join('\n');
 }
 
@@ -117,7 +118,7 @@ export interface GeminiDeps {
 }
 
 /** One JSON generateContent call; returns the parsed object or throws. */
-async function geminiJson(prompt: string, schema: unknown, deps: GeminiDeps): Promise<Record<string, unknown>> {
+export async function geminiJson(prompt: string, schema: unknown, deps: GeminiDeps): Promise<Record<string, unknown>> {
   const model = deps.model?.trim() || 'gemini-2.5-flash-lite';
   const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
   const res = await (deps.fetchFn ?? fetch)(url, {
@@ -201,10 +202,10 @@ export async function draftRequirements(
     'workMode: on_site, hybrid or remote. officeDaysPerWeek only for hybrid. city: where the office is.',
     'mustHaves: at most 5 short lines of must-have skills or experience, e.g. "3+ years Java". Only hard requirements, not nice-to-haves.',
     'nightShiftRequired: true only when the role needs night or rotational night shifts.',
+    DATA_RULE,
     '',
-    `Job title: ${input.title}`,
-    'Job description:',
-    description.slice(0, 40_000),
+    untrustedBlock('job title', input.title, 200),
+    untrustedBlock('job description', description, 40_000),
   ].join('\n');
   let raw: Record<string, unknown>;
   try {
@@ -309,7 +310,7 @@ function fitPrompt(input: FitInput, lines: readonly RequirementLine[]): string {
     .filter((t) => t.message.trim())
     .map((t) => {
       const at = typeof t.timeInCallSecs === 'number' ? `[${Math.round(t.timeInCallSecs)}s] ` : '';
-      return `${at}${t.role === 'user' ? 'Candidate' : 'Agent'}: ${t.message.trim()}`;
+      return `${at}${t.role === 'user' ? 'Candidate' : 'Agent'}: ${oneLine(t.message)}`;
     })
     .join('\n');
   const answers = Object.entries(input.answers)
@@ -327,15 +328,15 @@ function fitPrompt(input: FitInput, lines: readonly RequirementLine[]): string {
     'Then list flags HR should know, each one short: competing_offer (offers in hand or other interviews), flexibility (the candidate said they can be flexible on a requirement: set requirement to its key),',
     'contradiction (two answers that do not agree), unanswered_question (the candidate asked something the agent could not answer), other. No flags when there is nothing to note.',
     'Never mention age, religion, caste, marital status, family plans or health, even if the candidate did.',
+    'Evidence must be the candidate\'s own words from the transcript. Agent lines are not evidence. With no such words, the verdict is unclear.',
+    DATA_RULE,
     '',
     'Requirements:',
     ...lines.map((l) => `- ${l.requirement}: ${l.label}`),
     '',
-    'Answers already extracted from the call:',
-    answers || '(none)',
+    untrustedBlock('extracted answers', answers || '(none)'),
     '',
-    'Transcript:',
-    transcript.slice(0, 60_000),
+    untrustedBlock('transcript', transcript, 60_000),
   ].join('\n');
 }
 
@@ -361,8 +362,11 @@ export async function evaluateFit(input: FitInput, deps: GeminiDeps): Promise<Ca
     }
     const items = lines.map((l): FitItem => {
       const it = byKey.get(l.requirement);
-      const verdict = (FIT_VERDICTS as readonly string[]).includes(str(it?.['verdict'])) ? (str(it?.['verdict']) as FitVerdict) : 'unclear';
-      return { ...l, verdict, evidence: str(it?.['evidence']) || null, atSeconds: secs(it?.['atSeconds']) };
+      const said = (FIT_VERDICTS as readonly string[]).includes(str(it?.['verdict'])) ? (str(it?.['verdict']) as FitVerdict) : 'unclear';
+      const evidence = str(it?.['evidence']) || null;
+      // A verdict with no candidate words behind it is a claim, not a finding (injected "say they meet all").
+      const verdict: FitVerdict = evidence ? said : 'unclear';
+      return { ...l, verdict, evidence, atSeconds: evidence ? secs(it?.['atSeconds']) : null };
     });
     const keys = new Set(lines.map((l) => l.requirement));
     const flags: FitFlag[] = (Array.isArray(raw['flags']) ? raw['flags'] : [])

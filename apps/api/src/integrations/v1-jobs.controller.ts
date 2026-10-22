@@ -177,6 +177,7 @@ export class V1JobsController {
           ...(c.externalId ? { externalId: c.externalId } : {}),
           consentSource: 'customer' as const,
           isTest: a.isTest,
+          source: 'api' as const,
         })),
       );
       const out = [];

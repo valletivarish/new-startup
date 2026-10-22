@@ -19,17 +19,18 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck, Lock, SearchX, Upload, UserPlus, type LucideIcon } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck, Lock, SearchX, type LucideIcon } from 'lucide-react';
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { useTelephony } from '../../features/telephony/use-telephony';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/AppShell';
-import { AddCandidateDialog, ImportCandidatesDialog } from '@/components/candidates/add-candidates';
+import { AddPeople, sourceTag } from '@/features/sources';
+import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
+import { getZohoStatus } from '@/lib/connected-systems';
 import {
   CandidateDetailSheet,
-  sourceLabel,
   type CandidateLiveOutbound,
   type CandidateSheetTab,
 } from '@/components/candidates/CandidateDetailSheet';
@@ -208,8 +209,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const [phoneDrafts, setPhoneDrafts] = useState<Record<string, string>>({});
   const [savingPhoneId, setSavingPhoneId] = useState<string | null>(null);
   const [callingCandidateId, setCallingCandidateId] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [showImportForm, setShowImportForm] = useState(false);
   const [listCursor, setListCursor] = useState(0);
   const [peoplePage, setPeoplePage] = useState(0);
   const [peoplePageCursors, setPeoplePageCursors] = useState<(string | undefined)[]>([undefined]);
@@ -251,6 +250,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const outboundPhone = telephony.data?.outboundPhone ?? false;
   const openOutbound = Boolean(telephony.data?.openOutbound);
   const telephonyFailed = telephony.isError;
+  const zoho = useQuery({ queryKey: ZOHO_STATUS_KEY, queryFn: getZohoStatus, enabled: can('integrations.read') });
 
   // Changes made here also change Home's queues and the candidates list.
   const touchElsewhere = useCallback(() => {
@@ -932,29 +932,16 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const checkedHere = pagedAssignments.filter((a) => selectedIds.has(a.candidateId)).length;
 
   const addActions = (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => {
-          setShowImportForm(true);
-          setShowAddForm(false);
-        }}
-      >
-        <Upload aria-hidden strokeWidth={1.5} />
-        Upload CSV
-      </Button>
-      <Button
-        type="button"
-        onClick={() => {
-          setShowAddForm(true);
-          setShowImportForm(false);
-        }}
-      >
-        <UserPlus aria-hidden strokeWidth={1.5} />
-        Add people
-      </Button>
-    </>
+    <AddPeople
+      ctx={{ can, zohoConnected: zoho.data?.connection != null }}
+      jobId={jobId}
+      jobPublicId={jobPublicId}
+      jobTitle={job.title}
+      onDone={() => {
+        touchElsewhere();
+        void refreshList();
+      }}
+    />
   );
 
   function clearFilters() {
@@ -1207,7 +1194,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                       <ListRowPrimary
                         avatar={<UserInitials name={row.candidate.fullName} />}
                         title={row.candidate.fullName}
-                        meta={sourceLabel(row.candidate.source)}
+                        meta={sourceTag(row.candidate.source)}
                         onOpen={() => openCandidate(row.candidateId)}
                       />
                       {hasRequirements ? (
@@ -1358,31 +1345,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             ) : null}
           </section>
         )}
-
-        {canCreate ? (
-          <>
-            <AddCandidateDialog
-              open={showAddForm}
-              onOpenChange={setShowAddForm}
-              jobId={jobId}
-              jobTitle={job.title}
-              onAdded={() => {
-                touchElsewhere();
-                void refreshList();
-              }}
-            />
-            <ImportCandidatesDialog
-              open={showImportForm}
-              onOpenChange={setShowImportForm}
-              jobId={jobId}
-              jobTitle={job.title}
-              onImported={() => {
-                touchElsewhere();
-                void refreshList();
-              }}
-            />
-          </>
-        ) : null}
 
         <Dialog
           open={pendingBulkStatus != null}

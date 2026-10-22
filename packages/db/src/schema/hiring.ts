@@ -133,7 +133,7 @@ export const candidates = pgTable(
   (t) => [
     check(
       'candidates_source_check',
-      sql`${t.source} in ('manual', 'resume')`,
+      sql`${t.source} in ('manual', 'resume', 'csv', 'careers_form', 'link', 'zoho', 'api')`,
     ),
     check(
       'candidates_screening_status_check',

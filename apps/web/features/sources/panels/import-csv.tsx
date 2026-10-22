@@ -1,7 +1,7 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
-import { CircleCheck, TriangleAlert, Upload, UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { CircleCheck, TriangleAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
@@ -16,141 +16,16 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FileInput, Input, Textarea } from '@/components/ui/input';
 import { Alert, type AlertKind } from '@/components/ui/notice';
-import { PhoneField } from '@/components/PhoneField';
 import {
   confirmCandidateImport,
-  createCandidate,
   previewCandidateImport,
   type CandidateImportRow,
 } from '@/lib/api';
-import { toUserMessage, type UserMessage } from '@/lib/errors';
-import { splitE164 } from '@/lib/phone-field';
+import { toUserMessage } from '@/lib/errors';
 import { labelImportIssues } from '@/lib/status-labels';
-import { ACCEPT_DOCUMENT, fileToBase64, resolveUploadContentType } from '@/lib/upload';
+import type { PanelProps } from '../contract';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** One candidate: name, mobile, and a resume file or pasted resume (the number can come from it). */
-export function AddCandidateDialog({
-  open,
-  onOpenChange,
-  jobId,
-  jobTitle,
-  onAdded,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  jobId: string;
-  jobTitle: string;
-  /** After the candidate is saved: refresh the list. */
-  onAdded: () => void;
-}) {
-  const formId = useId();
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [resumeText, setResumeText] = useState('');
-  const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
-  const [failure, setFailure] = useState<UserMessage | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const name = fullName.trim();
-    const mobile = phone.trim();
-    const next = {
-      name: name ? undefined : 'Enter their full name.',
-      phone: mobile || resumeText.trim() || resumeFile ? undefined : 'Add a mobile number, or a resume that has one.',
-    };
-    setErrors(next);
-    if (next.name || next.phone || busy) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      await createCandidate({
-        jobId,
-        fullName: name,
-        phone: mobile || undefined,
-        countryCode: mobile ? `+${splitE164(mobile).dial}` : '+91',
-        resumeText: resumeText.trim() || undefined,
-        resumeFile: resumeFile
-          ? {
-              name: resumeFile.name,
-              contentType: resolveUploadContentType(resumeFile),
-              content: await fileToBase64(resumeFile),
-              contentEncoding: 'base64',
-            }
-          : undefined,
-      });
-      toast.success(`Added ${name}`);
-      setFullName('');
-      setPhone('');
-      setResumeText('');
-      setResumeFile(null);
-      onOpenChange(false);
-      onAdded();
-    } catch (e) {
-      setFailure(toUserMessage(e, 'add this candidate'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (busy) return;
-        // The file picker starts empty when the dialog opens again, so the chosen file goes too.
-        if (!next) setResumeFile(null);
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent className="w-[min(30rem,calc(100vw-2rem))]">
-        <DialogHeader>
-          <DialogTitle>Add a candidate</DialogTitle>
-          <DialogDescription>
-            They join {jobTitle}. HRVoice calls the mobile number you add here.
-          </DialogDescription>
-        </DialogHeader>
-        <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="grid gap-4">
-          {failure ? (
-            <Alert kind="error" title={failure.title}>
-              {failure.detail}
-            </Alert>
-          ) : null}
-          <Field label="Full name" error={errors.name}>
-            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" />
-          </Field>
-          <Field
-            label="Mobile number"
-            hint="Needed to call them. Leave it empty if their resume has it."
-            error={errors.phone}
-          >
-            <PhoneField value={phone} onChange={setPhone} placeholder="Mobile number" />
-          </Field>
-          <Field label="Resume (optional)" hint="PDF, Word, PowerPoint or text.">
-            <FileInput accept={ACCEPT_DOCUMENT} onFileChange={setResumeFile} emptyLabel="No file chosen" />
-          </Field>
-          <Field label="Or paste their resume (optional)">
-            <Textarea value={resumeText} onChange={(e) => setResumeText(e.target.value)} rows={3} />
-          </Field>
-        </form>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="secondary" disabled={busy}>
-              Cancel
-            </Button>
-          </DialogClose>
-          <Button type="submit" form={formId} loading={busy}>
-            <UserPlus aria-hidden strokeWidth={1.5} />
-            Add candidate
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 type Message = { kind: AlertKind; title: string; body?: string };
 type EditableField = 'fullName' | 'countryCode' | 'phone' | 'email';
@@ -194,20 +69,7 @@ function patched(row: CandidateImportRow, patch: Partial<Pick<CandidateImportRow
 }
 
 /** Many candidates from a CSV: check the rows, fix them in place, add the ready ones. */
-export function ImportCandidatesDialog({
-  open,
-  onOpenChange,
-  jobId,
-  jobTitle,
-  onImported,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  jobId: string;
-  jobTitle: string;
-  /** After candidates are added: refresh the list. */
-  onImported: () => void;
-}) {
+export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, onDone }: PanelProps) {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<CandidateImportRow[] | null>(null);
   const [busy, setBusy] = useState<'check' | 'add' | null>(null);
@@ -293,7 +155,7 @@ export function ImportCandidatesDialog({
         setText('');
         onOpenChange(false);
       }
-      onImported();
+      onDone();
     } catch (e) {
       const m = toUserMessage(e, 'add these candidates');
       setMessage({ kind: 'error', title: m.title, body: m.detail });

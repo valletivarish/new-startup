@@ -310,6 +310,7 @@ export function createZohoService(deps: ZohoDeps): ZohoService {
             ...(m.email ? { email: m.email } : {}),
             consentSource: 'customer',
             isTest: link.is_test,
+            source: 'zoho',
           });
           candidateId = r.id;
           created = r.created;

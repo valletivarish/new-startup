@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql, withoutTenantContext } from '@platform/db';
 
+import { runSourceBackfill } from './setup/source-backfill.js';
 import { superDatabase } from './setup/fixtures.js';
 import {
   createOrganization,
@@ -114,12 +115,17 @@ describe('ask-the-candidate link', () => {
 
     const done = await submit(link.token, { ...answer, when: 'now' });
     expect(done.statusCode, done.body).toBe(201);
-    const rows = await superSql<{ consent_source: string; consent_at: string | null; status: string; source: string }>(sql`
-      select c.consent_source, c.consent_at, r.status, r.source
+    const rows = await superSql<{ id: string; consent_source: string; consent_at: string | null; status: string; source: string; candidate_source: string }>(sql`
+      select c.id, c.consent_source, c.consent_at, r.status, r.source, c.source as candidate_source
       from candidates c join call_requests r on r.candidate_id = c.id
       where c.organization_id = ${orgId} and c.phone = ${answer.phone}`);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ consent_source: 'candidate', status: 'queued', source: 'link' });
+    expect(rows[0]).toMatchObject({ consent_source: 'candidate', status: 'queued', source: 'link', candidate_source: 'link' });
+    // An older row stored as manual is relabelled by the backfill: the link is bound to them.
+    await superSql(sql`update candidates set source = 'manual' where id = ${rows[0]!.id}`);
+    await runSourceBackfill();
+    const [relabelled] = await superSql<{ source: string }>(sql`select source from candidates where id = ${rows[0]!.id}`);
+    expect(relabelled!.source).toBe('link');
     expect(rows[0]!.consent_at).not.toBeNull();
 
     const again = await submit(link.token, { ...answer, phone: '9000022222', when: 'now' });

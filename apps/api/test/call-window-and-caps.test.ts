@@ -70,7 +70,7 @@ describe('M3: real calls respect the 9 am - 8 pm India window', () => {
 });
 
 describe('whyCannotCall: the dial refusals, asked without dialling', () => {
-  const why = (now: Date, jobId = randomUUID()) =>
+  const why = (now: Date, jobId: string = randomUUID()) =>
     api.built.app.get(VOICE_SESSION_SERVICE).whyCannotCall(actor(), jobId, randomUUID(), now);
 
   it('gives the hours refusal in the dial own words, outside 9 am - 8 pm', async () => {
@@ -90,7 +90,7 @@ describe('whyCannotCall: the dial refusals, asked without dialling', () => {
       }
     ).jobs;
     const sample = jobs.find((j) => j.isSample)!;
-    expect(await why(OPEN, sample.id)).toMatch(/sample job can only be tried with a test call/);
+    expect(await why(OPEN, sample.id as string)).toMatch(/sample job can only be tried with a test call/);
   });
 
   it('is answered over HTTP too, for people who may place calls', async () => {

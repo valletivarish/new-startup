@@ -68,6 +68,20 @@ describe('call prompt (baseline and own voice loop share buildVoiceProvisionConf
     }).agentPrompt;
   const prompt = build();
 
+  it('never guesses: an uncovered question gets "I\'ll check", even with no must-ask questions', () => {
+    const noQuestions = buildVoiceProvisionConfig({
+      agentPurpose: 'Screen candidates.',
+      agentType: 'hiring',
+      organizationName: 'Acme Software',
+    }).agentPrompt;
+    for (const p of [prompt, noQuestions]) {
+      expect(p).toMatch(/only from the role details and company facts/);
+      expect(p).toMatch(/do not guess/);
+      expect(p).toMatch(/check with the hiring team and they will get back to the candidate/);
+      expect(p).toMatch(/Never invent policies, perks, salary, location, timings or process/);
+    }
+  });
+
   it('threat 2: stays a hiring screen and ends the call if pushed elsewhere', () => {
     expect(prompt).toMatch(/only a screening for this job/);
     expect(prompt).toMatch(/Never sell, advertise, collect payments or debts, run surveys/);
@@ -114,8 +128,8 @@ describe('call prompt (baseline and own voice loop share buildVoiceProvisionConf
     expect(prompt).toMatch(/automated screening assistant/);
   });
 
-  it('adds under 35% to the call prompt (4531 characters before the guardrails)', () => {
-    expect(prompt.length / 4531).toBeLessThan(1.35);
+  it('adds under 40% to the call prompt (4531 characters before the guardrails)', () => {
+    expect(prompt.length / 4531).toBeLessThan(1.4);
   });
 
   it('is not added to non-hiring prompts', () => {

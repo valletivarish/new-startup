@@ -31,7 +31,7 @@ Tests: `apps/api/test/ai-guardrails.test.ts` (prompts, delimiting, post-filters,
 | 5 | Jailbreak or role change by the candidate | No persona change, roleplay or unrelated topics; steer back once, then end the call | "threat 5", `test_off_purpose_and_abuse_end_...` |
 | 6 | Claiming to be human | Existing rule kept: if sincerely asked, says it is an automated screening assistant | "threat 6" |
 
-The call prompt grew from 4,531 to 6,043 characters (+33%) for a typical four-question job.
+The call prompt grew from 4,531 to 6,171 characters (+36%) for a typical four-question job, including the "never guess" answers rule (the answer-only-from-the-documents rule used to live only in the must-ask block).
 
 ## Residual risks
 

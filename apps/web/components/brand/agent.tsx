@@ -203,6 +203,9 @@ export function Agent({
       aria-hidden={label ? undefined : true}
       className={cn('shrink-0 overflow-visible', className)}
       // The first frame, drawn on the server: still, so the server and the client agree.
+      // Only the gradient ids can differ (useId follows the tree, which a suspended page changes);
+      // the ids kept in the DOM are self-consistent, so React's warning is noise.
+      suppressHydrationWarning
       dangerouslySetInnerHTML={markup}
     />
   );

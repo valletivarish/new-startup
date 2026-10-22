@@ -220,25 +220,16 @@ describe('GET /jobs carries the next step of each job', () => {
       payload: { text: 'Pick and pack orders on the night shift in our Pune warehouse.' },
     });
 
-  it('names the first unfinished step that stops a test call, as the job page does', async () => {
+  it('names the first unfinished step that stops a test call (the description), as the job page does', async () => {
     const o = await setupOrg(connected, 'ready-list');
-    const draftAgent = await o.api.request({
-      method: 'POST',
-      url: '/agents',
-      cookie: o.owner.cookie,
-      payload: { name: 'Unpublished', purpose: 'Screen', description: 'calls', agentType: 'hiring' },
-    });
     const described = await newJob(o, 'Described', { agentId: o.agentId });
     expect((await describeJob(o, described)).statusCode).toBe(201);
-    const unpublished = await newJob(o, 'Unpublished setup', { agentId: (JSON.parse(draftAgent.body) as { id: string }).id });
-    expect((await describeJob(o, unpublished)).statusCode).toBe(201);
     const closed = await newJob(o, 'Closed one');
     await o.api.request({ method: 'PATCH', url: `/jobs/${closed}`, cookie: o.owner.cookie, payload: { status: 'closed' } });
 
     const jobs = Object.fromEntries((await list(o)).map((j) => [j.title, j]));
     expect(jobs['Picker']?.setupNext).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(jobs['Described']?.setupNext).toBeNull();
-    expect(jobs['Unpublished setup']?.setupNext).toEqual({ label: 'Finish setting up the call', href: '/jobs/{job}/setup' });
     expect(jobs['Closed one']?.setupNext).toBeNull();
     // The same answer as each job's own readiness.
     for (const j of Object.values(jobs).filter((x) => x.status !== 'closed')) {

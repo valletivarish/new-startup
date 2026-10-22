@@ -318,9 +318,9 @@ describe('requirements endpoints', () => {
 
 describe('workspace settings', () => {
   it('auto-advance is off by default; admins switch it, recruiters cannot', async () => {
-    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: false });
-    expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: true })).body).toEqual({ autoAdvanceMeetsAll: true });
-    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: true });
+    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: false, defaultVoice: 'kore' });
+    expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: true })).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'kore' });
+    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'kore' });
     expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: 'yes' })).status).toBe(422);
 
     const recruiter = await registerUser(api, 'fit-recruiter');

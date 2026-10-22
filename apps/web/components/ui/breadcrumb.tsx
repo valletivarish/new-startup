@@ -12,11 +12,12 @@ export interface Crumb {
 export function Breadcrumb({ items, className }: { items: Crumb[]; className?: string }) {
   return (
     <nav aria-label="Breadcrumb" className={className}>
-      <ol role="list" className="m-0 flex list-none flex-wrap items-center gap-x-1.5 p-0 text-label text-text-3">
+      <ol role="list" className="m-0 flex list-none items-center gap-x-1.5 p-0 text-label text-text-3">
         {items.map((item, i) => {
           const last = i === items.length - 1;
           return (
-            <li key={`${i}-${item.label}`} className="flex min-w-0 items-center gap-x-1.5">
+            // One line however long the page's name is: the last crumb gives way (with an ellipsis), the rest stay whole.
+            <li key={`${i}-${item.label}`} className={cn('flex items-center gap-x-1.5', last ? 'min-w-0' : 'shrink-0')}>
               {i > 0 ? <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" /> : null}
               {item.href && !last ? (
                 <Link

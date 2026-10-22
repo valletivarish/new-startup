@@ -6,6 +6,7 @@ import { CircleCheck, FileCheckCorner, PhoneOff, UsersRound, type LucideIcon } f
 import { Queues } from '../../components/home/queues';
 import { callGate } from '../../components/home/copy';
 import { Button } from '../../components/ui/button';
+import { SkeletonGroup, Skeleton } from '../../components/ui/skeleton';
 import { useTelephony } from '../../features/telephony/use-telephony';
 import type { HomeSnapshot } from '../../lib/hiring-people';
 import { needsYouTasks, type Task } from './needs-you-tasks';
@@ -78,5 +79,20 @@ export function NeedsYou({ snapshot, can }: { snapshot: HomeSnapshot; can: (perm
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Holds the card's place while its numbers load, so the jobs below don't jump down when it arrives. */
+export function NeedsYouPlaceholder() {
+  return (
+    <SkeletonGroup className="mb-6">
+      <div className="rounded-card border border-border bg-canvas px-4 py-3 sm:px-5">
+        <Skeleton className="my-1 h-5 w-24 rounded-pill" />
+        <div className="flex min-h-11 items-center gap-3 py-1">
+          <Skeleton className="size-4 rounded-pill" />
+          <Skeleton className="h-3 w-1/3 rounded-pill" />
+        </div>
+      </div>
+    </SkeletonGroup>
   );
 }

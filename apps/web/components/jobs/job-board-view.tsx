@@ -141,7 +141,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const { labels, stages } = useUseCase();
   const jobId = fromPublicId(params.id) ?? params.id;
   const jobPublicId = toPublicId(jobId);
-  const { counts } = useJobReadiness(jobPublicId);
+  const { counts, next } = useJobReadiness(jobPublicId);
   const basePath = `/jobs/${jobPublicId}/${mode}`;
   // Review opens on answered calls nobody has decided on yet; People on everyone.
   const defaultStage = defaultStageFor(mode);
@@ -753,7 +753,13 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
 
   // The one Add people, always in the header so its window survives the page changing around it.
   // Filled only when adding IS the next step (an empty People tab); otherwise the Next button is the primary.
-  const addIsNext = mode === 'people' && nobodyYet && canReadCandidates && !listError;
+  // And only then: another step's button in the Next line stays the page's one filled button.
+  const addIsNext =
+    mode === 'people' &&
+    nobodyYet &&
+    canReadCandidates &&
+    !listError &&
+    (!next || next.href === `/jobs/${jobPublicId}/people`);
   const addActions = (
     <AddPeople
       variant={addIsNext ? 'primary' : 'secondary'}

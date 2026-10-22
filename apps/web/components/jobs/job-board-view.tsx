@@ -7,16 +7,7 @@
  * Keyboard: J and K move, Enter opens, X selects, Cmd/Ctrl A selects the page.
  */
 
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,18 +42,11 @@ import { UserInitials } from '@/components/shared/user-initials';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/components/ui/cn';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field, Input, SearchInput, Select } from '@/components/ui/input';
-import { Kbd } from '@/components/ui/kbd';
+import { ShortcutsDialog } from './shortcuts-dialog';
 import { Alert } from '@/components/ui/notice';
 import { PageMain } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
@@ -102,13 +86,21 @@ import {
   defaultStageFor,
   needsTypedConfirm,
   peopleListFilters,
+  showFindAndCall,
+  showSelectColumn,
+  visibleDecisionStages,
   type BoardMode,
   type CallFilter,
   type StageFilter,
 } from './people-filters';
 
 const PEOPLE_PAGE_SIZE = 40;
-type Decision = { candidateId: string; status: CandidateStage; previous: CandidateStage; name: string };
+type Decision = {
+  candidateId: string;
+  status: CandidateStage;
+  previous: CandidateStage;
+  name: string;
+};
 
 const CALL_FILTERS: { value: CallFilter; label: string }[] = [
   { value: 'all', label: 'Any call status' },
@@ -133,9 +125,6 @@ const NOBODY: Record<CandidateStage, string> = {
   reviewed: 'No one has moved forward yet',
   declined: 'No one is marked as not moving forward',
 };
-
-const noSubscribe = () => () => {};
-const isApple = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
 /**
  * The job's people board. `people` is every person on the job; `review` is the same board opened
@@ -163,7 +152,10 @@ export function JobBoardView({ mode }: { mode: BoardMode }) {
 function Readiness({ icon: Icon, tone, children }: { icon: LucideIcon; tone: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-start gap-2">
-      <Icon aria-hidden strokeWidth={1.75} className={cn('mt-0.5 size-4 shrink-0', tone)} />
+      {/* One line box tall, so the icon centres on the first line of text. */}
+      <span className="flex h-6 shrink-0 items-center">
+        <Icon aria-hidden strokeWidth={1.75} className={cn('size-4', tone)} />
+      </span>
       <span>{children}</span>
     </span>
   );
@@ -177,7 +169,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const online = useOnline();
-  const apple = useSyncExternalStore(noSubscribe, isApple, () => true);
   const { labels, stages } = useUseCase();
   const jobId = fromPublicId(params.id) ?? params.id;
   const jobPublicId = toPublicId(jobId);
@@ -202,18 +193,27 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   // null until the agent's status is in, 'unknown' when it couldn't be read: never a guessed state.
   const [agentPublished, setAgentPublished] = useState<boolean | 'unknown' | null>(null);
   const [docsPreparing, setDocsPreparing] = useState(false);
-  const [callNoticeByCandidate, setCallNoticeByCandidate] = useState<
-    Record<string, { kind: 'ok' | 'err'; text: string }>
-  >({});
-  const [screenCandidate, setScreenCandidate] = useState<{ id: string; fullName: string } | null>(null);
+  const [callNoticeByCandidate, setCallNoticeByCandidate] = useState<Record<string, { kind: 'ok' | 'err'; text: string }>>(
+    {},
+  );
+  const [screenCandidate, setScreenCandidate] = useState<{
+    id: string;
+    fullName: string;
+  } | null>(null);
   const [phoneDrafts, setPhoneDrafts] = useState<Record<string, string>>({});
   const [savingPhoneId, setSavingPhoneId] = useState<string | null>(null);
   const [callingCandidateId, setCallingCandidateId] = useState<string | null>(null);
   const [listCursor, setListCursor] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [peoplePage, setPeoplePage] = useState(0);
   const [peoplePageCursors, setPeoplePageCursors] = useState<(string | undefined)[]>([undefined]);
   const [nextPeopleCursor, setNextPeopleCursor] = useState<string | null>(null);
-  const [pipelineTotals, setPipelineTotals] = useState<StageTotals>({ all: 0, new: 0, screening: 0, reviewed: 0 });
+  const [pipelineTotals, setPipelineTotals] = useState<StageTotals>({
+    all: 0,
+    new: 0,
+    screening: 0,
+    reviewed: 0,
+  });
   // null: the backend sent no fit counts, so none are shown.
   const [fitTotals, setFitTotals] = useState<FitTotals | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -250,7 +250,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const outboundPhone = telephony.data?.outboundPhone ?? false;
   const openOutbound = Boolean(telephony.data?.openOutbound);
   const telephonyFailed = telephony.isError;
-  const zoho = useQuery({ queryKey: ZOHO_STATUS_KEY, queryFn: getZohoStatus, enabled: can('integrations.read') });
+  const zoho = useQuery({
+    queryKey: ZOHO_STATUS_KEY,
+    queryFn: getZohoStatus,
+    enabled: can('integrations.read'),
+  });
 
   // Changes made here also change Home's queues and the candidates list.
   const touchElsewhere = useCallback(() => {
@@ -366,6 +370,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const key = e.key.toLowerCase();
+      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if (selectedCandidateId) {
         // The sheet is open: J and K walk the list, unless a confirmation is up.
         if (document.querySelector('[role="alertdialog"]')) return;
@@ -476,7 +485,12 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       const res = await listJobCandidates(jobId, {
         limit: PEOPLE_PAGE_SIZE,
         cursor,
-        ...peopleListFilters({ stage: pipelineFilter, fit: fitFilter, call: callFilter, q: peopleQuery }),
+        ...peopleListFilters({
+          stage: pipelineFilter,
+          fit: fitFilter,
+          call: callFilter,
+          q: peopleQuery,
+        }),
       });
       if (seq !== listSeq.current) return;
       setAssignments(res.candidates);
@@ -620,7 +634,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     if (!job?.agentId) {
       setCallNoticeByCandidate((prev) => ({
         ...prev,
-        [candidateId]: { kind: 'err', text: 'This job has no call setup yet. Add one in Set up, then call.' },
+        [candidateId]: {
+          kind: 'err',
+          text: 'This job has no call setup yet. Add one in Set up, then call.',
+        },
       }));
       return;
     }
@@ -653,7 +670,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     } catch (e) {
       setCallNoticeByCandidate((prev) => ({
         ...prev,
-        [candidateId]: { kind: 'err', text: formatApiError(e, 'Couldn’t start the call. Try again in a moment.') },
+        [candidateId]: {
+          kind: 'err',
+          text: formatApiError(e, 'Couldn’t start the call. Try again in a moment.'),
+        },
       }));
     } finally {
       outboundInFlight.current.delete(candidateId);
@@ -672,7 +692,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         delete next[candidateId];
         return next;
       });
-      toast.success(phone ? 'Mobile number saved' : 'Mobile number removed', { toasterId: SHEET_TOASTER });
+      toast.success(phone ? 'Mobile number saved' : 'Mobile number removed', {
+        toasterId: SHEET_TOASTER,
+      });
     } catch (e) {
       const m = toUserMessage(e, 'save the mobile number');
       toast.error(m.title, { description: m.detail, toasterId: SHEET_TOASTER });
@@ -708,7 +730,12 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         reason,
       );
     } catch (e) {
-      setStatuses(updates.map((u) => ({ candidateId: u.candidateId, status: u.previous })));
+      setStatuses(
+        updates.map((u) => ({
+          candidateId: u.candidateId,
+          status: u.previous,
+        })),
+      );
       setPipelineTotals((t) => moveTotals(t, back));
       const m = toUserMessage(e, 'save that decision');
       toast.error(m.title, { description: m.detail, toasterId });
@@ -720,12 +747,20 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       message,
       () => {
         void (async () => {
-          setStatuses(updates.map((u) => ({ candidateId: u.candidateId, status: u.previous })));
+          setStatuses(
+            updates.map((u) => ({
+              candidateId: u.candidateId,
+              status: u.previous,
+            })),
+          );
           setPipelineTotals((t) => moveTotals(t, back));
           try {
             await bulkUpdateJobCandidateStatus(
               jobId,
-              updates.map((u) => ({ candidateId: u.candidateId, status: u.previous })),
+              updates.map((u) => ({
+                candidateId: u.candidateId,
+                status: u.previous,
+              })),
               'Undone',
             );
             toast.success('Change undone', { toasterId });
@@ -734,7 +769,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           } catch {
             // The decision still stands on the server: show it again.
             void refreshList();
-            toast.error('Couldn’t undo that', { description: 'Refresh the page, then try again.', toasterId });
+            toast.error('Couldn’t undo that', {
+              description: 'Refresh the page, then try again.',
+              toasterId,
+            });
           }
         })();
       },
@@ -761,7 +799,14 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     const updates = [...selectedIds].flatMap((candidateId): Decision[] => {
       const row = assignments.find((a) => a.candidateId === candidateId);
       if (!row || !isStage(row.status) || row.status === status) return [];
-      return [{ candidateId, status, previous: row.status, name: row.candidate.fullName }];
+      return [
+        {
+          candidateId,
+          status,
+          previous: row.status,
+          name: row.candidate.fullName,
+        },
+      ];
     });
     if (updates.length === 0) {
       setSelectedIds(new Set());
@@ -857,7 +902,10 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   let readiness: ReactNode;
   if (job.agentId && agentPublished === null) {
     readiness = (
-      <span aria-hidden className="inline-block h-3 w-72 max-w-full rounded-pill bg-muted align-middle motion-safe:animate-pulse" />
+      <span
+        aria-hidden
+        className="inline-block h-3 w-72 max-w-full rounded-pill bg-muted align-middle motion-safe:animate-pulse"
+      />
     );
   } else if (!job.agentId) {
     readiness = (
@@ -912,15 +960,16 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const canCreate = can('candidates.create');
   const pii = can('candidates.read_pii');
   const filtered =
-    Boolean(peopleQuery.trim()) ||
-    callFilter !== defaultCall ||
-    pipelineFilter !== defaultStage ||
-    fitFilter !== 'all';
+    Boolean(peopleQuery.trim()) || callFilter !== defaultCall || pipelineFilter !== defaultStage || fitFilter !== 'all';
   const hasRequirements = requirementLines(job.requirements).length > 0;
   // Phones and tablets: the call status and the fit lanes share one select, so no extra row.
   const callOrFit = fitFilter !== 'all' ? `fit:${fitFilter}` : callFilter;
   const fitOptions = [
-    { value: 'all' as const, label: 'Any fit', count: listError ? null : laneCount(fitTotals, 'all') },
+    {
+      value: 'all' as const,
+      label: 'Any fit',
+      count: listError ? null : laneCount(fitTotals, 'all'),
+    },
     ...FIT_LANES.map((lane) => ({
       value: lane,
       label: LANE_LABEL[lane],
@@ -930,9 +979,23 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const nobodyYet = pipelineTotals.all === 0 && !filtered;
   const stageTotal = pipelineFilter === 'all' ? pipelineTotals.all : (pipelineTotals[pipelineFilter] ?? 0);
   const checkedHere = pagedAssignments.filter((a) => selectedIds.has(a.candidateId)).length;
+  // Only what helps with this many people: options with nobody in them, and search on a short list, are noise.
+  const decisionStages = visibleDecisionStages(STAGES, listError ? null : pipelineTotals, pipelineFilter);
+  const showDecision = decisionStages.length > 0;
+  const showFind = showFindAndCall(
+    pipelineTotals.all,
+    Boolean(peopleQuery.trim()) || Boolean(peopleQueryDraft.trim()) || callFilter !== defaultCall,
+  );
+  // Sorting by fit is what Review is for; People shows it only while a fit filter is in use.
+  const showFitFilter = hasRequirements && (mode === 'review' || fitFilter !== 'all');
+  const selectable = showSelectColumn(pagedAssignments.length);
 
+  // The one Add people, always in the header so its window survives the page changing around it.
+  // Filled only when adding IS the next step (an empty People tab); otherwise the Next button is the primary.
+  const addIsNext = mode === 'people' && nobodyYet && canReadCandidates && !listError;
   const addActions = (
     <AddPeople
+      variant={addIsNext ? 'primary' : 'secondary'}
       ctx={{ can, zohoConnected: zoho.data?.connection != null }}
       jobId={jobId}
       jobPublicId={jobPublicId}
@@ -968,7 +1031,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           current={mode}
           readiness={readiness}
           // An empty job carries these in its empty state: one main action on screen.
-          actions={canCreate && !(nobodyYet && canReadCandidates && !listError) ? addActions : undefined}
+          actions={canCreate ? addActions : undefined}
           workItemLabel={labels.workItem.many}
         />
 
@@ -993,7 +1056,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
               title="No answers yet"
               description="People show up here after their screening call."
               action={
-                <Button asChild>
+                <Button asChild variant="secondary">
                   <Link href={`/jobs/${jobPublicId}/people`}>Go to People</Link>
                 </Button>
               }
@@ -1005,8 +1068,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             <EmptyState
               agent="idle"
               title={`No ${contactMany} on this job yet`}
-              description={`Add them one at a time, from a resume, or upload a CSV. Each one then gets a call that asks your questions.`}
-              action={canCreate ? addActions : null}
+              description={
+                canCreate
+                  ? 'Use Add people to add them one at a time, from a resume, or from a CSV. Each one then gets a call that asks your questions.'
+                  : 'People added to this job show up here.'
+              }
               className="py-16"
             />
           </div>
@@ -1015,88 +1081,123 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             <h2 id="board-heading" className="sr-only">
               {labels.contact.many} on this job
             </h2>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Segmented
-                label="Filter by decision"
-                value={pipelineFilter}
-                onValueChange={setPipelineFilter}
-                // Five options with counts won't fit below lg: a native select there.
-                collapseBelow="lg"
-                // Counts only while they are the server's: a failed load shows none, never zeros.
-                options={[
-                  { value: 'all', label: 'All', count: listError ? null : pipelineTotals.all },
-                  ...STAGES.map((stage) => ({
-                    value: stage,
-                    label: decisionLabel(stage, stages),
-                    count: listError ? null : pipelineTotals[stage],
-                  })),
-                ]}
-              />
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                <SearchInput
-                  value={peopleQueryDraft}
-                  onChange={(e) => setPeopleQueryDraft(e.target.value)}
-                  placeholder="Name or mobile"
-                  aria-label={`Find ${contactMany} by name or mobile`}
-                  className="sm:w-56"
-                />
-                <Select
-                  value={callFilter}
-                  onChange={(e) => changeCallFilter(e.target.value as CallFilter)}
-                  aria-label="Filter by call"
-                  className={cn('sm:w-44', hasRequirements && 'max-lg:hidden')}
-                >
-                  {CALL_FILTERS.map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </Select>
-                {hasRequirements ? (
-                  <Select
-                    value={callOrFit}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v.startsWith('fit:')) {
-                        changeCallFilter('all');
-                        setFitFilter(v.slice(4) as FitLane);
-                      } else {
-                        changeCallFilter(v as CallFilter);
-                        if (fitFilter !== 'all') setFitFilter('all');
-                      }
-                    }}
-                    aria-label="Filter by call or fit"
-                    className="sm:w-48 lg:hidden"
-                  >
-                    {CALL_FILTERS.map((f) => (
-                      <option key={f.value} value={f.value}>
-                        {f.label}
-                      </option>
-                    ))}
-                    <optgroup label="Fit with requirements">
-                      {fitOptions.slice(1).map((o) => (
-                        <option key={o.value} value={`fit:${o.value}`}>
-                          {o.count != null ? `${o.label} · ${o.count}` : o.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </Select>
+            {showDecision || showFind || showFitFilter ? (
+              <div
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-3',
+                  !showDecision && !showFind && 'lg:hidden',
+                )}
+              >
+                {showDecision ? (
+                  <Segmented
+                    label="Filter by decision"
+                    value={pipelineFilter}
+                    onValueChange={setPipelineFilter}
+                    // Options with counts won't fit below lg: a native select there.
+                    collapseBelow="lg"
+                    // Counts only while they are the server's: a failed load shows none, never zeros.
+                    options={[
+                      {
+                        value: 'all',
+                        label: 'All',
+                        count: listError ? null : pipelineTotals.all,
+                      },
+                      ...decisionStages.map((stage) => ({
+                        value: stage,
+                        label: decisionLabel(stage, stages),
+                        count: listError ? null : (pipelineTotals[stage] ?? 0),
+                      })),
+                    ]}
+                  />
                 ) : null}
+                <div
+                  className={cn(
+                    'flex w-full flex-col gap-3 sm:w-auto sm:flex-row',
+                    !showDecision && 'sm:ml-auto',
+                    !showFind && 'lg:hidden',
+                  )}
+                >
+                  {showFind ? (
+                    <>
+                      <SearchInput
+                        value={peopleQueryDraft}
+                        onChange={(e) => setPeopleQueryDraft(e.target.value)}
+                        placeholder="Name or mobile"
+                        aria-label={`Find ${contactMany} by name or mobile`}
+                        className="sm:w-56"
+                      />
+                      <Select
+                        value={callFilter}
+                        onChange={(e) => changeCallFilter(e.target.value as CallFilter)}
+                        aria-label="Filter by call"
+                        className={cn('sm:w-44', showFitFilter && 'max-lg:hidden')}
+                      >
+                        {CALL_FILTERS.map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </>
+                  ) : null}
+                  {showFitFilter ? (
+                    <Select
+                      value={callOrFit}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v.startsWith('fit:')) {
+                          changeCallFilter('all');
+                          setFitFilter(v.slice(4) as FitLane);
+                        } else {
+                          changeCallFilter(v as CallFilter);
+                          if (fitFilter !== 'all') setFitFilter('all');
+                        }
+                      }}
+                      aria-label={showFind ? 'Filter by call or fit' : 'Filter by fit'}
+                      className="sm:w-48 lg:hidden"
+                    >
+                      {showFind ? (
+                        CALL_FILTERS.map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))
+                      ) : (
+                        // The call filter is hidden on a short list: this keeps its value and clears the fit.
+                        <option value={callFilter}>Any fit</option>
+                      )}
+                      <optgroup label="Fit with requirements">
+                        {fitOptions.slice(1).map((o) => (
+                          <option key={o.value} value={`fit:${o.value}`}>
+                            {o.count != null ? `${o.label} · ${o.count}` : o.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </Select>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            ) : null}
 
-            {hasRequirements ? (
+            {showFitFilter ? (
               <div className="max-lg:hidden">
-                <Segmented label="Filter by fit with requirements" value={fitFilter} onValueChange={setFitFilter} options={fitOptions} />
+                <Segmented
+                  label="Filter by fit with requirements"
+                  value={fitFilter}
+                  onValueChange={setFitFilter}
+                  options={fitOptions}
+                />
               </div>
-            ) : (
+            ) : null}
+
+            {mode === 'review' && !hasRequirements ? (
               <p className="m-0 text-meta text-text-3">
                 <Link href={`/jobs/${jobPublicId}/setup#requirements`} className={INLINE_LINK}>
                   Add requirements to sort candidates
                 </Link>{' '}
                 into Meets all, Needs a look and Doesn’t meet after each call.
               </p>
-            )}
+            ) : null}
 
             {listError ? (
               <div className="rounded-card border border-border bg-canvas">
@@ -1149,6 +1250,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             ) : (
               <div
                 ref={listRef}
+                data-reveal-check={selectable ? '' : undefined}
+                data-selecting={selectedIds.size > 0 ? '' : undefined}
                 onFocus={(e) => {
                   const i = rowTitles().indexOf(e.target as HTMLElement);
                   if (i >= 0) setListCursor(i);
@@ -1157,21 +1260,25 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                 <ListRows
                   aria-label={`${labels.contact.many} on ${job.title}`}
                   aria-busy={listBusy || undefined}
-                  columns={`auto minmax(0,1fr)${hasRequirements ? ' auto' : ''}${pii ? ' auto' : ''} auto`}
+                  // Compact: name, fit, mobile and status sit together; the spare width is on the right.
+                  columns={`${selectable ? 'auto ' : ''}minmax(12rem,17rem)${hasRequirements ? ' minmax(0,1fr)' : ''}${pii ? ' auto' : ''} auto${hasRequirements ? '' : ' minmax(0,1fr)'}`}
                   header={
                     <>
-                      <span className="flex items-center">
-                        <Checkbox
+                      {selectable ? (
+                        <span data-strip-check="head" className="flex items-center">
+                          <Checkbox
+                            className="-ml-2 -mr-2"
                           aria-label="Select everyone on this page"
-                          checked={checkedHere > 0 && checkedHere === pagedAssignments.length}
-                          indeterminate={checkedHere > 0 && checkedHere < pagedAssignments.length}
-                          onChange={(e) =>
-                            setSelectedIds(
-                              e.target.checked ? new Set(pagedAssignments.map((a) => a.candidateId)) : new Set(),
-                            )
-                          }
-                        />
-                      </span>
+                            checked={checkedHere > 0 && checkedHere === pagedAssignments.length}
+                            indeterminate={checkedHere > 0 && checkedHere < pagedAssignments.length}
+                            onChange={(e) =>
+                              setSelectedIds(
+                                e.target.checked ? new Set(pagedAssignments.map((a) => a.candidateId)) : new Set(),
+                              )
+                            }
+                          />
+                        </span>
+                      ) : null}
                       <span>Name</span>
                       {hasRequirements ? <span>Fit</span> : null}
                       {pii ? <span>Mobile</span> : null}
@@ -1184,17 +1291,20 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                       key={row.id}
                       selected={row.candidateId === selectedCandidateId}
                       checkbox={
-                        <Checkbox
-                          aria-label={`Select ${row.candidate.fullName}`}
-                          checked={selectedIds.has(row.candidateId)}
-                          onChange={() => toggleSelected(row.candidateId)}
-                        />
+                        selectable ? (
+                          <Checkbox
+                            className="-ml-2 -mr-2"
+                            aria-label={`Select ${row.candidate.fullName}`}
+                            checked={selectedIds.has(row.candidateId)}
+                            onChange={() => toggleSelected(row.candidateId)}
+                          />
+                        ) : undefined
                       }
                     >
                       <ListRowPrimary
                         avatar={<UserInitials name={row.candidate.fullName} />}
                         title={row.candidate.fullName}
-                        meta={sourceTag(row.candidate.source)}
+                        tag={sourceTag(row.candidate.source)}
                         onOpen={() => openCandidate(row.candidateId)}
                       />
                       {hasRequirements ? (
@@ -1223,21 +1333,13 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
 
             {!listError && pagedAssignments.length > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="m-0 hidden flex-wrap items-center gap-x-3 gap-y-1 text-meta text-text-3 md:flex [@media(pointer:coarse)]:hidden">
-                  <span className="inline-flex items-center gap-1">
-                    <Kbd>J</Kbd>
-                    <Kbd>K</Kbd> move
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Kbd>Enter</Kbd> open
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Kbd>X</Kbd> select
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Kbd>{apple ? '⌘A' : 'Ctrl A'}</Kbd> select the page
-                  </span>
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(true)}
+                  className="hidden rounded-xs text-meta text-text-3 underline underline-offset-4 hover:text-text md:inline [@media(pointer:coarse)]:hidden"
+                >
+                  Keyboard shortcuts
+                </button>
                 {peoplePage > 0 || nextPeopleCursor ? (
                   <div className="ml-auto flex items-center gap-3">
                     <p className="m-0 text-meta tabular-nums text-text-3">
@@ -1332,12 +1434,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                   >
                     Put on hold
                   </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    loading={bulkBusy}
-                    onClick={() => requestBulkStatus('reviewed')}
-                  >
+                  <Button type="button" size="sm" loading={bulkBusy} onClick={() => requestBulkStatus('reviewed')}>
                     Move forward
                   </Button>
                 </div>
@@ -1392,6 +1489,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             ) : null}
           </DialogContent>
         </Dialog>
+
+        <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
         {shownRow ? (
           <CandidateDetailSheet

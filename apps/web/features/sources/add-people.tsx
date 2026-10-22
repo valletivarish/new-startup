@@ -55,7 +55,12 @@ export function AddPeople({
   jobPublicId,
   jobTitle,
   onDone,
-}: { ctx: SourceCtx } & Pick<PanelProps, 'jobId' | 'jobPublicId' | 'jobTitle' | 'onDone'>) {
+  variant = 'primary',
+}: {
+  ctx: SourceCtx;
+  /** Secondary whenever another button is the page's next step. */
+  variant?: 'primary' | 'secondary';
+} & Pick<PanelProps, 'jobId' | 'jobPublicId' | 'jobTitle' | 'onDone'>) {
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const Panel = useMemo(() => (active ? panelFor(active) : null), [active]);
@@ -65,7 +70,7 @@ export function AddPeople({
     <>
       <Menu.Root>
         <Menu.Trigger asChild>
-          <Button type="button">
+          <Button type="button" variant={variant}>
             <UserPlus aria-hidden strokeWidth={1.5} />
             Add people
             <ChevronDown aria-hidden strokeWidth={1.5} className="size-4" />

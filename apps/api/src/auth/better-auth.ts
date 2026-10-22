@@ -37,7 +37,7 @@ export interface AuthDeps {
 export function createAuth(deps: AuthDeps) {
   const { db, env, notifications, onAuthEvent } = deps;
 
-  const trustedOrigins = new Set<string>([env.WEB_URL]);
+  const trustedOrigins = new Set<string>([env.WEB_URL, ...env.AUTH_EXTRA_ORIGINS]);
   try {
     const web = new URL(env.WEB_URL);
     if (web.hostname === 'localhost') {

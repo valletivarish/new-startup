@@ -12,6 +12,12 @@ const EnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   API_URL: z.string().url().default('http://localhost:3001'),
   WEB_URL: z.string().url().default('http://localhost:3000'),
+  /** Extra web origins sign-in accepts, comma separated (e.g. a second local dev server). */
+  AUTH_EXTRA_ORIGINS: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.string().url())),
 
   DATABASE_URL: z
     .string()

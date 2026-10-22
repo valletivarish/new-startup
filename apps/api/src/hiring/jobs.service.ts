@@ -174,6 +174,7 @@ export interface JobsService {
   ): Promise<{
     candidates: readonly JobCandidateRow[];
     nextCursor: string | null;
+    /** Stage counts under the same search and call status (not the stage or lane filter). */
     totals: {
       all: number;
       new: number;
@@ -181,7 +182,7 @@ export interface JobsService {
       reviewed: number;
       declined: number;
     };
-    /** Lane counts under the same search (not the stage or lane filter). */
+    /** Lane counts under the same search and call status (not the stage or lane filter). */
     fitTotals: Record<FitLane, number>;
   }>;
   getRequirements(actor: Actor, jobId: string): Promise<JobRequirements | null>;
@@ -275,6 +276,19 @@ const LATEST_FIT = sql`
     limit 1
   ) vf on true`;
 const FIT_LANE = sql`coalesce(vf.fit->>'overall', 'not_screened')`;
+/** The latest phone call of candidate `c` (alias vs): the call status every list and count reads. */
+const LATEST_PHONE_CALL = sql`
+  left join lateral (
+    select v.status
+    from voice_sessions v
+    join agent_sessions s on s.id = v.session_id
+    where v.organization_id = c.organization_id
+      and v.job_id = c.job_id
+      and v.candidate_id = c.id
+      and s.channel = 'phone'
+    order by v.started_at desc nulls last, v.created_at desc
+    limit 1
+  ) vs on true`;
 
 
 type JobCandidateRecord = {
@@ -842,23 +856,24 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
         async (tx) => {
           await loadJob(tx, actor, jobId);
 
+          const search = qLike
+            ? sql`and (c.full_name ilike ${qLike} or coalesce(c.phone, '') ilike ${qLike})`
+            : sql``;
+
+          // The counts follow the search and the call status, as the list does, so a tab that
+          // lists only answered calls (Review) counts only them.
           const totalsRows = await tx.execute<{
             status: string;
             n: string;
           }>(sql`
-            select screening_status as status, count(*)::text as n
-            from candidates
-            where job_id = ${jobId}
-              and organization_id = ${actor.organizationId}
-              ${
-                qLike
-                  ? sql`and (
-                      full_name ilike ${qLike}
-                      or coalesce(phone, '') ilike ${qLike}
-                    )`
-                  : sql``
-              }
-            group by screening_status
+            select c.screening_status as status, count(*)::text as n
+            from candidates c
+            ${callFilter ? LATEST_PHONE_CALL : sql``}
+            where c.job_id = ${jobId}
+              and c.organization_id = ${actor.organizationId}
+              ${search}
+              ${callFilter ? sql`and ${CALL_STATUS_SQL} = ${callFilter}` : sql``}
+            group by c.screening_status
           `);
           const totals = {
             all: 0,
@@ -880,16 +895,11 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
             select ${FIT_LANE} as lane, count(*)::text as n
             from candidates c
             ${LATEST_FIT}
+            ${callFilter ? LATEST_PHONE_CALL : sql``}
             where c.job_id = ${jobId}
               and c.organization_id = ${actor.organizationId}
-              ${
-                qLike
-                  ? sql`and (
-                      c.full_name ilike ${qLike}
-                      or coalesce(c.phone, '') ilike ${qLike}
-                    )`
-                  : sql``
-              }
+              ${search}
+              ${callFilter ? sql`and ${CALL_STATUS_SQL} = ${callFilter}` : sql``}
             group by 1
           `);
           const fitTotals: Record<FitLane, number> = { meets_all: 0, check: 0, doesnt_meet: 0, not_screened: 0 };
@@ -902,17 +912,7 @@ export function createJobsService(database: Database, purpose?: PurposeScreenDep
                    c.full_name, c.source, c.phone, c.created_at::text,
                    vs.status as phone_call_status, vf.fit
             from candidates c
-            left join lateral (
-              select v.status
-              from voice_sessions v
-              join agent_sessions s on s.id = v.session_id
-              where v.organization_id = c.organization_id
-                and v.job_id = c.job_id
-                and v.candidate_id = c.id
-                and s.channel = 'phone'
-              order by v.started_at desc nulls last, v.created_at desc
-              limit 1
-            ) vs on true
+            ${LATEST_PHONE_CALL}
             ${LATEST_FIT}
             where c.job_id = ${jobId}
               and c.organization_id = ${actor.organizationId}

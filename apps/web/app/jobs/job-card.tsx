@@ -48,7 +48,7 @@ export function JobCard({
       </ListCell>
       <ListCell className={sample ? 'flex flex-wrap items-center gap-x-4 text-text' : 'text-text'}>
         {nextLine ? (
-          <>
+          <span className="inline-flex flex-wrap items-center gap-x-1">
             <span className="text-text-2">Next: </span>
             {/* relative: above the title link's row-wide overlay, so this link takes its own taps. */}
             <Link
@@ -57,11 +57,11 @@ export function JobCard({
             >
               {nextLine.label}
             </Link>
-          </>
+          </span>
         ) : null}
         {sample ? <DeleteSampleJob jobId={job.id} /> : null}
       </ListCell>
-      <ListCell kind="tag">
+      <ListCell kind="tag" className="flex-wrap items-center gap-1.5">
         {sample ? <StatusBadge tone="neutral">Sample</StatusBadge> : null}
         <StatusTag domain="job" value={job.status} />
       </ListCell>

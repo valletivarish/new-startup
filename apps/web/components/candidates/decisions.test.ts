@@ -46,12 +46,12 @@ describe('decisions', () => {
 describe('noConnectReason', () => {
   it('names why a call never connected, and stays out of the way when it did', () => {
     expect(noConnectReason('failed', 'no_answer')).toBe(getStateMeta('call', 'no_answer').label);
-    expect(noConnectReason('failed', 'no_answer')).toBe("Didn't connect · Rang out");
-    expect(noConnectReason('failed', 'voicemail')).toBe("Didn't connect · Voicemail");
+    expect(noConnectReason('failed', 'no_answer')).toBe("Didn’t connect · Rang out");
+    expect(noConnectReason('failed', 'voicemail')).toBe("Didn’t connect · Voicemail");
     expect(noConnectReason('failed', 'invalid_number')).toBe(getStateMeta('call', 'invalid_number').label);
-    expect(noConnectReason('failed', 'carrier_blocked')).toBe("Didn't connect");
-    expect(noConnectReason('failed', 'ended')).toBe("Didn't connect");
-    expect(noConnectReason('failed', null)).toBe("Didn't connect");
+    expect(noConnectReason('failed', 'carrier_blocked')).toBe("Didn’t connect");
+    expect(noConnectReason('failed', 'ended')).toBe("Didn’t connect");
+    expect(noConnectReason('failed', null)).toBe("Didn’t connect");
     expect(noConnectReason('completed', null)).toBeNull();
     expect(noConnectReason('not_called', null)).toBeNull();
   });

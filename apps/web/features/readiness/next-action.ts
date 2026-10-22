@@ -40,7 +40,7 @@ export function nextAction(
   if (counts.total === 0) return to('Add people', 'people');
   if (counts.toReview > 0) return to(`Review ${counts.toReview} ${counts.toReview === 1 ? 'answer' : 'answers'}`, 'review');
   if (counts.notConnected > 0) {
-    return to(`Retry ${counts.notConnected} ${counts.notConnected === 1 ? 'call' : 'calls'} that didn't connect`, 'people');
+    return to(`Retry ${counts.notConnected} ${counts.notConnected === 1 ? 'call' : 'calls'} that didn’t connect`, 'people');
   }
   if (counts.notCalled > 0) return to('Start calling', 'people');
   return to(ALL_CAUGHT_UP, 'people');

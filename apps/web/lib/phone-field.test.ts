@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { composeE164, splitE164 } from '../lib/phone-field';
+import { composeE164, isCallableMobile, splitE164 } from '../lib/phone-field';
+
+describe('isCallableMobile', () => {
+  it('accepts a ten digit Indian mobile and rejects short or wrong-looking numbers', () => {
+    expect(isCallableMobile('+919876544444')).toBe(true);
+    expect(isCallableMobile('9876544444')).toBe(true);
+    expect(isCallableMobile('123')).toBe(false);
+    expect(isCallableMobile('+911234567890')).toBe(false);
+    expect(isCallableMobile('+9198765')).toBe(false);
+  });
+  it('is looser outside India', () => {
+    expect(isCallableMobile('+442071838750')).toBe(true);
+    expect(isCallableMobile('+4412')).toBe(false);
+  });
+});
 
 describe('phone-field', () => {
   it('defaults bare Indian mobiles to +91', () => {

@@ -245,8 +245,8 @@ export function CandidateDetailSheet({
             <div className="flex items-start gap-3">
               <UserInitials name={name} size="lg" />
               <div className="min-w-0 flex-1">
-                <SheetTitle className="truncate">{name}</SheetTitle>
-                <SheetDescription className="truncate">{job.title}</SheetDescription>
+                <SheetTitle className="truncate" title={name}>{name}</SheetTitle>
+                <SheetDescription className="truncate" title={job.title}>{job.title}</SheetDescription>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <IconButton

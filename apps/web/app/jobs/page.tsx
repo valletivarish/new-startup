@@ -31,7 +31,7 @@ import { useMe } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
 import { JobList } from './job-list';
 import { LiveCalls } from './live-calls';
-import { NeedsYou } from './needs-you';
+import { NeedsYou, NeedsYouPlaceholder } from './needs-you';
 
 /*
   Jobs is home: what needs you first (three rows, then Show all), then every job as a row with
@@ -129,7 +129,11 @@ function JobsPageInner() {
         ) : (
           <>
             <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
-            {home.data ? <NeedsYou snapshot={home.data} can={can} /> : null}
+            {home.data ? (
+              <NeedsYou snapshot={home.data} can={can} />
+            ) : home.isPending && home.fetchStatus !== 'idle' ? (
+              <NeedsYouPlaceholder />
+            ) : null}
             <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
           </>
         )}
@@ -196,7 +200,18 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? null : onOpenChange(next))}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        // Whatever was complained about last time is not waiting when it opens again.
+        if (!next) {
+          setTitleError(null);
+          setFormError(null);
+        }
+        onOpenChange(next);
+      }}
+    >
       <DialogContent hideClose={busy}>
         <DialogHeader>
           <DialogTitle>Create a {job}</DialogTitle>
@@ -208,7 +223,10 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <Field label={`${labels.workItem.one} title`} error={titleError}>
             <Input
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (titleError) setTitleError(null);
+              }}
               placeholder="For example, Warehouse supervisor"
               maxLength={200}
               autoComplete="off"

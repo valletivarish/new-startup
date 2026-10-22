@@ -23,6 +23,7 @@ export function JobPageHeader({
   current,
   readiness,
   actions,
+  nextHere,
   workItemLabel = 'Jobs',
 }: {
   /** The id used in URLs. */
@@ -34,6 +35,8 @@ export function JobPageHeader({
   readiness?: ReactNode;
   /** Page actions: right of the title from md, below it on phones. */
   actions?: ReactNode;
+  /** The Next step is on this very tab: a button that does it here, instead of the line standing alone. */
+  nextHere?: { label: string; onClick: () => void };
   workItemLabel?: string;
 }) {
   const job = useJobReadiness(jobId);
@@ -80,7 +83,14 @@ export function JobPageHeader({
           <p className="m-0 min-w-0 text-body font-medium text-text">
             {next.label === ALL_CAUGHT_UP ? ALL_CAUGHT_UP : `Next: ${next.label}`}
           </p>
-          {next.label === ALL_CAUGHT_UP || next.href === `/jobs/${jobId}/${current}` ? null : (
+          {next.label === ALL_CAUGHT_UP ? null : next.href === `/jobs/${jobId}/${current}` ? (
+            nextHere ? (
+              <Button type="button" size="sm" onClick={nextHere.onClick}>
+                {nextHere.label}
+                <ArrowRight aria-hidden strokeWidth={1.5} />
+              </Button>
+            ) : null
+          ) : (
             <Button asChild size="sm">
               <Link href={next.href}>
                 {next.label}

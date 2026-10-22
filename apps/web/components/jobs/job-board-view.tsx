@@ -141,7 +141,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const { labels, stages } = useUseCase();
   const jobId = fromPublicId(params.id) ?? params.id;
   const jobPublicId = toPublicId(jobId);
-  const { counts } = useJobReadiness(jobPublicId);
+  const { counts, next } = useJobReadiness(jobPublicId);
   const basePath = `/jobs/${jobPublicId}/${mode}`;
   // Review opens on answered calls nobody has decided on yet; People on everyone.
   const defaultStage = defaultStageFor(mode);
@@ -191,6 +191,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const tabParam = searchParams.get('tab');
   const listRef = useRef<HTMLDivElement>(null);
   const listSeq = useRef(0);
+  // Which filters the list on screen was loaded with, and whether to open its first person once it matches.
+  const shownFor = useRef('');
+  const [openFirstFor, setOpenFirstFor] = useState<'not_called' | 'failed' | null>(null);
 
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
@@ -274,6 +277,23 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     router.replace(`${basePath}?${q.toString()}`, { scroll: false });
   }
 
+  // The Next line's button on this tab: the people it counts, and the first of them opened to call.
+  // Those are the people nobody has decided on yet (the Next line counts no one else).
+  function openFirstWhoNeedCalling(call: 'not_called' | 'failed') {
+    if (pipelineFilter !== 'new') setUrlFilter('stage', 'new');
+    if (callFilter !== call) changeCallFilter(call);
+    setOpenFirstFor(call);
+  }
+
+  // Opens once the list on screen is the one asked for, so a half-changed filter never picks the person.
+  useEffect(() => {
+    if (!openFirstFor || listBusy || !listLoaded) return;
+    if (shownFor.current !== `new|${fitFilter}|${openFirstFor}|${peopleQuery}`) return;
+    setOpenFirstFor(null);
+    const first = assignments[0];
+    if (first) openCandidate(first.candidateId, { tab: defaultSheetTab(first, canScreen) });
+  }, [openFirstFor, listBusy, listLoaded, assignments]);
+
   function closeCandidate() {
     const q = new URLSearchParams(searchParams.toString());
     q.delete('c');
@@ -288,6 +308,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   useEffect(() => {
     setListCursor((c) => Math.min(c, Math.max(0, pagedAssignments.length - 1)));
   }, [pagedAssignments.length]);
+
+  // A new page starts at its first row, not wherever the buttons below the last one left the view.
+  function showTopOfList() {
+    listRef.current?.scrollIntoView({ block: 'start' });
+  }
 
   const selectedVisibleIndex = useMemo(() => {
     if (!selectedCandidateId) return -1;
@@ -434,6 +459,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       setPipelineTotals(res.totals);
       setFitTotals(res.fitTotals ?? null);
       setNextPeopleCursor(res.nextCursor);
+      shownFor.current = `${pipelineFilter}|${fitFilter}|${callFilter}|${peopleQuery}`;
     },
     [jobId, pipelineFilter, fitFilter, callFilter, peopleQuery],
   );
@@ -748,7 +774,13 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
 
   // The one Add people, always in the header so its window survives the page changing around it.
   // Filled only when adding IS the next step (an empty People tab); otherwise the Next button is the primary.
-  const addIsNext = mode === 'people' && nobodyYet && canReadCandidates && !listError;
+  // And only then: another step's button in the Next line stays the page's one filled button.
+  const addIsNext =
+    mode === 'people' &&
+    nobodyYet &&
+    canReadCandidates &&
+    !listError &&
+    (!next || next.href === `/jobs/${jobPublicId}/people`);
   const addActions = (
     <AddPeople
       variant={addIsNext ? 'primary' : 'secondary'}
@@ -762,6 +794,16 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       }}
     />
   );
+
+  // On People the Next line can be done right here; on Review it is the page itself.
+  const nextHere =
+    mode === 'people' && canScreen && canReadCandidates && !listError && next?.href === `/jobs/${jobPublicId}/people`
+      ? next.label === 'Start calling'
+        ? { label: 'Start calling', onClick: () => openFirstWhoNeedCalling('not_called') }
+        : next.label.startsWith('Retry')
+          ? { label: 'Retry calls', onClick: () => openFirstWhoNeedCalling('failed') }
+          : undefined
+      : undefined;
 
   function clearFilters() {
     setPeopleQueryDraft('');
@@ -788,6 +830,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           readiness={readiness}
           // An empty job carries these in its empty state: one main action on screen.
           actions={canCreate ? addActions : undefined}
+          nextHere={nextHere}
           workItemLabel={labels.workItem.many}
         />
 
@@ -1007,6 +1050,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             ) : (
               <div
                 ref={listRef}
+                className="scroll-mt-20"
                 data-reveal-check={selectable ? '' : undefined}
                 data-selecting={selectedIds.size > 0 ? '' : undefined}
                 onFocus={(e) => {
@@ -1018,7 +1062,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                   aria-label={`${labels.contact.many} on ${job.title}`}
                   aria-busy={listBusy || undefined}
                   // Compact: name, fit, mobile and status sit together; the spare width is on the right.
-                  columns={`${selectable ? 'auto ' : ''}minmax(12rem,17rem)${hasRequirements ? ' minmax(0,1fr)' : ''}${pii ? ' auto' : ''} auto${hasRequirements ? '' : ' minmax(0,1fr)'}`}
+                  columns={`${selectable ? 'auto ' : ''}minmax(9rem,17rem)${hasRequirements ? ' minmax(7rem,1fr)' : ''}${pii ? ' auto' : ''} auto${hasRequirements ? '' : ' minmax(0,1fr)'}`}
                   header={
                     <>
                       {selectable ? (
@@ -1062,6 +1106,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         avatar={<UserInitials name={row.candidate.fullName} />}
                         title={row.candidate.fullName}
                         tag={sourceTag(row.candidate.source)}
+                        tagHiddenMidWidth
                         onOpen={() => openCandidate(row.candidateId)}
                       />
                       {hasRequirements ? (
@@ -1071,7 +1116,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         </ListCell>
                       ) : null}
                       {pii ? (
-                        <ListCell className="tabular-nums max-md:hidden">
+                        <ListCell className="min-w-[7.5rem] whitespace-nowrap tabular-nums max-md:hidden">
                           {row.candidate.phone?.trim() ? (
                             formatPhone(row.candidate.phone)
                           ) : (
@@ -1100,7 +1145,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                 {peoplePage > 0 || nextPeopleCursor ? (
                   <div className="ml-auto flex items-center gap-3">
                     <p className="m-0 text-meta tabular-nums text-text-3">
-                      Page {peoplePage + 1} · {people(stageTotal)}
+                      Page {peoplePage + 1} of {Math.max(peoplePage + 1, Math.ceil(stageTotal / PEOPLE_PAGE_SIZE))} · {people(stageTotal)}
                     </p>
                     <Button
                       type="button"
@@ -1112,6 +1157,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         setPeoplePage(prevPage);
                         setListCursor(0);
                         void loadList(peoplePageCursors[prevPage]);
+                        showTopOfList();
                       }}
                     >
                       Previous
@@ -1132,6 +1178,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         setPeoplePage(nextPage);
                         setListCursor(0);
                         void loadList(nextPeopleCursor);
+                        showTopOfList();
                       }}
                     >
                       Next

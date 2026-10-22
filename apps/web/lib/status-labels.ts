@@ -59,7 +59,7 @@ export interface StateMeta {
 const s = (label: string, family: StateFamily, glyph: StateGlyph): StateMeta => ({ label, family, glyph });
 
 const calling = s('On the phone', 'live', 'PhoneOutgoing');
-const callFailed = s("Didn't connect", 'failed', 'TriangleAlert');
+const callFailed = s("Didn’t connect", 'failed', 'TriangleAlert');
 // Not a row of spec 2.6, which only names the review states of a finished call. Shown for a
 // finished call when nothing waits on a person: the stage is already decided, or unknown.
 // callStateKey gives results_pending or ready_for_review while the stage is still open.
@@ -89,11 +89,11 @@ const call = {
   completed: callEnded,
   ended: callEnded,
   // failureReason, per the backend contract. Reasons with no words of their own read as the generic one.
-  no_answer: s("Didn't connect · Rang out", 'failed', 'PhoneMissed'),
-  busy: s("Didn't connect", 'failed', 'PhoneMissed'),
-  voicemail: s("Didn't connect · Voicemail", 'failed', 'Voicemail'),
-  line_not_connected: s("Didn't connect · Number not reachable", 'failed', 'Unplug'),
-  invalid_number: s("Didn't connect · Number not reachable", 'failed', 'TriangleAlert'),
+  no_answer: s("Didn’t connect · Rang out", 'failed', 'PhoneMissed'),
+  busy: s("Didn’t connect", 'failed', 'PhoneMissed'),
+  voicemail: s("Didn’t connect · Voicemail", 'failed', 'Voicemail'),
+  line_not_connected: s("Didn’t connect · Number not reachable", 'failed', 'Unplug'),
+  invalid_number: s("Didn’t connect · Number not reachable", 'failed', 'TriangleAlert'),
   carrier_blocked: callFailed,
   network: callFailed,
   unknown: callFailed,

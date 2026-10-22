@@ -180,6 +180,15 @@ export function Transcript({
     if (!el || !items || !target) return;
     const before = items[prev];
     if (current === prev + 1 && before && !fullyInside(el, before)) return;
+    // A box that doesn't scroll itself (a drawer shows the whole call) shows a jump by scrolling its
+    // own scroller, so a time pill on the page above is never a silent button.
+    if (el.scrollHeight <= el.clientHeight + 1) {
+      if (current !== prev + 1) {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      }
+      return;
+    }
     scrollIntoBox(el, target);
   }, [current]);
 

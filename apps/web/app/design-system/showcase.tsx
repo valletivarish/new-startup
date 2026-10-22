@@ -135,7 +135,7 @@ const FAMILIES: { family: StateFamily; word: string; glyph: LucideIcon | 'live' 
   { family: 'live', word: 'On the phone', glyph: 'live' },
   { family: 'review', word: 'Ready for review', glyph: FileCheckCorner },
   { family: 'decided', word: 'Moved forward', glyph: CircleCheck },
-  { family: 'failed', word: "Didn't connect", glyph: PhoneMissed },
+  { family: 'failed', word: "Didn’t connect", glyph: PhoneMissed },
 ];
 
 const DOMAINS: Record<StateDomain, string> = {

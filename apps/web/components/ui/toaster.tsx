@@ -54,6 +54,8 @@ export function Toaster({ id, position = 'bottom-right' }: ToasterSlotProps) {
   return (
     <Sonner
       id={id}
+      // Two toasters on screen (the page's, and an open sheet's) would share one landmark name.
+      containerAriaLabel={id ? 'Notifications for this panel' : undefined}
       position={mobile ? 'top-center' : position}
       theme="light"
       closeButton

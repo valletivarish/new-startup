@@ -367,7 +367,7 @@ function VoiceTestPanelInner({
 
   if (!agentPublished) {
     return frame(
-      <p className="m-0 text-body text-text-2">Publish the agent first: test calls use its published version.</p>,
+      <p className="m-0 text-body text-text-2">Finish this job’s call setup first. Test calls use the saved setup.</p>,
       'idle',
     );
   }
@@ -382,8 +382,8 @@ function VoiceTestPanelInner({
         <>
           <p className="m-0 max-w-[60ch] text-body text-text-2">
             {isHiringScreen
-              ? `The agent asks you this job’s questions, the way it would ask ${who}. Allow the microphone when your browser asks.`
-              : 'Talk to the agent the way a candidate would. Allow the microphone when your browser asks.'}{' '}
+              ? `HRVoice asks you this job’s questions, the way it would ask ${who}. Allow the microphone when your browser asks.`
+              : 'Talk to HRVoice the way a candidate would. Allow the microphone when your browser asks.'}{' '}
             Test calls use paid call minutes.
           </p>
           <div>

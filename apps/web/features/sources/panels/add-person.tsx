@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { Fragment, useId, useState, type FormEvent } from 'react';
 import { UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -21,18 +21,27 @@ import {
 } from '@/lib/api';
 import type { PanelProps } from '../contract';
 import { toUserMessage, type UserMessage } from '@/lib/errors';
-import { splitE164 } from '@/lib/phone-field';
+import { isCallableMobile, splitE164 } from '@/lib/phone-field';
 import { ACCEPT_DOCUMENT, fileToBase64, resolveUploadContentType } from '@/lib/upload';
 
 /** One candidate: name, mobile, and a resume file or pasted resume (the number can come from it). */
-export default function AddPersonPanel({ open, onOpenChange, jobId, jobTitle, onDone }: PanelProps) {
+export default function AddPersonPanel(props: PanelProps) {
+  return <PersonForm {...props} fromResume={false} />;
+}
+
+/** The same form, led by the resume: HRVoice reads the mobile number from it. */
+export function AddFromResumePanel(props: PanelProps) {
+  return <PersonForm {...props} fromResume />;
+}
+
+function PersonForm({ open, onOpenChange, jobId, jobTitle, onDone, fromResume }: PanelProps & { fromResume: boolean }) {
   const formId = useId();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [resumeText, setResumeText] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; resume?: string }>({});
   const [failure, setFailure] = useState<UserMessage | null>(null);
 
   async function submit(event: FormEvent) {
@@ -41,10 +50,17 @@ export default function AddPersonPanel({ open, onOpenChange, jobId, jobTitle, on
     const mobile = phone.trim();
     const next = {
       name: name ? undefined : 'Enter their full name.',
-      phone: mobile || resumeText.trim() || resumeFile ? undefined : 'Add a mobile number, or a resume that has one.',
+      phone: mobile
+        ? isCallableMobile(mobile)
+          ? undefined
+          : 'That doesn’t look like a mobile number. Check the digits.'
+        : resumeText.trim() || resumeFile || fromResume
+          ? undefined
+          : 'Add a mobile number, or a resume that has one.',
+      resume: fromResume && !resumeText.trim() && !resumeFile ? 'Upload a resume or paste it.' : undefined,
     };
     setErrors(next);
-    if (next.name || next.phone || busy) return;
+    if (next.name || next.phone || next.resume || busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -77,21 +93,57 @@ export default function AddPersonPanel({ open, onOpenChange, jobId, jobTitle, on
     }
   }
 
+  const nameField = (
+    <Field key="name" label="Full name" error={errors.name}>
+      <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" />
+    </Field>
+  );
+  const phoneField = (
+    <Field
+      key="phone"
+      label={fromResume ? 'Mobile number (optional)' : 'Mobile number'}
+      hint={
+        fromResume
+          ? 'Only if the resume has none, or you want a different number.'
+          : 'Needed to call them. Leave it empty if their resume has it.'
+      }
+      error={errors.phone}
+    >
+      <PhoneField value={phone} onChange={setPhone} placeholder="Mobile number" />
+    </Field>
+  );
+  const resumeFields = (
+    <Fragment key="resume">
+      <Field label={fromResume ? 'Resume file' : 'Resume (optional)'} hint="PDF, Word, PowerPoint or text." error={errors.resume}>
+        <FileInput accept={ACCEPT_DOCUMENT} onFileChange={setResumeFile} emptyLabel="No file chosen" />
+      </Field>
+      <Field label={fromResume ? 'Or paste their resume' : 'Or paste their resume (optional)'}>
+        <Textarea value={resumeText} onChange={(e) => setResumeText(e.target.value)} rows={3} />
+      </Field>
+    </Fragment>
+  );
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (busy) return;
         // The file picker starts empty when the dialog opens again, so the chosen file goes too.
-        if (!next) setResumeFile(null);
+        if (!next) {
+          setResumeFile(null);
+          setErrors({});
+          setFailure(null);
+        }
         onOpenChange(next);
       }}
     >
       <DialogContent className="w-[min(30rem,calc(100vw-2rem))]">
         <DialogHeader>
-          <DialogTitle>Add a candidate</DialogTitle>
+          <DialogTitle>{fromResume ? 'Add from a resume' : 'Add a candidate'}</DialogTitle>
           <DialogDescription>
-            They join {jobTitle}. HRVoice calls the mobile number you add here.
+            {fromResume
+              ? `They join ${jobTitle}. HRVoice reads their mobile number from the resume and calls it.`
+              : `They join ${jobTitle}. HRVoice calls the mobile number you add here.`}
           </DialogDescription>
         </DialogHeader>
         <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="grid gap-4">
@@ -100,22 +152,7 @@ export default function AddPersonPanel({ open, onOpenChange, jobId, jobTitle, on
               {failure.detail}
             </Alert>
           ) : null}
-          <Field label="Full name" error={errors.name}>
-            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" />
-          </Field>
-          <Field
-            label="Mobile number"
-            hint="Needed to call them. Leave it empty if their resume has it."
-            error={errors.phone}
-          >
-            <PhoneField value={phone} onChange={setPhone} placeholder="Mobile number" />
-          </Field>
-          <Field label="Resume (optional)" hint="PDF, Word, PowerPoint or text.">
-            <FileInput accept={ACCEPT_DOCUMENT} onFileChange={setResumeFile} emptyLabel="No file chosen" />
-          </Field>
-          <Field label="Or paste their resume (optional)">
-            <Textarea value={resumeText} onChange={(e) => setResumeText(e.target.value)} rows={3} />
-          </Field>
+          {fromResume ? [resumeFields, nameField, phoneField] : [nameField, phoneField, resumeFields]}
         </form>
         <DialogFooter>
           <DialogClose asChild>

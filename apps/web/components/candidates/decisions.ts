@@ -37,7 +37,7 @@ export function moveTotals(totals: StageTotals, moves: readonly { from: Candidat
 }
 
 /**
- * The reason, in the call map's words ("Didn't connect · Rang out"), when the latest call never connected: nothing was said, so there
+ * The reason, in the call map's words ("Didn’t connect · Rang out"), when the latest call never connected: nothing was said, so there
  * is no evidence to decide on. null when it did connect, or there was no call.
  */
 export function noConnectReason(callStatus: string | null | undefined, failureReason: string | null | undefined): string | null {

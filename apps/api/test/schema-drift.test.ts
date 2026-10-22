@@ -113,6 +113,24 @@ describe('the Drizzle schema matches the migrations', () => {
     `);
     expect(rows[0]).toEqual({ data_type: 'boolean', is_nullable: 'NO', column_default: 'false' });
   });
+
+  it('the workspace engine and voice columns (0043) are nullable with no default in both', async () => {
+    const cols = [
+      ['organizations', 'engine_agent_id', 'uuid', schema.organizations.engineAgentId],
+      ['organizations', 'default_voice_id', 'text', schema.organizations.defaultVoiceId],
+      ['jobs', 'voice_persona', 'text', schema.jobs.voicePersona],
+    ] as const;
+    for (const [table, column, type, def] of cols) {
+      expect(def.name).toBe(column);
+      expect(def.notNull).toBe(false);
+      expect(def.hasDefault).toBe(false);
+      const rows = await db.db.execute<{ data_type: string; is_nullable: string; column_default: string | null }>(sql`
+        select data_type, is_nullable, column_default from information_schema.columns
+        where table_schema = 'public' and table_name = ${table} and column_name = ${column}
+      `);
+      expect(rows[0], `${table}.${column}`).toEqual({ data_type: type, is_nullable: 'YES', column_default: null });
+    }
+  });
 });
 
 describe('the seeded permission catalogue matches the code', () => {

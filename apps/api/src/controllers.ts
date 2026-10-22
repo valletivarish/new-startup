@@ -49,6 +49,7 @@ import type { BetterAuthInstance } from './auth/better-auth.js';
 import type { SessionService } from './auth/session.service.js';
 import { COST_SERVICE, SESSION_SERVICE } from './tokens.more.js';
 import type { CostService } from './costs/costs.service.js';
+import { VOICE_PERSONAS } from './hiring/jobs.service.js';
 
 /** Recruiter-facing audit event labels for CSV (and UI-adjacent exports). */
 function auditEventLabel(eventType: string): string {
@@ -334,11 +335,15 @@ export class OrganizationController {
   @Put('settings')
   async putSettings(@Req() req: RequestWithAuth, @Body() body: unknown) {
     const actor = actorOf(req);
-    const input = parse(z.object({ autoAdvanceMeetsAll: z.boolean() }).strict(), body);
+    const input = parse(
+      z.object({ autoAdvanceMeetsAll: z.boolean().optional(), defaultVoice: z.enum(VOICE_PERSONAS).optional() }).strict(),
+      body,
+    );
     return this.orgs.updateSettings({
       organizationId: actor.organizationId,
       actorUserId: actor.userId,
-      autoAdvanceMeetsAll: input.autoAdvanceMeetsAll,
+      ...(input.autoAdvanceMeetsAll !== undefined ? { autoAdvanceMeetsAll: input.autoAdvanceMeetsAll } : {}),
+      ...(input.defaultVoice ? { defaultVoice: input.defaultVoice } : {}),
     });
   }
 

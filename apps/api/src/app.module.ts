@@ -117,6 +117,7 @@ import { PeopleController } from './hiring/people.controller.js';
 import { createVoiceSessionAdapter, createStubVoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { createVoiceSessionService } from './providers/elevenlabs/voice-session.service.js';
 import { createJobsService } from './hiring/jobs.service.js';
+import { createWorkspaceEngine } from './hiring/workspace-engine.js';
 import { createSampleJob } from './hiring/sample-job.js';
 import { recordCallFit } from './hiring/call-fit.js';
 import { createCandidatesService } from './hiring/candidates.service.js';
@@ -276,7 +277,7 @@ export class AppModule {
               audit,
               deps.env.SAMPLE_JOB_ON_SIGNUP
                 ? async (workspace) => {
-                    await createSampleJob(deps.database, agents, workspace);
+                    await createSampleJob(deps.database, createWorkspaceEngine(deps.database, agents), workspace);
                   }
                 : undefined,
             ),
@@ -523,8 +524,9 @@ export class AppModule {
         },
         {
           provide: JOBS_SERVICE,
-          inject: [AUDIT_SERVICE],
-          useFactory: (audit: ReturnType<typeof createAuditService>) => createJobsService(deps.database, { audit, gemini }),
+          inject: [AUDIT_SERVICE, AGENTS_SERVICE],
+          useFactory: (audit: ReturnType<typeof createAuditService>, agents: ReturnType<typeof createAgentsService>) =>
+            createJobsService(deps.database, { audit, gemini }, createWorkspaceEngine(deps.database, agents)),
         },
         {
           provide: CANDIDATES_SERVICE,

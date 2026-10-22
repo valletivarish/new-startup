@@ -37,6 +37,7 @@ import {
   CANDIDATE_STAGES,
   FIT_LANES,
   SCREENING_LANGUAGES,
+  VOICE_PERSONAS,
   type CandidateScreeningResults,
   type JobsService,
 } from './jobs.service.js';
@@ -123,6 +124,7 @@ const CreateJob = z
     agentId: z.string().uuid().optional(),
     mustAskQuestions: MustAskQuestions.optional(),
     screeningLanguage: z.enum(SCREENING_LANGUAGES).optional(),
+    voicePersona: z.enum(VOICE_PERSONAS).optional(),
   })
   .strict();
 
@@ -134,6 +136,7 @@ const UpdateJob = z
     agentId: z.string().uuid().nullable().optional(),
     mustAskQuestions: MustAskQuestions.optional(),
     screeningLanguage: z.enum(SCREENING_LANGUAGES).optional(),
+    voicePersona: z.enum(VOICE_PERSONAS).nullable().optional(),
   })
   .strict();
 
@@ -799,7 +802,7 @@ export class JobsController {
     const job = await this.jobs.get(actor, parse(Uuid, jobId));
     if (!job.agentId) {
       throw ApiError.conflict(
-        'Link a hiring agent to this job before placing a phone call.',
+        'This job is not ready to call yet. Open it and save it again, or contact support.',
       );
     }
     await this.readiness.assertCanCallForReal(viewerOf(req), job.id);

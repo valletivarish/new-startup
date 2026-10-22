@@ -142,13 +142,13 @@ describe('GET /jobs/:id/readiness', () => {
   it('returns ordered steps, nextAction and the two gates', async () => {
     const { res, body } = await get(on);
     expect(res.statusCode, res.body).toBe(200);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup', 'people', 'calling-number']);
-    expect(body?.steps.map((s) => s.blocks)).toEqual(['test', 'test', null, 'phone']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'people', 'calling-number']);
+    expect(body?.steps.map((s) => s.blocks)).toEqual(['test', null, 'phone']);
     for (const s of body?.steps ?? []) {
       expect(Object.keys(s).sort()).toEqual(expect.arrayContaining(['blocks', 'done', 'id', 'title']));
     }
-    // A new job has no description and nobody on it; the agent is published; the number is connected.
-    expect(body?.steps.map((s) => s.done)).toEqual([false, true, false, true]);
+    // A new job has no description and nobody on it; the number is connected.
+    expect(body?.steps.map((s) => s.done)).toEqual([false, false, true]);
     expect(body?.steps[0]?.action).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(body?.nextAction).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(body).toMatchObject({ canTestCall: false, canCallForReal: false });
@@ -172,11 +172,9 @@ describe('GET /jobs/:id/readiness', () => {
     expect(after?.nextAction).toBeNull();
   });
 
-  it('an unpublished call setup blocks test calls', async () => {
-    const draft = await setupOrg(connected, 'ready-draft', { publish: false });
-    const { body } = await get(draft);
-    expect(body?.steps.find((s) => s.id === 'call-setup')).toMatchObject({ done: false, blocks: 'test' });
-    expect(body?.canTestCall).toBe(false);
+  it('has no call setup step: the call is set up on the job itself', async () => {
+    const { body } = await get(on);
+    expect(body?.steps.map((s) => s.id)).not.toContain('call-setup');
   });
 
   it('without a connected number: test calls stay open, real calls are blocked, and the status is untouched', async () => {
@@ -265,7 +263,7 @@ describe('the viewer context', () => {
     const manager = await join(on, 'knowledge_manager');
     const { res, body } = await get(on, manager);
     expect(res.statusCode, res.body).toBe(200);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description']);
     expect(res.body).not.toContain('Asha');
     expect(res.body).not.toContain('98765');
   });
@@ -280,7 +278,7 @@ describe('the viewer context', () => {
   it('a recruiter sees every step', async () => {
     const recruiter = await join(on, 'recruiter');
     const { body } = await get(on, recruiter);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup', 'people', 'calling-number']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'people', 'calling-number']);
   });
 });
 

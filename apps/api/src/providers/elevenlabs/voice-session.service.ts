@@ -58,6 +58,7 @@ import type { CostService } from '../../costs/costs.service.js';
 import type { ExotelClient } from '../exotel/exotel.js';
 import type { VoiceEngine } from '../../costs/pricing.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
+import { resolveVoice } from '../../hiring/voice.js';
 import { parseStoredRequirements, type JobRequirements } from '../../hiring/requirements.js';
 import { assertNotSampleForRealCall, SAMPLE_TEST_CALLS_PER_DAY } from '../../hiring/sample-job.js';
 import { istMidnight, nextCallingTime } from '../../integrations/calling-hours.js';
@@ -1202,8 +1203,10 @@ export function createVoiceSessionService(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) =>
-          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string; tts_model: string; purpose_check: string | null }>(sql`
-            select voice_engine, voice_persona, tts_model, purpose_check from jobs
+          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string | null; org_default_voice: string | null; tts_model: string; purpose_check: string | null }>(sql`
+            select voice_engine, voice_persona, tts_model, purpose_check,
+                   (select default_voice_id from organizations where id = jobs.organization_id) as org_default_voice
+            from jobs
             where id = ${jobId} and organization_id = ${actor.organizationId}
           `),
       );
@@ -1250,7 +1253,7 @@ export function createVoiceSessionService(
       if (ownLoop) {
         // Same script as the baseline, no provider agent: apps/voice runs it.
         const plan = await resolveScreeningPlan(actor, agentId, { jobId });
-        const persona = engineRows[0]?.voice_persona ?? 'kore';
+        const persona = resolveVoice(engineRows[0]?.voice_persona, engineRows[0]?.org_default_voice);
         const voiceId =
           engine === 'own_loop_google_voice'
             ? googleVoiceId(plan.screeningLanguage, persona)

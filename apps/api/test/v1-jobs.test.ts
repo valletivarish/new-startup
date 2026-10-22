@@ -88,12 +88,9 @@ afterAll(async () => {
 });
 
 describe('/v1 jobs and candidates', () => {
-  it('needs an agent to create a job (409 agent_required), then round-trips', async () => {
-    const none = await v1(liveKey, 'POST', '/v1/jobs', { title: 'Cashier' });
-    expect(none.statusCode).toBe(409);
-    expect(JSON.parse(none.body).code).toBe('agent_required');
-
+  it('creates a job with no agent named, even when the company has several, then round-trips', async () => {
     await publishHiringAgent(owner, 'V1 Screener');
+    await publishHiringAgent(owner, 'V1 Screener two');
     const created = await v1(liveKey, 'POST', '/v1/jobs', {
       title: 'Cashier',
       mustAskQuestions: ['Notice period?'],

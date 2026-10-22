@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getJob, getJobReadiness, type Job, type JobReadiness } from '../../lib/api';
 import { fetchJobFunnel } from '../../lib/hiring-people';
 import { fromPublicId, toPublicId } from '../../lib/public-id';
+import { sampleNextAction } from '../sample/sample-job';
 import { setupGap } from './model';
 import { nextAction, type JobCounts, type NextAction } from './next-action';
 
@@ -23,15 +24,21 @@ export function useJobReadiness(jobId: string): {
   const job = useQuery({ queryKey: ['job', id], queryFn: () => getJob(id), staleTime: 10_000 });
   const readiness = useQuery({ queryKey: jobReadinessQueryKey(id), queryFn: () => getJobReadiness(id), staleTime: 10_000 });
   // The same per-job funnel the job cards read (GET /hiring/summary): exact, never a capped page.
-  const people = useQuery({ queryKey: ['job-funnel', id], queryFn: () => fetchJobFunnel(id), staleTime: 10_000 });
+  const people = useQuery({ queryKey: ['job-funnel', id], queryFn: async () => (await fetchJobFunnel(id)) ?? null, staleTime: 10_000 });
+  // null: the summary has no line for this job (the sample job, or no permission to read people): nothing is claimed.
+  const funnel = people.data ?? undefined;
 
   // While either answer is still loading nothing is claimed: no flipping banner.
-  const next =
-    readiness.data && people.data ? nextAction(setupGap(readiness.data), people.data, toPublicId(id)) : undefined;
+  // The sample job always points at its test call, like its row on the jobs list does.
+  const next = job.data?.isSample
+    ? sampleNextAction(job.data)
+    : readiness.data && funnel
+      ? nextAction(setupGap(readiness.data), funnel, toPublicId(id))
+      : undefined;
   return {
     readiness: readiness.data,
     next,
-    counts: people.data,
+    counts: funnel,
     job: job.data,
     isLoading: job.isLoading || readiness.isLoading,
   };

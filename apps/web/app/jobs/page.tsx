@@ -196,7 +196,18 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? null : onOpenChange(next))}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        // Whatever was complained about last time is not waiting when it opens again.
+        if (!next) {
+          setTitleError(null);
+          setFormError(null);
+        }
+        onOpenChange(next);
+      }}
+    >
       <DialogContent hideClose={busy}>
         <DialogHeader>
           <DialogTitle>Create a {job}</DialogTitle>
@@ -208,7 +219,10 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <Field label={`${labels.workItem.one} title`} error={titleError}>
             <Input
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (titleError) setTitleError(null);
+              }}
               placeholder="For example, Warehouse supervisor"
               maxLength={200}
               autoComplete="off"

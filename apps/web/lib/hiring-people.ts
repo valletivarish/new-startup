@@ -3,6 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getHiringSummary,
+  getJob,
+  listJobCandidates,
   listJobs,
   listPeople,
   type HiringQueueItem,
@@ -86,9 +88,19 @@ async function fetchFunnels(): Promise<Record<string, JobFunnel>> {
   return funnels;
 }
 
-/** One job's funnel from the summary: exact however many people it has. undefined: not readable. */
+/**
+ * One job's funnel from the summary: exact however many people it has. undefined: not readable. The summary leaves the sample job out on purpose (it must not count in the workspace's
+ * numbers), so its own page counts its one person here.
+ */
 export async function fetchJobFunnel(jobId: string): Promise<JobFunnel | undefined> {
-  return (await fetchFunnels())[jobId];
+  const listed = (await fetchFunnels())[jobId];
+  if (listed) return listed;
+  try {
+    if (!(await getJob(jobId)).isSample) return undefined;
+    return jobFunnel((await listJobCandidates(jobId)).candidates);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The jobs list: every job and its funnel in two requests, whether there is one job or a hundred. */

@@ -16,11 +16,23 @@ describe('HIRING_USE_CASE', () => {
   });
 
   it('has the four stages, with decisions closing the queue', () => {
-    expect(HIRING_USE_CASE.stages).toEqual([
+    expect(
+      HIRING_USE_CASE.stages.map(({ value, label, family, glyph, closing }) => ({ value, label, family, glyph, closing })),
+    ).toEqual([
       { value: 'new', label: 'No decision yet', family: 'queued', glyph: 'Clock', closing: false },
       { value: 'screening', label: 'On hold', family: 'decided', glyph: 'CirclePause', closing: false },
       { value: 'reviewed', label: 'Moved forward', family: 'decided', glyph: 'CircleCheck', closing: true },
       { value: 'declined', label: 'Not moving forward', family: 'decided', glyph: 'CircleX', closing: true },
+    ]);
+  });
+
+  it('keeps each stage’s own words on the stage, not in tables beside it', () => {
+    const words = HIRING_USE_CASE.stages.map((s) => [s.value, s.confirmPhrase, s.nobody, s.done('Asha')]);
+    expect(words).toEqual([
+      ['new', 'clear decision', 'Everyone here has a decision', 'Cleared the decision for Asha'],
+      ['screening', 'put on hold', 'No one is on hold', 'Put Asha on hold'],
+      ['reviewed', 'move forward', 'No one has moved forward yet', 'Moved Asha forward'],
+      ['declined', 'not moving forward', 'No one is marked as not moving forward', 'Marked Asha as not moving forward'],
     ]);
   });
 });

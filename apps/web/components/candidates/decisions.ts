@@ -1,12 +1,17 @@
 import type { CandidateStage } from '../../lib/api';
+import { HIRING_USE_CASE, type UseCaseStage } from '../../lib/use-case-definitions';
 import { getStateMeta } from '../../lib/status-labels';
 
-/** A candidate's stage on a job: undecided ('new') first, then the three decisions. */
-export const STAGES = ['new', 'screening', 'reviewed', 'declined'] as const satisfies readonly CandidateStage[];
+/** A candidate's stage on a job: undecided ('new') first, then the decisions. Read from the use case's stage list. */
+export const STAGES = HIRING_USE_CASE.stages.map((s) => s.value as CandidateStage);
 
 export function isStage(value: string | null | undefined): value is CandidateStage {
   return (STAGES as readonly string[]).includes(value ?? '');
 }
+
+/** A stage's own words: what a big bulk change is typed out with, and what an empty filter says. */
+export const stageWords = (stage: CandidateStage): UseCaseStage =>
+  HIRING_USE_CASE.stages.find((s) => s.value === stage)!;
 
 /** The stage in the use case's words; none yet reads as undecided ("No decision yet"). */
 export function decisionLabel(
@@ -17,18 +22,7 @@ export function decisionLabel(
 }
 
 /** The toast after a decision: "Moved Priya Deshmukh forward", "Put 3 candidates on hold". */
-export function decisionDone(stage: CandidateStage, who: string): string {
-  switch (stage) {
-    case 'reviewed':
-      return `Moved ${who} forward`;
-    case 'screening':
-      return `Put ${who} on hold`;
-    case 'declined':
-      return `Marked ${who} as not moving forward`;
-    default:
-      return `Cleared the decision for ${who}`;
-  }
-}
+export const decisionDone = (stage: CandidateStage, who: string): string => stageWords(stage).done(who);
 
 export type StageTotals = { all: number; new: number; screening: number; reviewed: number; declined?: number };
 

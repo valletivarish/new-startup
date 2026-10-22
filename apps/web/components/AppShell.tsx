@@ -165,7 +165,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
   return (
     // Fixed: the canvas scrolls, never the document.
     <HeaderSlot.Provider value={setHeader}>
-      <div data-app-shell className="fixed inset-0 flex flex-col bg-ground text-text md:flex-row">
+      <div data-app-shell className="fixed inset-0 flex flex-col bg-ground pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-text md:flex-row md:pb-[env(safe-area-inset-bottom)]">
         <a
           href="#main-content"
           className="fixed left-3 top-3 z-[60] -translate-y-[200%] rounded-button bg-canvas px-4 py-2.5 text-label font-medium text-text shadow-float focus:translate-y-0"

@@ -742,7 +742,7 @@ export function SiteChat() {
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}
         className={cn(
-          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(12_18_26/0.86)] pl-2.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
+          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(12_18_26/0.86)] pl-2.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
           open && 'max-sm:hidden',
           aside && !open && 'invisible translate-y-4 opacity-0',
         )}
@@ -768,7 +768,7 @@ export function SiteChat() {
           aria-modal="false"
           aria-labelledby={titleId}
           onKeyDown={(e) => e.key === 'Escape' && close()}
-          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(12_18_26/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
+          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(12_18_26/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
         >
           <div className="flex items-center gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
             {tab === 'bot' ? (

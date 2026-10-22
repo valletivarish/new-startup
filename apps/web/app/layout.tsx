@@ -25,7 +25,9 @@ const accentSerif = Instrument_Serif({
   display: 'swap',
 });
 
-export const viewport: Viewport = { themeColor: '#050505' };
+// Edge to edge on phones with a notch or a home indicator; every fixed edge of the app and the website
+// pads itself with env(safe-area-inset-*), which is zero everywhere else.
+export const viewport: Viewport = { themeColor: '#050505', viewportFit: 'cover' };
 
 export const metadata: Metadata = {
   // Share-card and canonical addresses resolve against the real site, not whatever host built the page.

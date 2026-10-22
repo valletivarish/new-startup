@@ -30,7 +30,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { EmptyState, IconTile } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { IconButton } from '@/components/ui/icon-button';
-import { Field, FileInput, Input, SearchInput, Select, Textarea, formatBytes } from '@/components/ui/input';
+import { Field, FileInput, Input, Select, Textarea, formatBytes } from '@/components/ui/input';
 import { Alert, type StatusTone } from '@/components/ui/notice';
 import { SectionHead } from '@/components/settings/sections';
 import { Segmented } from '@/components/ui/segmented';
@@ -46,12 +46,10 @@ import {
   listKnowledgeSources,
   me,
   reindexKnowledgeDocument,
-  searchKnowledge,
   uploadKnowledgeDocument,
   type KnowledgeDocument,
   type KnowledgeSource,
   type Me,
-  type RetrievedChunk,
 } from '@/lib/api';
 import { messageText, plainServerText, toUserMessage, type UserMessage } from '@/lib/errors';
 import { ACCEPT_DOCUMENT, fileToBase64, resolveUploadContentType } from '@/lib/upload';
@@ -72,15 +70,6 @@ const DOC_STATE: Record<string, { tone: StatusTone; icon: LucideIcon; label: str
 };
 const UNKNOWN_STATE = { tone: 'neutral' as const, icon: CircleQuestionMark, label: 'Unknown' };
 
-const OUTCOME: Record<string, { kind: 'info' | 'warning'; text: string }> = {
-  no_knowledge: { kind: 'info', text: 'Nothing in your documents matches this yet.' },
-  below_threshold: {
-    kind: 'info',
-    text: 'Nothing was close enough to be useful. Try other words, or add a document that answers it.',
-  },
-  failed: { kind: 'warning', text: 'Search isn’t working right now. Try again in a minute.' },
-};
-
 function kindOf(contentType: string): string | null {
   if (contentType === 'application/pdf') return 'PDF';
   if (contentType.includes('wordprocessingml')) return 'Word';
@@ -94,7 +83,6 @@ type Removal = { kind: 'document' | 'set'; id: string; name: string };
 export function KnowledgeDocuments() {
   const { labels } = useUseCase();
   const job = labels.workItem.one.toLowerCase();
-  const contact = labels.contact.one.toLowerCase();
   const [profile, setProfile] = useState<Me | null>(null);
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
@@ -110,11 +98,6 @@ export function KnowledgeDocuments() {
   const [mode, setMode] = useState<'file' | 'paste'>('file');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<UserMessage | null>(null);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<RetrievedChunk[] | null>(null);
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<UserMessage | null>(null);
   const [reindexing, setReindexing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Removal | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -279,21 +262,6 @@ export function KnowledgeDocuments() {
     }
   }
 
-  async function onSearch(event: FormEvent) {
-    event.preventDefault();
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const res = await searchKnowledge(query, 5);
-      setOutcome(res.outcome);
-      setResults(res.chunks);
-    } catch (e) {
-      setSearchError(toUserMessage(e, 'search your documents'));
-    } finally {
-      setSearching(false);
-    }
-  }
-
   const header = (
     <SectionHead
       id="company-facts"
@@ -332,7 +300,6 @@ export function KnowledgeDocuments() {
   const companyDocs = documents.filter((d) => !jobSourceIds.has(d.sourceId));
   const jobDocs = documents.length - companyDocs.length;
   const busyCount = companyDocs.filter((d) => d.status === 'pending' || d.status === 'processing').length;
-  const outcomeNote = outcome ? OUTCOME[outcome] : undefined;
 
   return shell(
     <>
@@ -535,53 +502,6 @@ export function KnowledgeDocuments() {
               </form>
             </section>
           ) : null}
-
-          <section aria-labelledby="knowledge-search" className={CARD}>
-            <h2 id="knowledge-search" className="m-0 text-section text-text">
-              Check what HRVoice can find
-            </h2>
-            <p className="mb-0 mt-1 text-text-2">
-              Ask the way a {contact} might. It searches your documents the way a call does.
-            </p>
-            <form role="search" onSubmit={onSearch} className="mt-4 flex max-w-xl flex-col gap-2 sm:flex-row">
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="For example, is there a night shift allowance?"
-                aria-label="What to search for"
-                required
-                className="sm:flex-1"
-              />
-              <Button type="submit" variant="secondary" loading={searching}>
-                Search
-              </Button>
-            </form>
-            {searchError ? (
-              <Alert kind="error" title={searchError.title} className="mt-4">
-                {searchError.detail}
-              </Alert>
-            ) : outcomeNote ? (
-              <Alert kind={outcomeNote.kind} className="mt-4">
-                {outcomeNote.text}
-              </Alert>
-            ) : outcome === 'ok' && results?.length === 0 ? (
-              <Alert kind="info" className="mt-4">
-                Nothing matched.
-              </Alert>
-            ) : null}
-            {!searchError && results && results.length > 0 ? (
-              <ol role="list" aria-label="What it found" className="m-0 mt-4 list-none space-y-2 p-0">
-                {results.map((c, i) => (
-                  <li key={`${c.documentId}-${i}`} className="rounded-card-sm bg-subtle px-4 py-3">
-                    <p className="m-0 text-meta font-medium text-text-2">
-                      {[c.documentName?.trim(), c.section?.trim()].filter(Boolean).join(' · ') || `Passage ${i + 1}`}
-                    </p>
-                    <p className="mb-0 mt-1 whitespace-pre-wrap text-text [overflow-wrap:anywhere]">{c.content}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-          </section>
         </div>
 
         <aside className="min-w-0 space-y-6 lg:pt-11">

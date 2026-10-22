@@ -526,15 +526,6 @@ export interface KnowledgeDocument {
   failureCategory: string | null;
 }
 
-export interface RetrievedChunk {
-  chunkId: string;
-  documentId: string;
-  documentName: string;
-  content: string;
-  similarity: number;
-  section: string | null;
-}
-
 /**
  * The description that marks a job's own document set: the job page creates it with this, and so
  * does the server (HiringController.saveJdText). Knowledge leaves these sets out of company facts.
@@ -574,12 +565,6 @@ export const reindexKnowledgeDocument = (id: string) =>
     method: 'POST',
     body: '{}',
   });
-
-export const searchKnowledge = (query: string, topK = 5) =>
-  call<{ outcome: string; chunks: RetrievedChunk[]; error?: string }>(
-    '/backend/knowledge/search',
-    { method: 'POST', body: JSON.stringify({ query, topK }) },
-  );
 
 export interface AgentKnowledgeSource {
   id: string;

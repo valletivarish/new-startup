@@ -11,8 +11,8 @@ import { liveCalls, liveCallsInterval } from './live-calls-model';
 const KEY = ['live-calls'] as const;
 const MAX_CARDS = 3;
 
-/** Calls in progress, with End call. Draws nothing while no call is live. */
-export function LiveCalls({ enabled }: { enabled: boolean }) {
+/** Calls in progress, with End call for people who may place or test calls. Draws nothing while no call is live. */
+export function LiveCalls({ enabled, canEnd }: { enabled: boolean; canEnd: boolean }) {
   const queryClient = useQueryClient();
   const [ending, setEnding] = useState<string | null>(null);
   const sessions = useQuery({
@@ -39,7 +39,7 @@ export function LiveCalls({ enabled }: { enabled: boolean }) {
             startedAt={s.startedAt}
             ending={ending === s.id}
             onEnd={
-              s.agentId
+              canEnd && s.agentId
                 ? async () => {
                     setEnding(s.id);
                     try {

@@ -24,6 +24,9 @@ export const PaginationQuery = z.object({
 
 export type PaginationInput = z.infer<typeof PaginationQuery>;
 
+/** A timestamp as Postgres prints one (2026-10-22 18:19:38.8+00) or as JS does (…T…Z). Not 'yesterday', not SQL. */
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
 export interface Cursor {
   readonly createdAt: string;
   readonly id: string;
@@ -39,7 +42,7 @@ export function decodeCursor(raw: string): Cursor {
       Buffer.from(raw, 'base64url').toString('utf8'),
     );
     const result = z
-      .object({ createdAt: z.string(), id: z.string().uuid() })
+      .object({ createdAt: z.string().regex(TIMESTAMP), id: z.string().uuid() })
       .safeParse(parsed);
     if (!result.success) throw new Error('shape');
     return result.data;

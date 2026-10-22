@@ -128,7 +128,7 @@ function JobsPageInner() {
           />
         ) : (
           <>
-            <LiveCalls enabled={can('calls.read')} />
+            <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
             {home.data ? <NeedsYou snapshot={home.data} can={can} /> : null}
             <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
           </>

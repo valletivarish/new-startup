@@ -75,6 +75,13 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   } else if (!profile || loading || waitingOnSources || current === '' || needsAccountPage) {
     // Bare /settings is redirected to Company (next.config); never judge it "not shared".
     body = <SkeletonCard />;
+  } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError && !zoho.data) {
+    // The status request failed: that is not "no access". Say so, and let them retry.
+    if (!online) body = <ErrorState variant="offline" onRetry={() => void zoho.refetch()} retrying={zoho.isFetching} />;
+    else {
+      const m = toUserMessage(zoho.error, 'load your connected systems');
+      body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void zoho.refetch()} retrying={zoho.isFetching} />;
+    }
   } else if (sections.some((s) => s.slug === current)) {
     body = children;
   } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError) {

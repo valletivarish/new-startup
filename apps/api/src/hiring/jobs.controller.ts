@@ -21,7 +21,7 @@ import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import type { Env } from '../config.js';
 import { ApiError } from '../errors.js';
-import { parse } from '../validate.js';
+import { parse, searchText } from '../validate.js';
 import { AUDIT_SERVICE, ENV } from '../tokens.js';
 import {
   CANDIDATES_SERVICE,
@@ -548,7 +548,7 @@ export class JobsController {
       limit: z.coerce.number().int().min(1).max(200).optional(),
       cursor: z.string().max(500).optional(),
       status: z.enum(CANDIDATE_STAGES).optional(),
-      q: z.string().trim().min(1).max(120).optional(),
+      q: searchText().optional(),
       fit: z.enum(FIT_LANES).optional(),
       call: z.enum(CALL_STATUSES).optional(),
     });

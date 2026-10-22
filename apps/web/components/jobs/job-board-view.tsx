@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type React
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { CircleAlert, CircleCheck, Lock, SearchX, type LucideIcon } from 'lucide-react';
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
@@ -52,6 +53,7 @@ import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/str
 import {
   ApiClientError,
   getJob,
+  getJobCandidate,
   listJobCandidates,
   listJobKnowledge,
   me,
@@ -170,6 +172,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [assignments, setAssignments] = useState<JobCandidateAssignment[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
+  // A person opened by a link who isn't on the loaded page (a big job, or a filter that leaves them out).
+  const [extraRow, setExtraRow] = useState<JobCandidateAssignment | null>(null);
   const [listError, setListError] = useState<unknown>(null);
   const [listBusy, setListBusy] = useState(false);
   const [docsPreparing, setDocsPreparing] = useState(false);
@@ -231,10 +235,13 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     canScreen,
     candidateId: selectedCandidateId,
     initialTab: tabParam === 'results' || tabParam === 'screen' || tabParam === 'overview' ? tabParam : null,
-    rowOf: (id) => assignments.find((a) => a.candidateId === id),
+    rowOf: (id) => findRow(id),
     applyStatuses: applyCandidateStatuses,
     touch: touchElsewhere,
-    refresh: () => refreshList(),
+    refresh: async () => {
+      await refreshList();
+      if (extraRow) void getJobCandidate(jobId, extraRow.candidateId).then(setExtraRow, () => undefined);
+    },
   });
   const { sheetTab, setSheetTab } = panel;
 
@@ -273,7 +280,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
 
 
   function openCandidate(candidateId: string, opts?: { tab?: CandidateSheetTab }) {
-    setSheetTab(opts?.tab ?? defaultSheetTab(assignments.find((a) => a.candidateId === candidateId), canScreen));
+    setSheetTab(opts?.tab ?? defaultSheetTab(findRow(candidateId), canScreen));
     const q = new URLSearchParams(searchParams.toString());
     q.set('c', toPublicId(candidateId));
     // The tab is state from here on; a stale ?tab= would override the next candidate's.
@@ -468,6 +475,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     void loadList(undefined);
   }, [canReadCandidates, jobReady, loadList]);
 
+  const findRow = (id: string) =>
+    assignments.find((a) => a.candidateId === id) ?? (extraRow?.candidateId === id ? extraRow : undefined);
+
   const refreshList = () => {
     void queryClient.invalidateQueries({ queryKey: ['job-funnel'] });
     return loadList(peoplePageCursors[peoplePage]);
@@ -518,12 +528,12 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       show: (state) => {
         const decided = state === 'decided';
         const statuses = updates.map((u) => ({ candidateId: u.candidateId, status: decided ? u.status : u.previous }));
-        setAssignments((prev) =>
-          prev.map((row) => {
-            const hit = statuses.find((u) => u.candidateId === row.candidateId);
-            return hit ? { ...row, status: hit.status } : row;
-          }),
-        );
+        const apply = (row: JobCandidateAssignment) => {
+          const hit = statuses.find((u) => u.candidateId === row.candidateId);
+          return hit ? { ...row, status: hit.status } : row;
+        };
+        setAssignments((prev) => prev.map(apply));
+        setExtraRow((prev) => (prev ? apply(prev) : prev));
         setPipelineTotals((t) => moveTotals(t, decided ? moves : back));
       },
       onSaved: () => {
@@ -576,8 +586,27 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     void bulkStatus(status);
   }
 
+  // A linked person who isn't on this page: ask for them directly.
+  useEffect(() => {
+    if (!selectedCandidateId || !listLoaded || !jobReady) return;
+    if (assignments.some((a) => a.candidateId === selectedCandidateId) || extraRow?.candidateId === selectedCandidateId) return;
+    let cancelled = false;
+    getJobCandidate(jobId, selectedCandidateId).then(
+      (row) => !cancelled && setExtraRow(row),
+      () => {
+        if (cancelled) return;
+        toast.error('We couldn’t find that person on this job', { description: 'They may have been removed.' });
+        closeCandidate();
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // closeCandidate only reads the URL; the person and the loaded page are what matter.
+  }, [selectedCandidateId, listLoaded, jobReady, assignments, extraRow, jobId]);
+
   // The open row, and the last one while the sheet slides away.
-  const openRow = selectedCandidateId ? (assignments.find((a) => a.candidateId === selectedCandidateId) ?? null) : null;
+  const openRow = selectedCandidateId ? (findRow(selectedCandidateId) ?? null) : null;
   const [sheetRow, setSheetRow] = useState<JobCandidateAssignment | null>(null);
   useEffect(() => {
     if (openRow) setSheetRow(openRow);

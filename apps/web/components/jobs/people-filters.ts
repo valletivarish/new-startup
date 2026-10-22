@@ -21,3 +21,23 @@ export function peopleListFilters(f: { stage: StageFilter; fit: FitLane | 'all';
     q: f.q.trim() || undefined,
   };
 }
+
+/** Search and the call-status filter earn their place above this many people, or while one is in use. */
+export const SEARCH_AT = 8;
+export const showFindAndCall = (total: number, filterActive: boolean): boolean => total > SEARCH_AT || filterActive;
+
+/** Selecting several people only makes sense with at least two. */
+export const showSelectColumn = (count: number): boolean => count >= 2;
+
+/**
+ * The decision options worth showing beside "All": the ones with people in them, plus the one
+ * chosen right now. With unknown counts (a failed load) every option stays, never a guessed 0.
+ */
+export function visibleDecisionStages(
+  stages: readonly CandidateStage[],
+  totals: { all: number } & Partial<Record<CandidateStage, number>> | null,
+  current: StageFilter,
+): CandidateStage[] {
+  if (!totals) return [...stages];
+  return stages.filter((s) => (totals[s] ?? 0) > 0 || s === current);
+}

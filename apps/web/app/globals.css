@@ -641,3 +641,20 @@ html:has(.site) {
     --ease-spring: linear(0, 0.13 4%, 0.44 10%, 0.79 18%, 0.98 25%, 1.04 31%, 1.05 36%, 1.03 44%, 1.005 56%, 0.998 68%, 1);
   }
 }
+
+/* A list hides its checkboxes until a row is hovered or focused, or something is selected.
+   Phones and touch screens (no hover) always show them. Keyboard focus reveals them too. */
+[data-reveal-check]:not([data-selecting]) [data-strip-check] {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+[data-reveal-check]:not([data-selecting]) [data-strip]:hover [data-strip-check],
+[data-reveal-check]:not([data-selecting]) [data-strip-check]:focus-within,
+[data-reveal-check]:not([data-selecting]):hover [data-strip-check='head'] {
+  opacity: 1;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  [data-reveal-check] [data-strip-check] {
+    opacity: 1 !important;
+  }
+}

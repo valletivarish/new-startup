@@ -8,14 +8,13 @@ import { callsAreTestOnly } from '../../features/readiness/model';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { Breadcrumb } from '../ui/breadcrumb';
 import { Button } from '../ui/button';
-import { Alert } from '../ui/notice';
 import { StatusTag } from '../ui/state-tag';
 import { TEST_ONLY_BANNER } from '@/lib/status-labels';
 import { JobTabs } from './job-tabs';
 
 /**
- * The job's header: title and status, the one Next action (and the test-calls-only note), then
- * the Set up / People / Review tabs with counts. Replaces the old Candidates/Setup header.
+ * The job's header: title and status, the Set up / People / Review tabs with counts, then one
+ * slim Next line with its one button. Notices live in the tab's content, not above the tabs.
  */
 export function JobPageHeader({
   jobId,
@@ -40,59 +39,57 @@ export function JobPageHeader({
   const job = useJobReadiness(jobId);
   const { next, counts } = job;
   const testOnly = callsAreTestOnly(job.readiness);
+  const nextIsCalling = next?.href.includes('/settings/calling') ?? false;
   return (
     <div className="mb-6">
-      <Breadcrumb items={[{ label: workItemLabel, href: '/jobs' }, { label: title }]} className="mb-3 md:hidden" />
+      <Breadcrumb items={[{ label: workItemLabel, href: '/jobs' }, { label: title }]} className="mb-2 md:hidden" />
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="m-0 min-w-0 text-page text-text [overflow-wrap:anywhere]">{title}</h1>
             <StatusTag domain="job" value={testOnly && status === 'open' ? 'open_test_only' : status} />
           </div>
-          {readiness ? <div className="mt-1.5 text-body text-text-2">{readiness}</div> : null}
+          {readiness ? <div className="mt-2 text-body text-text-2">{readiness}</div> : null}
+          {/* Only a small muted line, never a banner; the Next step already says so when it is the number. */}
+          {testOnly && !nextIsCalling && !readiness ? (
+            <p className="m-0 mt-2 text-meta text-text-3">
+              {TEST_ONLY_BANNER}.{' '}
+              <Link
+                href="/settings/calling"
+                className="font-medium text-text underline underline-offset-4 hover:decoration-2"
+              >
+                Set up your calling number
+              </Link>
+            </p>
+          ) : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
 
-      {next || testOnly ? (
-        <div className="mt-4 space-y-2">
-          {next ? (
-            <Alert
-              kind="info"
-              title={next.label === ALL_CAUGHT_UP ? ALL_CAUGHT_UP : `Next: ${next.label}`}
-              action={
-                next.label === ALL_CAUGHT_UP ? undefined : (
-                  <Button asChild size="sm">
-                    <Link href={next.href}>
-                      {next.label}
-                      <ArrowRight aria-hidden strokeWidth={1.5} />
-                    </Link>
-                  </Button>
-                )
-              }
-            />
-          ) : null}
-          {testOnly ? (
-            <Alert
-              kind="info"
-              title={TEST_ONLY_BANNER}
-              action={
-                <Button asChild size="sm" variant="secondary">
-                  <Link href="/settings/calling">Set it up</Link>
-                </Button>
-              }
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="mt-5">
+      <div className="mt-4">
         <JobTabs
           jobId={jobId}
           current={current}
           counts={counts ? { people: counts.total, review: counts.toReview } : undefined}
         />
       </div>
+
+      {next ? (
+        // One slim line: the step as text, one button. The only filled button on the page.
+        <div className="mt-4 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="m-0 min-w-0 text-body font-medium text-text">
+            {next.label === ALL_CAUGHT_UP ? ALL_CAUGHT_UP : `Next: ${next.label}`}
+          </p>
+          {next.label === ALL_CAUGHT_UP || next.href === `/jobs/${jobId}/${current}` ? null : (
+            <Button asChild size="sm">
+              <Link href={next.href}>
+                {next.label}
+                <ArrowRight aria-hidden strokeWidth={1.5} />
+              </Link>
+            </Button>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

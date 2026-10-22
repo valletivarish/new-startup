@@ -1244,7 +1244,7 @@ function ReadyPanel({
               : `${peopleTotal} ${(peopleTotal === 1 ? contact.one : contact.many).toLowerCase()} on this job.${r.ready ? ' Call them from the list.' : ''}`}
           </p>
         ) : null}
-        <Button asChild variant={r.ready ? 'primary' : 'secondary'} className={cn('w-full', peopleTotal !== null && 'mt-3')}>
+        <Button asChild variant="secondary" className={cn('w-full', peopleTotal !== null && 'mt-3')}>
           <Link href={boardHref}>
             {peopleTotal === 0 ? 'Add people' : 'Go to People'}
             <ArrowRight aria-hidden strokeWidth={1.5} />

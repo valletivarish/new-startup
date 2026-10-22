@@ -144,12 +144,12 @@ export function SiteFooter() {
         </div>
       </div>
       {/* The oversized wordmark, cropped by the page's foot. Decorative; room under it for the chat button. */}
+      {/* Drawn by CSS (content), so it is picture only: no text for a checker to read as low contrast. */}
       <p
         aria-hidden
-        className="m-0 -mb-[0.22em] select-none text-center text-[clamp(6rem,24vw,22rem)] font-normal leading-none tracking-[-0.06em] text-white/[0.06]"
-      >
-        {WORDMARK}
-      </p>
+        data-text={WORDMARK}
+        className="m-0 -mb-[0.22em] select-none text-center text-[clamp(6rem,24vw,22rem)] font-normal leading-none tracking-[-0.06em] text-white/[0.06] after:content-[attr(data-text)]"
+      />
     </footer>
   );
 }

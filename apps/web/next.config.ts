@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, '../..'),
   // Dev browser often uses 127.0.0.1 while Next binds localhost.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  // The page's CSS (about 20 KB) rides in the HTML, so the first paint doesn't wait for a stylesheet.
+  experimental: { inlineCss: true },
   // The hero and band photos ask for these qualities; Next 16 will refuse any not listed.
   images: { qualities: [75, 78, 80, 82] },
   // The dev badge sits on the account row (bottom-left) or the phone tab bar (bottom-right) and takes their clicks.
@@ -21,6 +23,15 @@ const nextConfig: NextConfig = {
     // The careers-page snippet keeps one URL forever: browsers recheck it hourly (ETag), the
     // CDN keeps it until the next deploy.
     return [
+      // Belt and braces with robots.txt and the page-level robots tag: the app is never listed.
+      {
+        source: '/:area(jobs|people|reports|settings|agents|admin|c|invitations|reset-password|design-system|status)/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/:area(jobs|people|reports|settings|agents|admin|c|invitations|reset-password|design-system|status)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
       {
         source: '/embed.js',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, s-maxage=31536000, stale-while-revalidate=86400' }],

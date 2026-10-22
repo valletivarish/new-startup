@@ -7,6 +7,7 @@ import { CONTAINER, Italic, Tag, WORDMARK, siteButton } from '../../components/s
 import { LiquidNav } from '../../components/site/nav-liquid';
 import { FLAGS, withoutNoCode } from '../../components/site/tools';
 import { cn } from '../../components/ui/cn';
+import { SITE, publicPage } from '../../lib/seo';
 import {
   ERROR_INFO,
   EVENT_INFO,
@@ -20,7 +21,6 @@ import {
   type RefShape,
 } from '../../lib/developers';
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://nexstopp.com';
 /** The public API origin as a client sees it: the website proxies /backend to the API. */
 const API_BASE = `${SITE.replace(/\/$/, '')}/backend`;
 const OPENAPI_URL = `${API_BASE}/v1/openapi.json`;
@@ -30,13 +30,7 @@ const TITLE = `Developers | ${WORDMARK}`;
 const DESCRIPTION =
   'Add jobs and candidates, start screening calls and get results from your own system: the HRVoice API, webhooks, SDKs for TypeScript and Python, and an MCP server.';
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  alternates: { canonical: '/developers' },
-  openGraph: { type: 'website', url: '/developers', siteName: WORDMARK, title: TITLE, description: DESCRIPTION },
-};
+export const metadata: Metadata = publicPage({ path: '/developers', title: TITLE, description: DESCRIPTION });
 
 // The reference is read from the running API, refreshed hourly.
 export const revalidate = 3600;

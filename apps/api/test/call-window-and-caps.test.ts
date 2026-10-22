@@ -33,6 +33,7 @@ beforeAll(async () => {
       ELEVENLABS_API_KEY: 'stub',
       ELEVENLABS_WEBHOOK_SECRET: 'test-webhook-secret-32-chars-xxxxx',
       SAMPLE_JOB_ON_SIGNUP: 'true',
+      CALLING_HOURS_ENFORCED: 'true',
     },
     createStubVoiceSessionAdapter(),
   );

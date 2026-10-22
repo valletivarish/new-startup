@@ -1155,11 +1155,11 @@ export function createVoiceSessionService(
         }
         await assertWithinTestLimits(database, actor.organizationId, at);
       } else {
+        await assertNotSampleForRealCall(database, actor, jobId);
         // Privacy and Terms promise calls only between 9 am and 8 pm India time.
-        if (nextCallingTime(at)) {
+        if (env.CALLING_HOURS_ENFORCED && nextCallingTime(at)) {
           throw ApiError.conflict('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
         }
-        await assertNotSampleForRealCall(database, actor, jobId);
         guardEnabled();
         // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.
         await assertWithinLimits(database, actor.organizationId, at);

@@ -57,6 +57,8 @@ export async function startApi(
       JOBS_ENABLED: 'false',
       // Tests start from an empty workspace; sample-job.test.ts turns the sample back on.
       SAMPLE_JOB_ON_SIGNUP: 'false',
+      // Tests run at any hour; call-window-and-caps.test.ts turns the 9 am - 8 pm check back on.
+      CALLING_HOURS_ENFORCED: 'false',
       ...extraEnv,
     },
     {

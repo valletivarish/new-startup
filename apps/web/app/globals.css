@@ -531,6 +531,24 @@ html:has(.site) {
   .site-rise {
     animation: site-rise 1s var(--site-ease) var(--rise-delay, 0s) both;
   }
+
+  /* A new chat message eases in; the first load of a thread doesn't animate (class added after). */
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-pop {
+      animation: chat-pop 0.22s var(--site-ease) both;
+    }
+  }
+}
+
+@keyframes chat-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes site-settle {

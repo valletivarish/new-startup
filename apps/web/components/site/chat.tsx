@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowUp, Mic, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { ArrowRight, ArrowUp, Mic, UserRound, X } from 'lucide-react';
 import { Agent } from '../brand/agent';
 import type { AgentState } from '../brand/agent-draw';
 import { cn } from '../ui/cn';
 import { SIGNUP_HREF } from './kit';
+import { OPEN_CHAT, openChat, tabForHash, type HelperTab } from '../../lib/support-chat-ui';
+import { SupportConversation, TeamAvatar } from './support-chat';
 
 /*
   "Ask anything": a small helper on the landing page, with the agent as its face. It answers
@@ -21,13 +23,20 @@ import { SIGNUP_HREF } from './kit';
   the launcher's agent shows its listening pose, so a live microphone is always visible.
 */
 
-/** Opens the chat from anywhere on the page: window.dispatchEvent(new Event(OPEN_CHAT)). */
-export const OPEN_CHAT = 'site-chat:open';
+export { OPEN_CHAT };
 
 /** A button elsewhere on the page that opens the chat, e.g. under the FAQ. */
-export function OpenChatButton({ className, children }: { className?: string; children: ReactNode }) {
+export function OpenChatButton({
+  className,
+  children,
+  tab = 'bot',
+}: {
+  className?: string;
+  children: ReactNode;
+  tab?: HelperTab;
+}) {
   return (
-    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_CHAT))}>
+    <button type="button" className={className} onClick={() => openChat(tab)}>
       {children}
     </button>
   );
@@ -51,7 +60,8 @@ interface Recognizer {
   lang: string;
   start(): void;
   abort(): void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onresult:
+    ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
 }
@@ -72,7 +82,8 @@ const VOICE_NOTE: Record<Voice, string> = {
   on: `Listening. With the chat open, just ask. Closed, say “${WAKE_PHRASE}” and your question; it answers out loud. While this is on, your browser’s speech service hears what you say.`,
   blocked: 'The microphone is blocked for this site. Allow it from the address bar, then turn this on again.',
   offline: 'Hands-free needs a connection to your browser’s speech service. Turn it on again when you’re online.',
-  nomic: 'No sound from a microphone. Check one is connected and that your computer allows this browser to use it (on a Mac: System Settings → Privacy & Security → Microphone), then turn this on again.',
+  nomic:
+    'No sound from a microphone. Check one is connected and that your computer allows this browser to use it (on a Mac: System Settings → Privacy & Security → Microphone), then turn this on again.',
 };
 
 interface Entry {
@@ -182,14 +193,39 @@ const ENTRIES: readonly Entry[] = [
   {
     id: 'decide',
     ask: 'Does it decide who gets hired?',
-    words: ['decide', 'decision', 'hire', 'reject', 'select', 'shortlist', 'score', 'rank', 'judge', 'filter', 'bias', 'fair'],
+    words: [
+      'decide',
+      'decision',
+      'hire',
+      'reject',
+      'select',
+      'shortlist',
+      'score',
+      'rank',
+      'judge',
+      'filter',
+      'bias',
+      'fair',
+    ],
     answer:
       'No. It makes the call and writes down what the candidate said. It marks each candidate Meets all, Needs a look or Doesn’t meet, against the requirements you wrote. You listen, read and decide. It never rejects anyone.',
   },
   {
     id: 'natural',
     ask: 'Does it sound natural?',
-    words: ['natural', 'sound', 'sounds', 'voice', 'robotic', 'robot', 'real', 'conversation', 'interrupt', 'follow up', 'follow-up'],
+    words: [
+      'natural',
+      'sound',
+      'sounds',
+      'voice',
+      'robotic',
+      'robot',
+      'real',
+      'conversation',
+      'interrupt',
+      'follow up',
+      'follow-up',
+    ],
     answer:
       'Like a short chat, not a form. It asks one question at a time and follows up on what the candidate says, for example “What’s behind the eighteen?” If the candidate cuts in, it stops and answers. Play the 83-second sample call and judge for yourself.',
     link: { href: '#sample-call', label: 'Hear a sample call' },
@@ -257,7 +293,19 @@ const ENTRIES: readonly Entry[] = [
   {
     id: 'person',
     ask: 'Can a call go to a person?',
-    words: ['person', 'human', 'transfer', 'recruiter', 'talk to', 'speak to', 'escalate', 'manager', 'automated', 'machine', 'bot'],
+    words: [
+      'person',
+      'human',
+      'transfer',
+      'recruiter',
+      'talk to',
+      'speak to',
+      'escalate',
+      'manager',
+      'automated',
+      'machine',
+      'bot',
+    ],
     answer:
       'Yes. Add phone numbers for people on your team. If a candidate asks to speak to a person, the call is transferred. And if a candidate asks whether they are talking to a person, it says plainly that it is an automated screening assistant.',
   },
@@ -361,7 +409,8 @@ const ENTRIES: readonly Entry[] = [
 
 const SUGGESTED = ['how', 'cost', 'start', 'language', 'decide', 'data'] as const;
 
-const GREETING = 'Hi. Ask me how HRVoice calls work, what it costs or how to start. I answer from what this page says.';
+const GREETING =
+  'Hi. I answer common questions about HRVoice instantly, from what this page says. For anything else, talk to a person on the team.';
 
 /** The best answer for a typed question, or null. Pure; exported for tests. */
 export function answerFor(question: string): Entry | null {
@@ -394,6 +443,8 @@ type Message = {
   text: string;
   link?: Entry['link'];
   offers?: boolean;
+  /** Offer the way to a person: the helper had no answer. */
+  person?: boolean;
 };
 
 /**
@@ -403,6 +454,7 @@ type Message = {
  */
 export function SiteChat() {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<HelperTab>('bot');
   const [messages, setMessages] = useState<Message[]>([{ from: 'bot', text: GREETING, offers: true }]);
   const [draft, setDraft] = useState('');
   const [agent, setAgent] = useState<AgentState>('idle');
@@ -429,12 +481,45 @@ export function SiteChat() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = (e: Event) => {
+      setTab((e as CustomEvent<{ tab?: HelperTab }>).detail?.tab ?? 'bot');
+      setOpen(true);
+    };
     window.addEventListener(OPEN_CHAT, show);
     return () => window.removeEventListener(OPEN_CHAT, show);
   }, []);
+  // /#contact-support (the footer's address) opens the person tab, on arrival and when followed.
   useEffect(() => {
-    if (open) input.current?.focus();
+    const fromHash = () => {
+      const t = tabForHash(window.location.hash);
+      if (!t) return;
+      setTab(t);
+      setOpen(true);
+    };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, []);
+  useEffect(() => {
+    if (open && tab === 'bot') input.current?.focus();
+  }, [open, tab]);
+  // On a phone the panel is a full-height sheet that follows the visible area, so the on-screen
+  // keyboard never covers the composer.
+  const sheet = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!open || !vv) return;
+    const fit = () => {
+      sheet.current?.style.setProperty('--chat-vh', `${vv.height}px`);
+      sheet.current?.style.setProperty('--chat-top', `${vv.offsetTop}px`);
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+    };
   }, [open]);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -473,7 +558,8 @@ export function SiteChat() {
         () => {
           setTyping(false);
           setAgent('speaking');
-          if (aloud) speak(entry ? entry.answer : 'This page doesn’t answer that yet. Ask us when you sign up.');
+          if (aloud)
+            speak(entry ? entry.answer : 'This page doesn’t answer that yet. You can talk to a person on the team.');
           setMessages((list) => [
             ...list,
             entry
@@ -485,9 +571,9 @@ export function SiteChat() {
                 }
               : {
                   from: 'bot',
-                  text: 'This page doesn’t answer that yet. Ask us when you sign up, or pick one of these:',
+                  text: 'This page doesn’t answer that yet. A person on the team can. Or pick one of these:',
                   offers: true,
-                  link: { href: SIGNUP_HREF, label: 'Create account' },
+                  person: true,
                 },
           ]);
           timers.current.push(window.setTimeout(() => setAgent('idle'), 1800));
@@ -513,6 +599,17 @@ export function SiteChat() {
   const close = () => {
     setOpen(false);
     launcher.current?.focus();
+  };
+  const tabs: { id: HelperTab; label: string }[] = [
+    { id: 'bot', label: 'Instant answers' },
+    { id: 'person', label: 'Talk to a person' },
+  ];
+  const onTabKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next: HelperTab = tab === 'bot' ? 'person' : 'bot';
+    setTab(next);
+    document.getElementById(`${panelId}-tab-${next}`)?.focus();
   };
 
   // Hands-free. Shown only where the browser has speech recognition; turned back on at load
@@ -606,7 +703,8 @@ export function SiteChat() {
     };
     // Browsers end a session after a silence or a while; keep listening until switched off.
     rec.onend = () => {
-      if (live && !document.hidden && !speaking.current) window.setTimeout(() => live && !speaking.current && start(), 300);
+      if (live && !document.hidden && !speaking.current)
+        window.setTimeout(() => live && !speaking.current && start(), 300);
     };
     pauseRec.current = () => rec.abort();
     resumeRec.current = () => live && !document.hidden && start();
@@ -640,7 +738,12 @@ export function SiteChat() {
         )}
       >
         {/* Listening pose while hands-free is on: the microphone is live. */}
-        <Agent colour="pearl" size={36} state={open ? 'idle' : agent !== 'idle' ? agent : listening ? 'listening' : 'idle'} hoverable />
+        <Agent
+          colour="pearl"
+          size={36}
+          state={open ? 'idle' : agent !== 'idle' ? agent : listening ? 'listening' : 'idle'}
+          hoverable
+        />
         <span className="hidden text-[0.9375rem] font-medium sm:inline">
           {open ? 'Close chat' : listening ? `Say “${WAKE_PHRASE}”` : 'Ask anything'}
         </span>
@@ -649,166 +752,260 @@ export function SiteChat() {
 
       {open ? (
         <section
+          ref={sheet}
           id={panelId}
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
           onKeyDown={(e) => e.key === 'Escape' && close()}
-          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[min(36rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-[24px] border border-white/15 bg-[rgb(12_18_26/0.94)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:w-[23.5rem]"
+          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(12_18_26/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
         >
-          <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-            <Agent colour="pearl" size={40} state={agent === 'idle' && listening ? 'listening' : agent} />
+          <div className="flex items-center gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
+            {tab === 'bot' ? (
+              <Agent colour="pearl" size={40} state={agent === 'idle' && listening ? 'listening' : agent} />
+            ) : (
+              <TeamAvatar className="size-10 text-[1rem]" />
+            )}
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="m-0 text-[0.9375rem] font-medium tracking-[-0.01em]">
-                Ask about HRVoice
+                {tab === 'bot' ? 'Ask about HRVoice' : 'HRVoice team'}
               </h2>
-              <p className="m-0 text-[0.75rem] text-white/65">Answers from this page</p>
+              <p className="m-0 text-[0.75rem] leading-snug text-white/65">
+                {tab === 'bot'
+                  ? 'Instant answers from this page'
+                  : 'A person reads every message. We reply here and by email.'}
+              </p>
             </div>
             <button
               type="button"
               onClick={close}
               aria-label="Close chat"
-              className="grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              className="grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white"
             >
               <X aria-hidden strokeWidth={1.75} className="size-5" />
             </button>
           </div>
 
-          {voice !== 'unsupported' ? (
-            <div className="border-b border-white/10 px-4 py-2.5">
-              <div className="flex items-center gap-3">
-                <Mic
-                  aria-hidden
-                  strokeWidth={1.75}
-                  className={cn('size-4 shrink-0', listening ? 'text-site-lime' : 'text-white/65')}
-                />
-                <span id={`${panelId}-hf`} className="flex-1 text-[0.8125rem] font-medium">
-                  Hands-free
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={listening}
-                  aria-labelledby={`${panelId}-hf`}
-                  aria-describedby={`${panelId}-hf-note`}
-                  onClick={() => setHandsFree(!listening)}
-                  className="group grid h-11 w-14 shrink-0 place-items-center rounded-full"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'relative h-6 w-10 rounded-full border transition-colors duration-200',
-                      listening ? 'border-site-lime bg-site-lime/80' : 'border-white/30 bg-white/10 group-hover:bg-white/20',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'absolute top-0.5 size-[1.125rem] rounded-full bg-white shadow transition-[left] duration-200',
-                        listening ? 'left-[1.0625rem]' : 'left-0.5',
-                      )}
-                    />
-                  </span>
-                </button>
-              </div>
-              <p
-                id={`${panelId}-hf-note`}
+          <div
+            role="tablist"
+            aria-label="Who to ask"
+            onKeyDown={onTabKey}
+            className="mx-4 mb-3 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1"
+          >
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                id={`${panelId}-tab-${t.id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                aria-controls={`${panelId}-panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
                 className={cn(
-                  'm-0 mt-0.5 text-[0.75rem] leading-snug',
-                  voice === 'blocked' || voice === 'offline' || voice === 'nomic' ? 'text-[#ffb4a8]' : 'text-white/65',
+                  'h-11 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-200 focus-visible:outline-white',
+                  tab === t.id ? 'bg-white text-site-black' : 'text-white/80 hover:bg-white/10 hover:text-white',
                 )}
               >
-                {VOICE_NOTE[voice]}
-              </p>
-              {listening && heard ? (
-                <p aria-live="polite" className="m-0 mt-1 truncate text-[0.75rem] text-white/85">
-                  Heard: “{heard}”
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-white/10" />
 
-          <div ref={log} role="log" aria-live="polite" aria-label="Conversation" className="flex-1 overflow-y-auto p-4">
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
-              {messages.map((m, i) => (
-                <li key={i} className={cn('flex flex-col gap-2', m.from === 'you' ? 'items-end' : 'items-start')}>
-                  <p
-                    className={cn(
-                      'm-0 max-w-[88%] rounded-[16px] px-3.5 py-2.5 text-[0.875rem] leading-relaxed',
-                      m.from === 'you'
-                        ? 'rounded-br-[6px] bg-white text-site-black'
-                        : 'rounded-bl-[6px] bg-white/[0.08] text-white/90',
-                    )}
-                  >
-                    <span className="sr-only">{m.from === 'you' ? 'You: ' : 'Helper: '}</span>
-                    {m.text}
-                  </p>
-                  {m.link ? (
-                    <Link
-                      href={m.link.href}
-                      onClick={() => m.link?.href.startsWith('#') && setOpen(false)}
-                      className="inline-flex min-h-9 items-center rounded-full border border-site-lime/50 px-3 text-[0.8125rem] font-medium text-white no-underline transition-colors hover:bg-white/10"
-                    >
-                      {m.link.label}
-                    </Link>
-                  ) : null}
-                  {m.offers ? (
-                    <ul role="list" aria-label="Suggested questions" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                      {SUGGESTED.map((id) => {
-                        const entry = ENTRIES.find((e) => e.id === id)!;
-                        return (
-                          <li key={id}>
-                            <button
-                              type="button"
-                              onClick={() => ask(entry.ask, entry)}
-                              className="min-h-9 rounded-full border border-white/20 px-3 text-left text-[0.8125rem] text-white/90 transition-colors hover:border-white/40 hover:bg-white/10"
-                            >
-                              {entry.ask}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-                </li>
-              ))}
-              {typing ? (
-                <li className="flex items-start" aria-hidden>
-                  <span className="inline-flex items-center gap-1 rounded-[16px] rounded-bl-[6px] bg-white/[0.08] px-3.5 py-3">
-                    {[0, 1, 2].map((d) => (
-                      <span
-                        key={d}
-                        className="size-1.5 rounded-full bg-white/70 motion-safe:animate-pulse"
-                        style={{ animationDelay: `${d * 150}ms` }}
-                      />
-                    ))}
+          <div
+            role="tabpanel"
+            id={`${panelId}-panel-bot`}
+            aria-labelledby={`${panelId}-tab-bot`}
+            className={cn('min-h-0 flex-1 flex-col', tab === 'bot' ? 'flex' : 'hidden')}
+          >
+            {voice !== 'unsupported' ? (
+              <div className="border-b border-white/10 px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <Mic
+                    aria-hidden
+                    strokeWidth={1.75}
+                    className={cn('size-4 shrink-0', listening ? 'text-site-lime' : 'text-white/65')}
+                  />
+                  <span id={`${panelId}-hf`} className="flex-1 text-[0.8125rem] font-medium">
+                    Hands-free
                   </span>
-                </li>
-              ) : null}
-            </ol>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={listening}
+                    aria-labelledby={`${panelId}-hf`}
+                    aria-describedby={`${panelId}-hf-note`}
+                    onClick={() => setHandsFree(!listening)}
+                    className="group grid h-11 w-14 shrink-0 place-items-center rounded-full"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'relative h-6 w-10 rounded-full border transition-colors duration-200',
+                        listening
+                          ? 'border-site-lime bg-site-lime/80'
+                          : 'border-white/30 bg-white/10 group-hover:bg-white/20',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-0.5 size-[1.125rem] rounded-full bg-white shadow transition-[left] duration-200',
+                          listening ? 'left-[1.0625rem]' : 'left-0.5',
+                        )}
+                      />
+                    </span>
+                  </button>
+                </div>
+                <p
+                  id={`${panelId}-hf-note`}
+                  className={cn(
+                    'm-0 mt-0.5 text-[0.75rem] leading-snug',
+                    voice === 'blocked' || voice === 'offline' || voice === 'nomic'
+                      ? 'text-[#ffb4a8]'
+                      : 'text-white/65',
+                  )}
+                >
+                  {VOICE_NOTE[voice]}
+                </p>
+                {listening && heard ? (
+                  <p aria-live="polite" className="m-0 mt-1 truncate text-[0.75rem] text-white/85">
+                    Heard: “{heard}”
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div
+              ref={log}
+              role="log"
+              aria-live="polite"
+              aria-label="Conversation with the helper"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+            >
+              <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                {messages.map((m, i) => (
+                  <li key={i} className={cn('flex flex-col gap-2', m.from === 'you' ? 'items-end' : 'items-start')}>
+                    <p
+                      className={cn(
+                        'm-0 max-w-[88%] rounded-[16px] px-3.5 py-2.5 text-[0.875rem] leading-relaxed',
+                        m.from === 'you'
+                          ? 'rounded-br-[6px] bg-white text-site-black'
+                          : 'rounded-bl-[6px] bg-white/[0.08] text-white/90',
+                      )}
+                    >
+                      <span className="sr-only">{m.from === 'you' ? 'You: ' : 'Helper: '}</span>
+                      {m.text}
+                    </p>
+                    {m.link ? (
+                      <Link
+                        href={m.link.href}
+                        onClick={() => m.link?.href.startsWith('#') && setOpen(false)}
+                        className="inline-flex min-h-9 items-center rounded-full border border-site-lime/50 px-3 text-[0.8125rem] font-medium text-white no-underline transition-colors hover:bg-white/10"
+                      >
+                        {m.link.label}
+                      </Link>
+                    ) : null}
+                    {m.person ? (
+                      <button
+                        type="button"
+                        onClick={() => setTab('person')}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-[0.875rem] font-medium text-site-black transition-[opacity,scale] hover:opacity-90 focus-visible:outline-white motion-safe:active:[scale:0.98]"
+                      >
+                        <UserRound aria-hidden strokeWidth={1.75} className="size-4" />
+                        Talk to a person
+                      </button>
+                    ) : null}
+                    {m.offers ? (
+                      <ul
+                        role="list"
+                        aria-label="Suggested questions"
+                        className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+                      >
+                        {SUGGESTED.map((id) => {
+                          const entry = ENTRIES.find((e) => e.id === id)!;
+                          return (
+                            <li key={id}>
+                              <button
+                                type="button"
+                                onClick={() => ask(entry.ask, entry)}
+                                className="min-h-9 rounded-full border border-white/20 px-3 text-left text-[0.8125rem] text-white/90 transition-colors hover:border-white/40 hover:bg-white/10"
+                              >
+                                {entry.ask}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </li>
+                ))}
+                {typing ? (
+                  <li className="flex items-start" aria-hidden>
+                    <span className="inline-flex items-center gap-1 rounded-[16px] rounded-bl-[6px] bg-white/[0.08] px-3.5 py-3">
+                      {[0, 1, 2].map((d) => (
+                        <span
+                          key={d}
+                          className="size-1.5 rounded-full bg-white/70 motion-safe:animate-pulse"
+                          style={{ animationDelay: `${d * 150}ms` }}
+                        />
+                      ))}
+                    </span>
+                  </li>
+                ) : null}
+              </ol>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTab('person')}
+              className="mx-3 mb-2 flex min-h-11 items-center gap-3 rounded-[14px] border border-white/[0.12] bg-white/[0.05] px-3.5 py-2 text-left transition-colors hover:bg-white/10 focus-visible:outline-white"
+            >
+              <UserRound aria-hidden strokeWidth={1.75} className="size-[1.125rem] shrink-0 text-white/80" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.875rem] font-medium">Talk to a person</span>
+                <span className="block text-[0.75rem] leading-snug text-white/65">
+                  Goes to the team, who reply here and by email.
+                </span>
+              </span>
+              <ArrowRight aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-white/65" />
+            </button>
+
+            <form
+              onSubmit={onSubmit}
+              className="flex items-center gap-2 border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3"
+            >
+              <label htmlFor={`${panelId}-q`} className="sr-only">
+                Your question for the helper
+              </label>
+              <input
+                ref={input}
+                id={`${panelId}-q`}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Ask about calls, pricing or starting"
+                autoComplete="off"
+                className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.875rem] text-white placeholder:text-white/55 focus-visible:border-white/40"
+              />
+              <button
+                type="submit"
+                aria-label="Send"
+                disabled={!draft.trim()}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-site-black transition-[opacity,scale] disabled:opacity-40 motion-safe:active:[scale:0.95]"
+              >
+                <ArrowUp aria-hidden strokeWidth={2} className="size-5" />
+              </button>
+            </form>
           </div>
 
-          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-white/10 p-3">
-            <label htmlFor={`${panelId}-q`} className="sr-only">
-              Your question
-            </label>
-            <input
-              ref={input}
-              id={`${panelId}-q`}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask about calls, pricing or starting"
-              autoComplete="off"
-              className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.875rem] text-white placeholder:text-white/55 focus-visible:border-white/40"
-            />
-            <button
-              type="submit"
-              aria-label="Send"
-              disabled={!draft.trim()}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-site-black transition-[opacity,scale] disabled:opacity-40 motion-safe:active:[scale:0.95]"
-            >
-              <ArrowUp aria-hidden strokeWidth={2} className="size-5" />
-            </button>
-          </form>
+          <div
+            role="tabpanel"
+            id={`${panelId}-panel-person`}
+            aria-labelledby={`${panelId}-tab-person`}
+            className={cn('min-h-0 flex-1 flex-col', tab === 'person' ? 'flex' : 'hidden')}
+          >
+            <SupportConversation active={tab === 'person'} />
+          </div>
         </section>
       ) : null}
     </>

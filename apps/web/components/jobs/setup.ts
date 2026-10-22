@@ -1,4 +1,4 @@
-import { SCREENING_LANGUAGE_LABEL, type Job, type JobKnowledgeSource } from '../../lib/api';
+import { SCREENING_LANGUAGE_LABEL, type Job, type JobKnowledgeSource, type KnowledgeWarning } from '../../lib/api';
 import { requirementLines } from '../candidates/fit';
 
 /**
@@ -118,4 +118,15 @@ export function readinessLine(r: Readiness): string | null {
   if (r.agent === 'missing') todo.push('choose a call setup');
   if (r.agent === 'not-live') todo.push('publish the call setup');
   return `Before calling, ${joinAnd(todo)}.`;
+}
+
+/** One plain sentence per document a call placed now would cut or skip. */
+export function knowledgeWarningLines(warnings: readonly KnowledgeWarning[] | undefined): string[] {
+  return (warnings ?? []).map((w) =>
+    w.reason === 'too_long'
+      ? `Part of your documents won’t reach the call: ${w.document} is too long. Shorten it or split it.`
+      : w.reason === 'processing'
+        ? `${w.document} is still being read. Calls placed now won’t use it.`
+        : `${w.document} couldn’t be read. Calls placed now won’t use it. Try uploading it again.`,
+  );
 }

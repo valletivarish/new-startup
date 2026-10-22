@@ -1,6 +1,7 @@
 import { sql, withTenantContext, type Database } from '@platform/db';
 
 import { ApiError } from '../errors.js';
+import { jobKnowledgeIssues, type KnowledgeIssue } from '../knowledge/prompt-knowledge.js';
 import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
 import { deleteSampleJob } from './sample-job.js';
@@ -47,7 +48,11 @@ export interface JobRow {
   /** True when knowledge docs are attached (file or saved JD text). */
   readonly hasJdDocs: boolean;
   /** What HR says the role needs; null = none set (calls get no fit). */
-  readonly requirements: JobRequirements | null;
+  readonly requirements: JobRequirements | null;  /**
+   * Documents a call placed now would cut (too long) or skip (still being read, failed).
+   * Sent by GET /jobs/:id only; empty means everything attached reaches the call.
+   */
+  readonly knowledgeWarnings?: readonly KnowledgeIssue[];
 }
 
 export interface JobKnowledgeSourceRow {
@@ -110,6 +115,8 @@ export interface CandidateScreeningPacket {
 export interface JobsService {
   list(actor: Actor): Promise<readonly JobRow[]>;
   get(actor: Actor, jobId: string): Promise<JobRow>;
+  /** `get` plus knowledgeWarnings (what a call placed now would cut or skip). For GET /jobs/:id. */
+  getDetail(actor: Actor, jobId: string): Promise<JobRow>;
   /** Delete the Sample job (not found for any other job) with its person and calls. */
   deleteSample(actor: Actor, jobId: string): Promise<void>;
   create(
@@ -586,6 +593,18 @@ export function createJobsService(database: Database): JobsService {
         async (tx) => loadJob(tx, actor, jobId),
       );
       return toJob(job);
+    },
+
+    async getDetail(actor, jobId) {
+      return withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => {
+          const row = await loadJob(tx, actor, jobId);
+          const knowledgeWarnings = await jobKnowledgeIssues(tx, actor.organizationId, jobId, row.description ?? '');
+          return { ...toJob(row), knowledgeWarnings };
+        },
+      );
     },
 
     async create(actor, input) {

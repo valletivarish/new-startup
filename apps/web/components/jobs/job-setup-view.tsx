@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { Agent } from '@/components/brand/agent';
-import { callCard, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { callCard, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
 import { lineOf } from '@/features/readiness/model';
 import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
 import { requirementsDirty, toForm, type RequirementsForm } from '@/components/jobs/requirements';
@@ -60,6 +60,7 @@ import {
   type Job,
   type ScreeningLanguage,
   type JobKnowledgeSource,
+  type KnowledgeWarning,
 } from '@/lib/api';
 import {
   ENGINE_LABEL,
@@ -96,6 +97,8 @@ type JobStatus = keyof typeof JOB_STATUS_ACTION;
 // The backend's limits: 30 questions of up to 300 characters, documents up to 10 MB.
 const MAX_QUESTIONS = 30;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** Same limit as the API and /v1. */
+const MAX_DESCRIPTION_CHARS = 20_000;
 
 /** The job's Set up page body: the steps that make it ready for calls. */
 export function JobSetupView() {
@@ -117,6 +120,7 @@ function JobSetup({ publicId }: { publicId: string }) {
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
   const [docsPreparing, setDocsPreparing] = useState(false);
   const [jobKnowledge, setJobKnowledge] = useState<JobKnowledgeSource[]>([]);
+  const [knowledgeWarnings, setKnowledgeWarnings] = useState<KnowledgeWarning[]>([]);
   const [questions, setQuestions] = useState<string[]>([]);
   const [requirementsForm, setRequirementsForm] = useState<RequirementsForm>(() => toForm(null));
   const [screeningLanguage, setScreeningLanguage] = useState<ScreeningLanguage>('en');
@@ -144,7 +148,14 @@ function JobSetup({ publicId }: { publicId: string }) {
     try {
       const { sources } = await listJobKnowledge(jobId);
       setJobKnowledge(sources);
-      setDocsPreparing(sources.some((s) => s.pendingDocs > 0));
+      const preparing = sources.some((s) => s.pendingDocs > 0);
+      setDocsPreparing(preparing);
+      // Once files finish reading, what still won't reach the call may have changed.
+      if (!preparing) {
+        void getJob(jobId)
+          .then((j) => setKnowledgeWarnings(j.knowledgeWarnings ?? []))
+          .catch(() => {});
+      }
     } catch {
       setJobKnowledge([]);
       setDocsPreparing(false);
@@ -156,6 +167,7 @@ function JobSetup({ publicId }: { publicId: string }) {
     try {
       const j = await getJob(jobId);
       setJob(j);
+      setKnowledgeWarnings(j.knowledgeWarnings ?? []);
       setLoadError(null);
       // Whatever changed (description, call setup, status) changes the server's readiness answer.
       void queryClient.invalidateQueries({ queryKey: jobReadinessQueryKey(jobId) });
@@ -566,10 +578,14 @@ function JobSetup({ publicId }: { publicId: string }) {
                         value={jdText}
                         onChange={(e) => setJdText(e.target.value)}
                         rows={12}
-                        maxLength={40000}
+                        maxLength={MAX_DESCRIPTION_CHARS}
                         aria-labelledby="job-description-title"
+                        aria-describedby="job-description-count"
                         placeholder="Paste the job description here. Or write a few lines about the job and choose Draft from notes."
                       />
+                      <p id="job-description-count" className="m-0 text-meta tabular-nums text-text-3">
+                        {jdText.length.toLocaleString('en-IN')} of {MAX_DESCRIPTION_CHARS.toLocaleString('en-IN')} characters
+                      </p>
                       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                         <Button
                           type="button"
@@ -657,6 +673,15 @@ function JobSetup({ publicId }: { publicId: string }) {
               {readiness.description === 'preparing' ? (
                 <Alert kind="info" className="mt-4">
                   Reading your file. Calls can use it once it shows Ready.
+                </Alert>
+              ) : null}
+              {knowledgeWarningLines(knowledgeWarnings).length > 0 ? (
+                <Alert kind="warning" className="mt-4">
+                  <ul role="list" className="m-0 list-none space-y-1 p-0">
+                    {knowledgeWarningLines(knowledgeWarnings).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
                 </Alert>
               ) : null}
               {jobKnowledge.length > 0 ? <Documents sources={jobKnowledge} /> : null}

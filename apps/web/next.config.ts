@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   // The hero and band photos ask for these qualities; Next 16 will refuse any not listed.
   images: { qualities: [75, 78, 80, 82] },
+  // The dev badge defaults to bottom-left, on top of the account row in the sidebar.
+  devIndicators: { position: 'bottom-right' },
   async redirects() {
     return staticRedirects();
   },

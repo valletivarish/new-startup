@@ -54,6 +54,18 @@ function subscribeMode(notify: () => void) {
   };
 }
 
+/*
+  Every page renders its own shell, so following a link remounts the sidebar. A rail the pointer
+  opened and then clicked in is handed to the next page open; otherwise it would snap shut under
+  the pointer. The next mouse move off it folds it as usual.
+*/
+let openedByClickAt = 0;
+const takeHandOff = () => {
+  const fresh = Date.now() - openedByClickAt < 1500;
+  openedByClickAt = 0;
+  return fresh;
+};
+
 const DESKTOP = '(min-width: 1024px)';
 function subscribeDesktop(notify: () => void) {
   const query = window.matchMedia(DESKTOP);
@@ -186,7 +198,7 @@ export function Sidebar({
 
   // The rail opens over the page while a mouse is on it or focus is inside it: 'open', then
   // 'closing' while it folds back (labels stay laid out so they can fade), then 'closed'.
-  const [peek, setPeek] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [peek, setPeek] = useState<'closed' | 'open' | 'closing'>(() => (takeHandOff() ? 'open' : 'closed'));
   const closeTimer = useRef<number | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   const [ripple, setRipple] = useState(0);
@@ -262,6 +274,9 @@ export function Sidebar({
           onPointerLeave={onPointerLeave}
           onFocus={onFocus}
           onBlur={onBlur}
+          onClickCapture={(event) => {
+            if (peeking && event.detail > 0 && (event.target as Element).closest('a')) openedByClickAt = Date.now();
+          }}
           className={cn(
             'absolute inset-y-0 left-0 z-40 flex w-full flex-col overflow-hidden bg-ground px-4 pb-3',
             'transition-[width,box-shadow,border-radius] motion-reduce:transition-none',

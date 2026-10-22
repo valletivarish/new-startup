@@ -23,7 +23,7 @@ import { OfflineBanner } from '@/components/ui/offline-banner';
 import { openCommandMenu, searchTitle } from '@/components/layout/CommandMenu';
 import { UserMenu } from '@/components/layout/app-shell/account';
 import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile';
-import { buildNav, isActive, isAppPath } from '@/components/layout/app-shell/nav';
+import { buildNav, isActive, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
 
@@ -83,14 +83,60 @@ export function AppShell({ children, ...header }: AppShellProps) {
  */
 function Frame({ children, pathname }: { children: ReactNode; pathname: string }) {
   const [header, setHeader] = useState<Header | null>(null);
-  const { profile: pageProfile = null, title, breadcrumb, actions } = header ?? {};
+  const { profile: pageProfile = null, actions } = header ?? {};
+  // The page's own words win; until it speaks (the server's HTML, the first client render) the route's.
+  const fixed = routeHeader(pathname);
+  const title = header?.title ?? fixed.title;
+  const breadcrumb = header?.breadcrumb ?? fixed.breadcrumb;
   const main = useRef<HTMLDivElement>(null);
-  // Pages share one scroll box now, so each starts at the top.
+  // Pages share one scroll box, so the frame does what the browser does per page: a new page starts at the
+  // top; Back and Forward return to where that page was (waiting for its content to be tall enough).
+  const positions = useRef(new Map<string, number>());
+  const here = useRef(pathname);
+  const popped = useRef(false);
   useEffect(() => {
-    main.current?.scrollTo(0, 0);
+    const onPop = () => (popped.current = true);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useLayoutEffect(() => {
+    here.current = pathname;
+    const box = main.current;
+    const want = popped.current ? (positions.current.get(pathname) ?? 0) : 0;
+    popped.current = false;
+    if (!box) return;
+    box.scrollTop = 0;
+    if (!want) return;
+    let tries = 0;
+    const stop = () => {
+      window.clearInterval(timer);
+      box.removeEventListener('wheel', stop);
+      box.removeEventListener('touchstart', stop);
+      box.removeEventListener('keydown', stop);
+    };
+    const timer = window.setInterval(() => {
+      box.scrollTop = want;
+      if (Math.abs(box.scrollTop - want) < 2 || ++tries > 40) stop();
+    }, 50);
+    // Someone scrolling for themselves wins.
+    box.addEventListener('wheel', stop, { passive: true });
+    box.addEventListener('touchstart', stop, { passive: true });
+    box.addEventListener('keydown', stop);
+    return stop;
   }, [pathname]);
   const queryClient = useQueryClient();
-  const me = useMe();
+  // The frame hydrates before the page under it. If it fetched /me itself, the answer could land before the
+  // page hydrates and its first render would differ from the server's HTML. So it only watches the cache
+  // (the page's own useMe fetches) and fetches for itself only when no page has spoken for a while.
+  const [fetchMe, setFetchMe] = useState(false);
+  const spoken = useRef(false);
+  spoken.current = header !== null;
+  useEffect(() => {
+    setFetchMe(false);
+    const timer = window.setTimeout(() => !spoken.current && setFetchMe(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+  const me = useMe({ enabled: fetchMe });
   const profile = pageProfile ?? me.data ?? null;
   const online = useOnline();
   const { labels } = useUseCase();
@@ -178,6 +224,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
             <div
               id="main-content"
               ref={main}
+              onScroll={(event) => positions.current.set(here.current, event.currentTarget.scrollTop)}
               tabIndex={-1}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
             >

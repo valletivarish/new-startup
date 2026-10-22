@@ -5,8 +5,8 @@ import { me } from './api';
 export const meQueryKey = ['me'] as const;
 
 /** The signed-in person and their active workspace. One cached request for the whole app. */
-export function useMe() {
-  return useQuery({ queryKey: meQueryKey, queryFn: me });
+export function useMe({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: meQueryKey, queryFn: me, enabled });
 }
 
 /** `can(key)` for the active workspace. False until `ready`, so gated controls never flash. */

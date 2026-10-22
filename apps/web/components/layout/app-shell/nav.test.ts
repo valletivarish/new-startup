@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HIRING_USE_CASE } from '../../../lib/use-case-definitions';
-import { adminLinks, buildNav, gate, isActive, isAppPath } from './nav';
+import { adminLinks, buildNav, gate, isActive, isAppPath, routeHeader } from './nav';
 
 describe('app shell nav', () => {
   const nav = buildNav(HIRING_USE_CASE.labels);
@@ -39,6 +39,12 @@ describe('app shell nav', () => {
     for (const path of ['/', '/login', '/privacy', '/c/abc', '/design-system', '/jobsearch']) {
       expect(isAppPath(path)).toBe(false);
     }
+  });
+
+  it('names the header on routes whose heading needs no data', () => {
+    expect(routeHeader('/admin/costs')).toEqual({ title: 'Costs' });
+    expect(routeHeader('/agents/new').breadcrumb?.map((c) => c.label)).toEqual(['Agents', 'Set up an agent']);
+    expect(routeHeader('/jobs')).toEqual({});
   });
 
   it('holds gated items as pending until permissions are known, then filters them', () => {

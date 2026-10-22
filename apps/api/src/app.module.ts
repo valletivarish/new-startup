@@ -533,11 +533,9 @@ export class AppModule {
         {
           // Every readiness step, collected in one list: a new check adds a file and a line there.
           provide: READINESS_STEPS,
-          inject: [JOBS_SERVICE, VOICE_SESSION_SERVICE],
-          useFactory: (
-            jobs: ReturnType<typeof createJobsService>,
-            voice: ReturnType<typeof createVoiceSessionService>,
-          ) => createReadinessSteps({ database: deps.database, jobs, voice }),
+          inject: [VOICE_SESSION_SERVICE],
+          useFactory: (voice: ReturnType<typeof createVoiceSessionService>) =>
+            createReadinessSteps({ database: deps.database, voice }),
         },
         {
           provide: READINESS_SERVICE,

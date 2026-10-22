@@ -42,6 +42,7 @@ import {
 } from './jobs.service.js';
 import type { CandidatesService } from './candidates.service.js';
 import type { ReadinessService } from './readiness/readiness.service.js';
+import { setupGap } from './readiness/readiness.js';
 import { viewerOf } from './readiness/viewer.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
 import { assistJobDescription } from './jd-assist.js';
@@ -257,7 +258,18 @@ export class JobsController {
   @RequirePermission('jobs.read')
   @Get()
   async list(@Req() req: RequestWithAuth) {
-    return { jobs: await this.jobs.list(actorOf(req)) };
+    const jobs = await this.jobs.list(actorOf(req));
+    // Each open job's next setup step, from the readiness steps in one pass for the whole list.
+    const readiness = await this.readiness.forJobs(
+      viewerOf(req),
+      jobs.filter((job) => job.status !== 'closed'),
+    );
+    return {
+      jobs: jobs.map((job) => {
+        const r = readiness.get(job.id);
+        return { ...job, setupNext: r ? setupGap(r) : null };
+      }),
+    };
   }
 
   @RequirePermission('jobs.create')

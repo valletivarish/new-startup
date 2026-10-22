@@ -784,6 +784,12 @@ export interface Job {
   isSample?: boolean;
   /** From GET /jobs/:id: documents a call placed now would cut or skip. */
   knowledgeWarnings?: KnowledgeWarning[];
+  /**
+   * From GET /jobs: the first Set up step still to finish (the one the job page's checklist
+   * leads with), computed on the server from the readiness steps. null when test calls can start
+   * or the job is closed.
+   */
+  setupNext?: { label: string; href: string } | null;
 }
 
 export type WorkMode = 'on_site' | 'hybrid' | 'remote';

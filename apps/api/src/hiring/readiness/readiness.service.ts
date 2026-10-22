@@ -1,7 +1,8 @@
 import { ApiError } from '../../errors.js';
-import type { JobsService } from '../jobs.service.js';
+import type { JobRow, JobsService } from '../jobs.service.js';
 import {
   runSteps,
+  runStepsForJobs,
   toReadiness,
   type JobReadiness,
   type ReadinessStep,
@@ -11,6 +12,8 @@ import {
 export interface ReadinessService {
   /** 404 for a job outside the viewer's company. */
   forJob(ctx: ViewerContext, jobId: string): Promise<JobReadiness>;
+  /** Many of the viewer's company's jobs at once: one pass per step, not one per job. */
+  forJobs(ctx: ViewerContext, jobs: readonly JobRow[]): Promise<Map<string, JobReadiness>>;
   /**
    * Refuses a real phone call while a step that blocks phone calls is unfinished (409, the
    * existing "not connected" message). Description and call setup are not re-checked here:
@@ -27,6 +30,10 @@ export function createReadinessService(deps: {
     async forJob(ctx, jobId) {
       const job = await deps.jobs.get(ctx, jobId);
       return toReadiness(await runSteps(job, deps.steps, ctx));
+    },
+    async forJobs(ctx, jobs) {
+      const evaluated = await runStepsForJobs(jobs, deps.steps, ctx);
+      return new Map([...evaluated].map(([id, steps]) => [id, toReadiness(steps)]));
     },
     async assertCanCallForReal(ctx, jobId) {
       const job = await deps.jobs.get(ctx, jobId);

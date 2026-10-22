@@ -16,12 +16,11 @@ const job = (i: number, status = 'open'): Job => ({
   createdAt: '2026-10-01T00:00:00Z',
   updatedAt: '2026-10-01T00:00:00Z',
   hasJdDocs: false,
+  setupNext: null,
 });
 
 function render(n: number) {
   const client = new QueryClient();
-  client.setQueryData(['me'], { activeOrganization: { permissions: ['jobs.read', 'agents.read'] } });
-  client.setQueryData(['agents', 'list'], { agents: [{ id: 'a1', status: 'published' }] });
   const jobs = Array.from({ length: n }, (_, i) => job(i + 1, i === 0 && n > 1 ? 'closed' : 'open'));
   const funnels = Object.fromEntries(jobs.map((j) => [j.id, jobFunnel([{ status: 'new', callStatus: 'not_called' }])]));
   const html = renderToStaticMarkup(
@@ -34,11 +33,11 @@ function render(n: number) {
 }
 
 describe('JobList', () => {
-  it('registers the same queries for 1 job and for 30', () => {
+  it('makes no request of its own, for 1 job or for 30', () => {
     const one = render(1);
     const thirty = render(30);
     expect(thirty.keys).toEqual(one.keys);
-    expect(one.keys.length).toBeLessThanOrEqual(3);
+    expect(one.keys).toEqual([]);
   });
 
   it('every open job shows a Next line', () => {

@@ -21,17 +21,17 @@ const base: Job = {
 };
 const id = toPublicId(base.id);
 const contact = { one: 'person', many: 'people' };
-const render = (job: Job, counts: JobCounts, live: boolean) => {
-  const next = jobCardNext(job, {
-    agents: [{ id: 'a1', status: live ? 'published' : 'draft' }],
-    funnel: { ...counts, onHold: 0, movedForward: 0 },
-  });
+const render = (job: Job, counts: JobCounts) => {
+  const next = jobCardNext(job, { ...counts, onHold: 0, movedForward: 0 });
   return renderToStaticMarkup(<JobCard job={job} funnel={undefined} next={next} contact={contact} />);
 };
 
 describe('JobCard', () => {
   it('sends a Draft job with no description to Set up', () => {
-    const html = render(base, { total: 0, notCalled: 0, notConnected: 0, toReview: 0 }, false);
+    const html = render(
+      { ...base, setupNext: { label: 'Add the job description', href: '/jobs/{job}/setup' } },
+      { total: 0, notCalled: 0, notConnected: 0, toReview: 0 },
+    );
     expect(html).toContain('Next:');
     expect(html).toContain('Add the job description');
     expect(html).toContain(`href="/jobs/${id}/setup"`);
@@ -39,7 +39,7 @@ describe('JobCard', () => {
 
   it('sends an Active job with undecided answers to Review', () => {
     const job = { ...base, status: 'open', description: 'Run the night shift, 20 people.', agentId: 'a1' };
-    const html = render(job, { total: 6, notCalled: 1, notConnected: 0, toReview: 2 }, true);
+    const html = render(job, { total: 6, notCalled: 1, notConnected: 0, toReview: 2 });
     expect(html).toContain('Review 2 answers');
     expect(html).toContain(`href="/jobs/${id}/review"`);
   });

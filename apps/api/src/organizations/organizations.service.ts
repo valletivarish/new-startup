@@ -98,6 +98,8 @@ function slugify(name: string): string {
 export function createOrganizationsService(
   database: Database,
   audit: AuditService,
+  /** Runs once for a brand-new workspace (never for existing ones); a failure never blocks signup. */
+  onCreated?: (workspace: { organizationId: string; userId: string }) => Promise<void>,
 ): OrganizationsService {
   const service: OrganizationsService = {
     async listForUser(userId) {
@@ -171,6 +173,12 @@ export function createOrganizationsService(
         resourceId: id,
         metadata: { name },
       });
+
+      try {
+        await onCreated?.({ organizationId: id, userId });
+      } catch {
+        // The workspace is usable without its starter content.
+      }
 
       return { id, slug: finalSlug };
     },

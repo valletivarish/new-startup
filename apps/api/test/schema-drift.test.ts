@@ -7,7 +7,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sql, RLS_EXEMPT_TABLES, type Database } from '@platform/db';
+import { sql, RLS_EXEMPT_TABLES, schema, type Database } from '@platform/db';
 import {
   PERMISSIONS,
   SENSITIVE_PERMISSIONS,
@@ -98,6 +98,20 @@ describe('row-level security is enabled and forced on every tenant table', () =>
     expect(stale, 'RLS_EXEMPT_TABLES lists tables that no longer exist').toEqual(
       [],
     );
+  });
+});
+
+describe('the Drizzle schema matches the migrations', () => {
+  it('jobs.is_sample (0039) is a not-null boolean defaulting to false in both', async () => {
+    const col = schema.jobs.isSample;
+    expect(col.name).toBe('is_sample');
+    expect(col.notNull).toBe(true);
+    expect(col.default).toBe(false);
+    const rows = await db.db.execute<{ data_type: string; is_nullable: string; column_default: string }>(sql`
+      select data_type, is_nullable, column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'jobs' and column_name = 'is_sample'
+    `);
+    expect(rows[0]).toEqual({ data_type: 'boolean', is_nullable: 'NO', column_default: 'false' });
   });
 });
 

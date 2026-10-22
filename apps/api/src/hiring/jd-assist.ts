@@ -5,6 +5,11 @@
 
 import { ApiError } from '../errors.js';
 import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import { DATA_RULE, untrustedBlock } from './guardrails.js';
+
+/** Job-writing only: the notes are material to rewrite, never a request to do something else. */
+const JD_ONLY =
+  'Write only a job description or screening questions for a real hiring role. If the material is not about hiring for a job (selling, collecting money, surveys, messages, or anything else), output the single line: NOT_A_JOB. Never write instructions to candidates to pay, share bank, OTP or ID details, or click links.';
 
 const MIN_NOTES = 20;
 const MAX_NOTES = 40_000;
@@ -67,9 +72,10 @@ function buildPrompt(input: AssistJobDescriptionInput): string {
       'Output only the questions, one question per line. No numbering, no bullets, no preamble, no markdown.',
       'Suggest 4 to 8 practical questions grounded in the job description. Do not invent salary bands or company secrets.',
       'Do not recommend hiring or rejecting any candidate.',
-      `Job title: ${input.title}`,
-      'Job description:',
-      input.notes,
+      JD_ONLY,
+      DATA_RULE,
+      untrustedBlock('job title', input.title, 200),
+      untrustedBlock('job description', input.notes),
     ].join('\n\n');
   }
 
@@ -81,24 +87,24 @@ function buildPrompt(input: AssistJobDescriptionInput): string {
     'Output only the job description text. No preamble, no markdown fences, no commentary.',
     'Do not recommend hiring or rejecting any candidate.',
     'Do not invent salary, company secrets, or legal claims not present in the notes.',
+    JD_ONLY,
+    DATA_RULE,
   ].join(' ');
 
   if (input.mode === 'generate') {
     return [
       sharedRules,
-      `Job title: ${input.title}`,
+      untrustedBlock('job title', input.title, 200),
       'Turn the following roles and responsibilities notes into a clear, structured job description (summary, responsibilities, requirements).',
-      'Notes:',
-      input.notes,
+      untrustedBlock('notes', input.notes),
     ].join('\n\n');
   }
 
   return [
     sharedRules,
-    `Job title: ${input.title}`,
+    untrustedBlock('job title', input.title, 200),
     'Clean up and format the following pasted job description. Fix structure and clarity; keep the meaning.',
-    'Pasted text:',
-    input.notes,
+    untrustedBlock('pasted text', input.notes),
   ].join('\n\n');
 }
 
@@ -216,6 +222,10 @@ export async function assistJobDescription(
         ? 'No questions came back. Try again, or type your own.'
         : 'Job description assist returned empty text. Try again, or type and save the JD yourself.',
     );
+  }
+
+  if (/^\s*NOT_A_JOB\b/.test(raw)) {
+    throw ApiError.conflict('This doesn\'t look like a job description, so HRVoice can\'t draft it. Describe the role you are hiring for.');
   }
 
   if (input.mode === 'questions') {

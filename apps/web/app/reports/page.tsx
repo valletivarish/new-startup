@@ -24,6 +24,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Skeleton, SkeletonGroup, useHeldLoading } from '@/components/ui/skeleton';
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
 import { StatusBadge } from '@/components/ui/state-tag';
+import { forReports } from '@/features/sample/sample-job';
 import { listJobCandidates, listJobs, listVoiceSessions, type Job, type Me, type VoiceSession } from '@/lib/api';
 import { toUserMessage } from '@/lib/errors';
 import { toPublicId } from '@/lib/public-id';
@@ -60,7 +61,7 @@ interface AnalyticsData {
 async function fetchAnalytics(can: (permission: string) => boolean): Promise<AnalyticsData> {
   const [sessions, jobs] = await Promise.all([
     can('agents.sessions.read') ? listVoiceSessions().then((res) => res.sessions) : null,
-    can('jobs.read') ? listJobs().then((res) => res.jobs) : null,
+    can('jobs.read') ? listJobs().then((res) => forReports(res.jobs)) : null,
   ]);
   const stages =
     jobs && can('candidates.read')

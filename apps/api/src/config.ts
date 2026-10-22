@@ -225,6 +225,12 @@ const EnvSchema = z.object({
   /** Outside production only: the fake Zoho (pnpm test:clients) instead of Zoho's hosts. */
   ZOHO_TEST_BASE_URL: z.string().default(''),
 
+  /** A new workspace starts with a Sample job to hear a test call on. Off in tests that expect an empty workspace. */
+  SAMPLE_JOB_ON_SIGNUP: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
+
   /** Own voice loop (apps/voice). Off = every job uses the ElevenLabs agent. */
   VOICE_OWN_LOOP_ENABLED: z
     .string()
@@ -235,7 +241,7 @@ const EnvSchema = z.object({
   /** apps/voice base URL, for starting test calls on the fake line. */
   VOICE_SERVICE_URL: z.string().default('http://voice:8765'),
   /** Hard cap on one own-loop call. */
-  VOICE_MAX_CALL_SECONDS: z.coerce.number().int().min(60).max(1800).default(480),
+  VOICE_MAX_CALL_SECONDS: z.coerce.number().int().min(60).max(1800).default(360),
   /** Voices for the own-loop arms. */
   OWN_LOOP_ELEVENLABS_VOICE_ID: z.string().default(''),
   OWN_LOOP_SARVAM_VOICE: z.string().default('shubh'),

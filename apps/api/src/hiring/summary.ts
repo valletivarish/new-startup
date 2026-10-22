@@ -77,7 +77,8 @@ const CLASSIFIED = (organizationId: string) => sql`
     order by v.started_at desc nulls last, v.created_at desc
     limit 1
   ) vf on true
-  where c.organization_id = ${organizationId}`;
+  where c.organization_id = ${organizationId}
+    and not exists (select 1 from jobs sj where sj.id = c.job_id and sj.is_sample)`;
 
 /**
  * GET /hiring/summary in three queries however many jobs there are: counts, per-job funnels
@@ -96,8 +97,9 @@ export async function loadHiringSummary(
     async (tx) => {
       const [counts] = await tx.execute<{ agents: string; open_jobs: string; candidates: string }>(sql`
         select (select count(*) from agents where organization_id = ${org} and status <> 'archived')::text as agents,
-               (select count(*) from jobs where organization_id = ${org} and status = 'open')::text as open_jobs,
-               (select count(*) from candidates where organization_id = ${org})::text as candidates`);
+               (select count(*) from jobs where organization_id = ${org} and status = 'open' and not is_sample)::text as open_jobs,
+               (select count(*) from candidates c where c.organization_id = ${org}
+                and not exists (select 1 from jobs sj where sj.id = c.job_id and sj.is_sample))::text as candidates`);
 
       const jobRows = await tx.execute<Record<string, string | null>>(sql`
         select j.id, j.title, j.status,
@@ -111,7 +113,7 @@ export async function loadHiringSummary(
                count(*) filter (where k.queue = 'onHold')::text as q_on_hold
         from jobs j
         left join (${CLASSIFIED(org)}) k on k.job_id = j.id
-        where j.organization_id = ${org}
+        where j.organization_id = ${org} and not j.is_sample
         group by j.id, j.title, j.status, j.created_at
         order by j.created_at desc`);
 

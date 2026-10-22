@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ListCell, ListRow, ListRowPrimary } from '../../components/ui/strip';
-import { StatusTag } from '../../components/ui/state-tag';
+import { StatusBadge, StatusTag } from '../../components/ui/state-tag';
+import { DeleteSampleJob } from '../../features/sample/delete-sample-job';
+import { sampleNextAction } from '../../features/sample/sample-job';
 import type { NextAction } from '../../features/readiness/next-action';
 import type { Job } from '../../lib/api';
 import { formatWhen } from '../../lib/format';
@@ -26,6 +28,9 @@ export function JobCard({
   next: NextAction | null;
   contact: Noun;
 }) {
+  const sample = job.isSample === true;
+  // The Sample job always points at its test call, whatever the readiness model says.
+  const nextLine = sample ? sampleNextAction(job) : next;
   const questions = job.screeningQuestions?.length ?? 0;
   const created = formatWhen(job.createdAt);
   const meta = [
@@ -38,22 +43,26 @@ export function JobCard({
     <ListRow>
       <ListRowPrimary title={job.title} meta={meta || undefined} href={openingPath(toPublicId(job.id), job.status, {})} />
       {/* Unknown people (no access) stay empty, never "No people yet". */}
-      <ListCell className="max-md:hidden">{formatJobPeopleSummary(funnel, contact)}</ListCell>
-      <ListCell className="text-text">
-        {next ? (
+      <ListCell className="max-md:hidden">
+        {sample ? 'One sample person' : formatJobPeopleSummary(funnel, contact)}
+      </ListCell>
+      <ListCell className={sample ? 'flex flex-wrap items-center gap-x-4 text-text' : 'text-text'}>
+        {nextLine ? (
           <>
             <span className="text-text-2">Next: </span>
             {/* relative: above the title link's row-wide overlay, so this link takes its own taps. */}
             <Link
-              href={next.href}
+              href={nextLine.href}
               className="relative font-medium text-accent underline underline-offset-4 inline-flex min-h-11 items-center"
             >
-              {next.label}
+              {nextLine.label}
             </Link>
           </>
         ) : null}
+        {sample ? <DeleteSampleJob jobId={job.id} /> : null}
       </ListCell>
       <ListCell kind="tag">
+        {sample ? <StatusBadge tone="neutral">Sample</StatusBadge> : null}
         <StatusTag domain="job" value={job.status} />
       </ListCell>
     </ListRow>

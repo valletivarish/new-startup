@@ -136,6 +136,8 @@ async function buildCallEvent(
     jobs.get(a, jobId),
     jobs.getCandidateResults(a, jobId, candidateId),
   ]);
+  // The Sample job is a demo: its calls never leave as webhook events.
+  if (job.isSample) return null;
   const session = packet.sessions.find((s) => s.voiceSessionId === voiceSessionId);
   if (!session) return null;
 

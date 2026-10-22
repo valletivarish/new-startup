@@ -55,6 +55,8 @@ export const jobs = pgTable(
       .default([]),
     /** Null = no requirements set, so calls get no fit (migration 0035). */
     requirements: jsonb('requirements').$type<JobRequirementsRecord>(),
+    /** 'ok' | 'flagged' (not a hiring role, so no real calls); null = not checked (migration 0040). */
+    purposeCheck: text('purpose_check'),
     /** en | hi | bn | mr | te | ta | gu | ur | kn | ml | pa (migration 0033) — drives call language when job screening is set. */
     screeningLanguage: text('screening_language').notNull().default('en'),
     /** Voice engine arm for this job's calls (migration 0031). */
@@ -69,6 +71,8 @@ export const jobs = pgTable(
     }),
     /** Created by a test-mode API key (migration 0032). */
     isTest: boolean('is_test').notNull().default(false),
+    /** The demo job a new workspace starts with (migration 0039); left out of Reports, usage and webhooks. */
+    isSample: boolean('is_sample').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

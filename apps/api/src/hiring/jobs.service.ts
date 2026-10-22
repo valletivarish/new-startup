@@ -3,6 +3,7 @@ import { sql, withTenantContext, type Database } from '@platform/db';
 import { ApiError } from '../errors.js';
 import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
+import { deleteSampleJob } from './sample-job.js';
 import { computeFitPercent } from './fit-percent.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { criteriaFromProvisionSnapshot } from '../providers/elevenlabs/provision-snapshot.js';
@@ -39,6 +40,8 @@ export interface JobRow {
   /** Google voice persona (kore | iapetus) and model (chirp3_hd | gemini_flash). */
   readonly voicePersona: string;
   readonly ttsModel: string;
+  /** The demo job a new workspace starts with: left out of Reports, usage and webhooks. */
+  readonly isSample: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** True when knowledge docs are attached (file or saved JD text). */
@@ -107,6 +110,8 @@ export interface CandidateScreeningPacket {
 export interface JobsService {
   list(actor: Actor): Promise<readonly JobRow[]>;
   get(actor: Actor, jobId: string): Promise<JobRow>;
+  /** Delete the Sample job (not found for any other job) with its person and calls. */
+  deleteSample(actor: Actor, jobId: string): Promise<void>;
   create(
     actor: Actor,
     input: {
@@ -171,6 +176,8 @@ export interface JobsService {
   getRequirements(actor: Actor, jobId: string): Promise<JobRequirements | null>;
   /** null clears them (calls stop getting a fit). */
   setRequirements(actor: Actor, jobId: string, requirements: JobRequirements | null): Promise<void>;
+  /** Result of the "is this a hiring role" check (hiring/job-purpose.ts); 'flagged' blocks real calls. */
+  setPurposeCheck(actor: Actor, jobId: string, check: 'ok' | 'flagged'): Promise<void>;
   /** One row of listCandidates; 404 when the candidate is not on this job. */
   getJobCandidate(
     actor: Actor,
@@ -225,6 +232,7 @@ type JobRecord = {
   voice_engine?: string | null;
   voice_persona?: string | null;
   tts_model?: string | null;
+  is_sample?: boolean | null;
   created_at: string;
   updated_at: string;
   has_jd_docs?: boolean | string | number | null;
@@ -353,6 +361,7 @@ function toJob(r: JobRecord): JobRow {
     voiceEngine: r.voice_engine ?? DEFAULT_VOICE_ENGINE,
     voicePersona: r.voice_persona ?? 'kore',
     ttsModel: r.tts_model ?? 'gemini_flash',
+    isSample: r.is_sample === true,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     hasJdDocs,
@@ -478,7 +487,7 @@ export function createJobsService(database: Database): JobsService {
   ): Promise<JobRecord> {
     const rows = await tx.execute<JobRecord>(sql`
       select id, title, description, status, agent_id,
-             screening_questions, screening_language, voice_engine, voice_persona, tts_model,
+             screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample,
              requirements, created_at::text, updated_at::text,
              exists (
                select 1
@@ -546,7 +555,7 @@ export function createJobsService(database: Database): JobsService {
         async (tx) =>
           tx.execute<JobRecord>(sql`
             select id, title, description, status, agent_id,
-                   screening_questions, screening_language, voice_engine, voice_persona, tts_model,
+                   screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample,
                    requirements, created_at::text, updated_at::text,
                    exists (
                      select 1
@@ -564,6 +573,10 @@ export function createJobsService(database: Database): JobsService {
           `),
       );
       return rows.map(toJob);
+    },
+
+    async deleteSample(actor, jobId) {
+      await deleteSampleJob(database, actor, jobId);
     },
 
     async get(actor, jobId) {
@@ -1006,6 +1019,19 @@ export function createJobsService(database: Database): JobsService {
         async (tx) => loadJob(tx, actor, jobId),
       );
       return parseStoredRequirements(job.requirements);
+    },
+
+    async setPurposeCheck(actor, jobId, check) {
+      await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => {
+          await tx.execute(sql`
+            update jobs set purpose_check = ${check}
+            where id = ${jobId} and organization_id = ${actor.organizationId}
+          `);
+        },
+      );
     },
 
     async setRequirements(actor, jobId, requirements) {

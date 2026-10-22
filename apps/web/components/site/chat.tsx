@@ -7,6 +7,7 @@ import { Agent } from '../brand/agent';
 import type { AgentState } from '../brand/agent-draw';
 import { cn } from '../ui/cn';
 import { SIGNUP_HREF } from './kit';
+import { FLAGS, integrationsAnswer } from './tools';
 import { OPEN_CHAT, openChat, tabForHash, type HelperTab } from '../../lib/support-chat-ui';
 import { SupportConversation, TeamAvatar } from './support-chat';
 
@@ -376,13 +377,15 @@ const ENTRIES: readonly Entry[] = [
       'cvs',
       'naukri',
       'zoho',
+      'zapier',
+      'n8n',
+      'mcp',
       'workday',
       'greenhouse',
       'careers',
       'embed',
     ],
-    answer:
-      'Not directly yet. Add candidates from a spreadsheet saved as CSV or from their resumes, or paste one line into your careers page so applicants can ask for their screening call there. Your team reviews each call and moves candidates forward in HRVoice.',
+    answer: integrationsAnswer(FLAGS),
   },
   {
     id: 'other',

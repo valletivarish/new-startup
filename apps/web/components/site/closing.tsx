@@ -19,14 +19,17 @@ export function ClosingSection() {
   const hasContact = CONTACT.email || CONTACT.whatsapp;
   return (
     <section id="closing" aria-labelledby="closing-title" className="relative isolate overflow-hidden">
-      <div data-photo-frame className="absolute inset-0 -z-20">
+      <div
+        data-photo-frame
+        className="absolute inset-0 -z-20 [mask-image:linear-gradient(to_bottom,transparent_0%,rgb(0_0_0/0.04)_6%,rgb(0_0_0/0.16)_12%,rgb(0_0_0/0.36)_18%,rgb(0_0_0/0.6)_24%,rgb(0_0_0/0.82)_30%,black_36%,black_70%,rgb(0_0_0/0.82)_76%,rgb(0_0_0/0.55)_84%,rgb(0_0_0/0.25)_92%,transparent_100%)]"
+      >
         <div data-photo-drift className="absolute inset-[-6%_0]">
           <Image src={closingPhoto} alt="" fill sizes="100vw" placeholder="blur" className="object-cover object-[50%_70%]" />
         </div>
       </div>
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 [background:linear-gradient(to_bottom,#050505_0%,rgb(9_27_46/0.45)_18%,rgb(9_27_46/0.42)_58%,rgb(5_5_5/0.35)_80%,#050505_100%)]"
+        className="absolute inset-0 -z-10 [background:linear-gradient(to_bottom,rgb(9_27_46/0.2)_0%,rgb(9_27_46/0.42)_40%,rgb(9_27_46/0.38)_65%,rgb(5_5_5/0.2)_100%)]"
       />
       <div className={`${CONTAINER} flex min-h-[34rem] flex-col items-center justify-center py-24 text-center md:min-h-[46rem] md:py-32`}>
         <h2 id="closing-title" className="site-h2 m-0 text-white [text-shadow:0_1px_24px_rgb(9_27_46/0.3)]">

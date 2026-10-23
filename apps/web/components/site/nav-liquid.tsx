@@ -262,7 +262,7 @@ export function LiquidNav({ sections }: { sections: readonly SiteMenuLink[] }) {
     <header className="fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
       <div
         ref={bar}
-        className="liquid-glass mx-auto flex h-14 max-w-[64rem] items-center justify-between gap-3 rounded-full pl-3 pr-2 md:h-[3.75rem] md:pl-4"
+        className="liquid-glass mx-auto flex h-14 max-w-[64rem] items-center justify-between gap-3 rounded-full pl-3 pr-1.5 md:h-[3.75rem] md:pl-4 md:pr-2.5"
       >
         <Link
           href="/"
@@ -328,14 +328,14 @@ export function LiquidNav({ sections }: { sections: readonly SiteMenuLink[] }) {
           <Link
             href={SIGNUP_HREF}
             data-ink
-            className="inline-flex h-11 items-center whitespace-nowrap rounded-[10px] bg-[rgb(var(--ink))] px-3.5 text-[0.875rem] font-medium text-[rgb(var(--paper))] no-underline transition-[background-color,color,scale] duration-300 hover:bg-[rgb(var(--ink)/0.86)] motion-safe:active:[scale:0.98] sm:h-10 sm:px-4 [@media(pointer:coarse)]:h-11"
+            className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[rgb(var(--ink))] px-3.5 text-[0.875rem] font-medium text-[rgb(var(--paper))] no-underline transition-[background-color,color,scale] duration-300 hover:bg-[rgb(var(--ink)/0.86)] motion-safe:active:[scale:0.98] sm:h-10 sm:px-4 [@media(pointer:coarse)]:h-11"
           >
             Create account
           </Link>
           <div data-ink className="lg:hidden">
             <SiteMenu
               links={sections}
-              className="rounded-[10px] border-[rgb(var(--ink)/0.25)] bg-[rgb(var(--ink)/0.12)] text-[rgb(var(--ink))] hover:bg-[rgb(var(--ink)/0.2)]"
+              className="rounded-full border-[rgb(var(--ink)/0.25)] bg-[rgb(var(--ink)/0.12)] text-[rgb(var(--ink))] hover:bg-[rgb(var(--ink)/0.2)]"
             />
           </div>
         </div>

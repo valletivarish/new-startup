@@ -48,6 +48,10 @@ services:
       VOICE_SERVICE_URL: http://voice:8765
       OWN_LOOP_SARVAM_VOICE: ${OWN_LOOP_SARVAM_VOICE:-}
       OWN_LOOP_ELEVENLABS_VOICE_ID: ${OWN_LOOP_ELEVENLABS_VOICE_ID:-}
+      # Own-loop call recordings (docs/call-recordings.md). With no bucket they land on the api container's
+      # disk, which does not survive a redeploy: set RECORDINGS_BUCKET before real calls.
+      VOICE_RECORDING_ENABLED: ${VOICE_RECORDING_ENABLED:-true}
+      RECORDINGS_BUCKET: ${RECORDINGS_BUCKET:-}
       EXOTEL_ACCOUNT_SID: ${EXOTEL_ACCOUNT_SID:-}
       EXOTEL_API_KEY: ${EXOTEL_API_KEY:-}
       EXOTEL_API_TOKEN: ${EXOTEL_API_TOKEN:-}

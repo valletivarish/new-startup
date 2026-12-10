@@ -198,6 +198,33 @@ describe('Acme Hiring on HR Voice /v1', () => {
     expect(html).toContain('call.completed');
   });
 
+  it('3b. a completed own-loop call has a playable recording of both sides', async () => {
+    // apps/voice uploads the audio just after the result, so the file lands a moment later.
+    const call = await until('a stored recording for a completed call', () => {
+      const row = psql(
+        `select v.id || '|' || s.agent_id from voice_sessions v join agent_sessions s on s.id = v.session_id
+         where v.organization_id = '${org.orgId}' and v.status = 'ended' and v.recording_key is not null limit 1`,
+      );
+      return row || undefined;
+    });
+    const [vsId, agentId] = call.split('|') as [string, string];
+    const row = psql(`select recording_content_type || '|' || recording_bytes from voice_sessions where id = '${vsId}'`);
+    expect(row).toMatch(/^audio\/mpeg\|[1-9]\d+$/);
+
+    const base = `${API}/agents/${agentId}/voice-sessions/${vsId}`;
+    const headers = { origin: 'http://localhost:3000', cookie: org.cookie };
+    const status = await fetch(`${base}/recording-status`, { headers });
+    expect(await status.json()).toEqual({ available: true });
+    const audio = await fetch(`${base}/recording`, { headers });
+    expect(audio.status).toBe(200);
+    expect(audio.headers.get('content-type')).toMatch(/^audio\/mpeg/);
+    const bytes = Buffer.from(await audio.arrayBuffer());
+    expect(bytes.length).toBeGreaterThan(1000);
+    expect(bytes.length).toBe(Number(row.split('|')[1]));
+    // An MP3: an ID3 tag or an MPEG frame sync at the start.
+    expect(bytes.subarray(0, 3).toString('latin1') === 'ID3' || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)).toBe(true);
+  });
+
   it('4. /v1/usage shows 0 completed screens for test calls', async () => {
     const u = await hv.getUsage();
     expect(u.completedScreens).toBe(0);

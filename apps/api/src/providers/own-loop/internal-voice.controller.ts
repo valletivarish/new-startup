@@ -3,6 +3,7 @@
  *
  *   GET  /internal/voice/calls/:callId          the call's plan (script, voice, language)
  *   POST /internal/voice/calls/:callId/result   transcript + usage when the call ends
+ *   POST /internal/voice/calls/:callId/recording   the call's audio (base64 JSON), after the result
  *
  * Authenticated by a shared secret header, compared in constant time. With no
  * secret configured every request is 404, so the routes don't exist.
@@ -56,6 +57,14 @@ const ResultBody = z
   })
   .strict();
 
+const RecordingBody = z
+  .object({
+    contentType: z.enum(['audio/mpeg', 'audio/ogg', 'audio/wav']),
+    /** Compressed mono audio; the store refuses anything over the 6-minute-call ceiling. */
+    audioBase64: z.string().min(8).max(12 * 1024 * 1024),
+  })
+  .strict();
+
 const CallId = z.string().min(6).max(128).regex(/^[A-Za-z0-9_-]+$/);
 
 @Controller('internal/voice')
@@ -90,6 +99,22 @@ export class InternalVoiceController {
   ) {
     this.authorize(token);
     await this.ownLoop.saveCallResult(parse(CallId, callId), parse(ResultBody, body));
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('calls/:callId/recording')
+  async recording(
+    @Headers('x-voice-token') token: string | undefined,
+    @Param('callId') callId: string,
+    @Body() body: unknown,
+  ) {
+    this.authorize(token);
+    const input = parse(RecordingBody, body);
+    await this.ownLoop.saveRecording(parse(CallId, callId), {
+      body: Buffer.from(input.audioBase64, 'base64'),
+      contentType: input.contentType,
+    });
     return { ok: true };
   }
 }

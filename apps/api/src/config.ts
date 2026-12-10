@@ -236,6 +236,17 @@ const EnvSchema = z.object({
   VOICE_SERVICE_URL: z.string().default('http://voice:8765'),
   /** Hard cap on one own-loop call. */
   VOICE_MAX_CALL_SECONDS: z.coerce.number().int().min(60).max(1800).default(360),
+  /** Record own-loop calls (both sides, one mono file) and keep them for playback. */
+  VOICE_RECORDING_ENABLED: z
+    .string()
+    .default('true')
+    .transform((v) => v !== 'false'),
+  /**
+   * Google Cloud Storage bucket for call recordings (production). Credentials are the machine's
+   * Application Default Credentials. Unset: recordings go to the same storage as documents
+   * (STORAGE_BACKEND, local disk under STORAGE_ROOT in development).
+   */
+  RECORDINGS_BUCKET: z.string().default(''),
   /** Voices for the own-loop arms. */
   OWN_LOOP_ELEVENLABS_VOICE_ID: z.string().default(''),
   OWN_LOOP_SARVAM_VOICE: z.string().default('shubh'),

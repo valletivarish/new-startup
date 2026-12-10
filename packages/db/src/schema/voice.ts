@@ -87,6 +87,14 @@ export const voiceSessions = pgTable(
       onDelete: 'set null',
     }),
     isTest: boolean('is_test').notNull().default(false),
+    /**
+     * The own-loop call's recording (migration 0042): an object-storage key under this
+     * organization, its content type and size. NULL: no recording kept (other engines, recording
+     * off, or erased with the person).
+     */
+    recordingKey: text('recording_key'),
+    recordingContentType: text('recording_content_type'),
+    recordingBytes: integer('recording_bytes'),
     provider: text('provider').notNull().default('elevenlabs'),
     /** Provider-side conversation ID. NULL until the session actually starts. */
     externalConversationId: text('external_conversation_id'),

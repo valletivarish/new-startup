@@ -6,6 +6,8 @@ export const SESSIONS_SERVICE = Symbol('SESSIONS_SERVICE');
 
 export const KNOWLEDGE_SERVICE = Symbol('KNOWLEDGE_SERVICE');
 export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');
+/** Own-loop call recordings (apps/api/src/providers/own-loop/recordings.ts). */
+export const RECORDING_STORE = Symbol('RECORDING_STORE');
 
 export const TOOL_REGISTRY = Symbol('TOOL_REGISTRY');
 export const TOOL_EXECUTOR = Symbol('TOOL_EXECUTOR');

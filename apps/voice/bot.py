@@ -26,6 +26,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
+from pipecat.processors.audio.audio_buffer_processor import AudioBufferProcessor
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.services.deepgram.stt import DeepgramSTTService
@@ -40,7 +41,11 @@ from pipecat.transcriptions.language import Language
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 from meter import CallMeter, MeterObserver
-from nest import deliver_result
+from nest import deliver_recording, deliver_result
+from recording import encode_mp3
+
+# The pipeline's audio rate, and so the recording's.
+REC_RATE = 16000
 
 PHONE_RULES = {
     "en": (
@@ -361,6 +366,20 @@ async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dic
         ),
     )
 
+    # Both sides of the call, mixed to one mono track. Off when Nest's plan says so
+    # (VOICE_RECORDING_ENABLED); the audio is uploaded after the result.
+    recorder = (
+        AudioBufferProcessor(sample_rate=REC_RATE, num_channels=1, auto_start_recording=True)
+        if plan.get("record")
+        else None
+    )
+    recorded = {"pcm": b""}
+    if recorder is not None:
+
+        @recorder.event_handler("on_audio_data")
+        async def on_recording(_processor, audio, _rate, _channels):
+            recorded["pcm"] = audio
+
     pipeline = Pipeline(
         [
             transport.input(),
@@ -369,14 +388,15 @@ async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dic
             llm,
             tts,
             transport.output(),
+            *([recorder] if recorder is not None else []),
             aggregators.assistant(),
         ]
     )
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(
-            audio_in_sample_rate=16000,
-            audio_out_sample_rate=16000,
+            audio_in_sample_rate=REC_RATE,
+            audio_out_sample_rate=REC_RATE,
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
@@ -461,3 +481,13 @@ async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dic
             "usage": meter.usage(),
         },
     )
+
+    if recorded["pcm"]:
+        try:
+            encoded = await asyncio.to_thread(
+                encode_mp3, recorded["pcm"], REC_RATE, int(plan.get("maxCallSeconds", 360))
+            )
+            if encoded:
+                await deliver_recording(call_id, *encoded)
+        except Exception as err:  # noqa: BLE001 — the result is already delivered; the call stands without audio
+            logger.warning(f"recording for {call_id} not delivered: {err}")

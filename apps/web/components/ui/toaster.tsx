@@ -11,6 +11,8 @@ function subscribeMobile(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
+const INSET = (px: number, edge: 'top' | 'right' | 'bottom' | 'left') => `max(${px}px, env(safe-area-inset-${edge}))`;
+
 const icon = 'size-4';
 // A white 16px card with a hairline and the float shadow (D2). The kind shows as an icon in its
 // status colour beside the words, never colour alone. Buttons follow Button's sm secondary and
@@ -59,6 +61,9 @@ export function Toaster({ id, position = 'bottom-right' }: ToasterSlotProps) {
       position={mobile ? 'top-center' : position}
       theme="light"
       closeButton
+      // Clear of the notch and the home indicator.
+      offset={{ top: INSET(24, 'top'), right: INSET(24, 'right'), bottom: INSET(24, 'bottom'), left: INSET(24, 'left') }}
+      mobileOffset={{ top: INSET(16, 'top'), right: INSET(16, 'right'), bottom: INSET(16, 'bottom'), left: INSET(16, 'left') }}
       // Clickable even while an open modal has set pointer-events: none on the body.
       className="pointer-events-auto"
       icons={icons}

@@ -39,10 +39,10 @@ const sheetVariants = cva('fixed z-50 flex flex-col border-border bg-canvas text
     side: {
       // 560px from tablet up, the whole screen on phones.
       right:
-        'inset-y-0 right-0 h-dvh w-full md:w-[35rem] md:rounded-l-canvas md:border-l data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in',
-      left: 'inset-y-0 left-0 h-dvh w-full md:w-[35rem] md:rounded-r-canvas md:border-r data-[state=closed]:animate-slide-out-left data-[state=open]:animate-slide-in-left',
+        'inset-y-0 right-0 h-dvh w-full pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] md:w-[35rem] md:rounded-l-canvas md:border-l data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in',
+      left: 'inset-y-0 left-0 h-dvh w-full pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] md:w-[35rem] md:rounded-r-canvas md:border-r data-[state=closed]:animate-slide-out-left data-[state=open]:animate-slide-in-left',
       bottom:
-        'inset-x-0 bottom-0 max-h-[85dvh] w-full rounded-t-canvas border-t data-[state=closed]:animate-slide-out-down data-[state=open]:animate-slide-in-up',
+        'inset-x-0 bottom-0 max-h-[85dvh] w-full pb-[env(safe-area-inset-bottom)] rounded-t-canvas border-t data-[state=closed]:animate-slide-out-down data-[state=open]:animate-slide-in-up',
     },
   },
   defaultVariants: { side: 'right' },

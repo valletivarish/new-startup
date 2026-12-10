@@ -259,7 +259,7 @@ export function LiquidNav({ sections }: { sections: readonly SiteMenuLink[] }) {
   }, [shown]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
+    <header className="fixed inset-x-0 top-0 z-40 px-[max(0.75rem,env(safe-area-inset-left))] pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
       <div
         ref={bar}
         className="liquid-glass mx-auto flex h-14 max-w-[64rem] items-center justify-between gap-3 rounded-full pl-3 pr-1.5 md:h-[3.75rem] md:pl-4 md:pr-2.5"

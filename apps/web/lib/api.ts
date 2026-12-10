@@ -229,6 +229,12 @@ export const switchOrganization = (organizationId: string) =>
   });
 
 
+export const createOrganization = (name: string) =>
+  call<{ id: string; slug: string }>('/backend/organizations', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+
 /** PATCH /organization: rename the active workspace (organization.update). */
 export const updateOrganization = (input: { name: string }) =>
   call<{ updated: true }>('/backend/organization', { method: 'PATCH', body: JSON.stringify(input) });

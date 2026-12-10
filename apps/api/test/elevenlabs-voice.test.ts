@@ -338,25 +338,17 @@ describe('start voice session', () => {
     expect(body.voiceSession.status).toBe('active');
   });
 
-  it('blocks a second concurrent session in the same org', async () => {
+  it('starting again ends the same person\'s earlier test call instead of locking them out', async () => {
     const { cookie, agentId } = await setup();
-    // Start the first session.
-    const r1 = await api.request({
-      method: 'POST',
-      url: `/agents/${agentId}/voice-sessions`,
-      cookie,
-      payload: {},
-    });
+    const r1 = await api.request({ method: 'POST', url: `/agents/${agentId}/voice-sessions`, cookie, payload: {} });
     expect(r1.statusCode).toBe(201);
+    const firstId = (JSON.parse(r1.body) as { voiceSessionId: string }).voiceSessionId;
 
-    // Attempt to start a second one.
-    const r2 = await api.request({
-      method: 'POST',
-      url: `/agents/${agentId}/voice-sessions`,
-      cookie,
-      payload: {},
-    });
-    expect(r2.statusCode).toBe(409);
+    // They closed the tab and start again: the old call is ended, the new one starts.
+    const r2 = await api.request({ method: 'POST', url: `/agents/${agentId}/voice-sessions`, cookie, payload: {} });
+    expect(r2.statusCode).toBe(201);
+    const first = await api.request({ method: 'GET', url: `/agents/${agentId}/voice-sessions/${firstId}`, cookie });
+    expect((JSON.parse(first.body) as { voiceSession: { status: string } }).voiceSession.status).toBe('ended');
   });
 
   it('ending an active session allows a new one to start', async () => {

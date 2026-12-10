@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ConversationProvider, useConversation } from '@elevenlabs/react';
-import { Mic, PhoneOff, RotateCw } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, RotateCw } from 'lucide-react';
 import {
   ApiClientError,
   startVoiceSession,
@@ -57,6 +57,9 @@ export interface VoiceTestPanelProps {
   /** 3 inside a section that has its own h2. */
   headingLevel?: 2 | 3;
 }
+
+/** Test calls stop here (the call setup's own limit, 6 minutes), so the page can say why one ended. */
+const CALL_LIMIT_SECONDS = 360;
 
 type PanelState = 'idle' | 'confirming' | 'connecting' | 'active' | 'ending' | 'ended' | 'error';
 
@@ -131,6 +134,11 @@ function VoiceTestPanelInner({
   const status = useRef<HTMLSpanElement>(null);
   const start = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
+  // Each start gets a number, so a call that was cancelled while connecting can't carry on later.
+  const attempt = useRef(0);
+  const limitHit = useRef(false);
+  const connectedAtRef = useRef<number | null>(null);
+  const [connectNote, setConnectNote] = useState('Waiting for your microphone. Allow it when your browser asks.');
   const holdFocus = () => {
     refocus.current = Boolean(panel.current?.contains(document.activeElement));
   };
@@ -140,12 +148,19 @@ function VoiceTestPanelInner({
   // call startSession before the WebRTC handshake occurs.
   const conversation = useConversation({
     onConnect: () => {
+      connectedAtRef.current = Date.now();
+      limitHit.current = false;
       setConnectedAt(Date.now());
       setNow(Date.now());
       setState('active');
       setNotice(null);
     },
     onDisconnect: () => {
+      // Cancelled or reset: the session is already gone, nothing to write up.
+      if (!voiceSessionIdRef.current) return;
+      const at = connectedAtRef.current;
+      limitHit.current = at !== null && (Date.now() - at) / 1000 >= CALL_LIMIT_SECONDS - 5;
+      connectedAtRef.current = null;
       setState('ending');
       setNotice(null);
       void handleSessionEnded();
@@ -276,7 +291,9 @@ function VoiceTestPanelInner({
   }, [agentId]);
 
   const handleReset = useCallback(() => {
+    attempt.current += 1;
     const vsId = voiceSessionIdRef.current;
+    voiceSessionIdRef.current = null;
     if (vsId) {
       void endVoiceSession(agentId, vsId).catch(() => undefined);
     }
@@ -470,6 +487,29 @@ function VoiceTestPanelInner({
     face,
     stateTag(state, speaking),
   );
+}
+
+/**
+ * Asks for the microphone and lets go of it again. The browser's own prompt appears here, and a
+ * refusal comes back as a plain sentence for the panel.
+ */
+async function checkMicrophone(): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error('This browser can’t use a microphone here. Open HRVoice in an up-to-date Chrome, Edge, Safari or Firefox.');
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+  } catch (e) {
+    const name = e instanceof DOMException ? e.name : '';
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      throw new Error('No microphone was found. Plug one in or turn it on, then try again.');
+    }
+    if (name === 'NotReadableError' || name === 'AbortError') {
+      throw new Error('The microphone is in use by another app. Close that app, then try again.');
+    }
+    throw new Error('The microphone is blocked. Allow it for this site in your browser’s address bar, then try again.');
+  }
 }
 
 /** Microphone trouble in plain words, or null when the error is about something else. */

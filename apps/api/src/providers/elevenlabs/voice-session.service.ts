@@ -1014,24 +1014,33 @@ export function createVoiceSessionService(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => {
+          // A person starting a test call has left their last one (closed tab, dropped network):
+          // end it so it doesn't lock the company out until the stale-session sweep.
+          await tx.execute(sql`
+            update voice_sessions vs
+            set status = 'ended', ended_at = coalesce(vs.ended_at, now())
+            from agent_sessions s
+            where vs.session_id = s.id
+              and vs.organization_id = ${actor.organizationId}
+              and vs.status in ('active', 'pending')
+              and s.channel = 'browser'
+              and s.started_by_user_id = ${actor.userId}
+          `);
           const counts = await countVoiceUsage(tx, actor.organizationId);
 
           if (counts.activeBrowser >= 1) {
             throw ApiError.conflict(
-              'Another browser demo is already active for this company. ' +
-                'End the current session before starting a new one.',
+              'A teammate is on a test call right now. Try again when they finish.',
             );
           }
           if (counts.todayBrowser >= env.ELEVENLABS_DAILY_TEST_SESSIONS) {
             throw ApiError.conflict(
-              `Daily browser demo limit (${env.ELEVENLABS_DAILY_TEST_SESSIONS}) reached. ` +
-                `Try again tomorrow.`,
+              `Your workspace has used its ${env.ELEVENLABS_DAILY_TEST_SESSIONS} test calls for today. Try again tomorrow.`,
             );
           }
           if (counts.todayBrowserMinutes >= env.ELEVENLABS_DAILY_TEST_MINUTES) {
             throw ApiError.conflict(
-              `Daily browser demo minute limit (${env.ELEVENLABS_DAILY_TEST_MINUTES} min) reached. ` +
-                `Try again tomorrow.`,
+              `Your workspace has used its ${env.ELEVENLABS_DAILY_TEST_MINUTES} test-call minutes for today. Try again tomorrow.`,
             );
           }
 

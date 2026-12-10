@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { callCard, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from './setup';
+import { callCardText, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from './setup';
 
 const job = {
   description: '',
   hasJdDocs: false,
-  agentId: 'agent-1',
   status: 'open',
   screeningQuestions: [{ id: 'q1', label: 'Notice period?' }],
 };
@@ -12,7 +11,8 @@ const longText = 'Warehouse supervisor, Chakan. Runs a shift of 30.';
 
 describe('callVoiceLine', () => {
   it('says voice and language, never an agent name', () => {
-    expect(callVoiceLine({ voicePersona: 'kore', screeningLanguage: 'en' })).toBe('Kore · English');
+    expect(callVoiceLine({ voicePersona: 'kore', screeningLanguage: 'en' })).toBe('Female · English');
+    expect(callVoiceLine({ voicePersona: 'iapetus', screeningLanguage: 'ta' })).toBe('Male · Tamil');
     expect(callVoiceLine({ screeningLanguage: 'hi' })).toBe('Hindi');
   });
 });
@@ -24,8 +24,8 @@ describe('job readiness', () => {
     expect(hasJobDescription({ description: '', hasJdDocs: true })).toBe(true);
   });
 
-  it('is ready once the description is in and the agent is live', () => {
-    const r = jobReadiness({ ...job, description: longText }, [], true, 'connected');
+  it('is ready once the description is in', () => {
+    const r = jobReadiness({ ...job, description: longText }, [], 'connected');
     expect(r.ready).toBe(true);
     expect(r.phoneReady).toBe(true);
     expect(readinessLine(r)).toBe('Ready for calls.');
@@ -33,7 +33,7 @@ describe('job readiness', () => {
   });
 
   it('never says ready for calls while the calling number isn’t connected', () => {
-    const r = jobReadiness({ ...job, description: longText }, [], true, 'not-connected');
+    const r = jobReadiness({ ...job, description: longText }, [], 'not-connected');
     expect(r.ready).toBe(true);
     expect(r.phoneReady).toBe(false);
     expect(readinessLine(r)).toBe(
@@ -41,38 +41,21 @@ describe('job readiness', () => {
     );
     expect(jobStatusLabel(r)).toBe('Active · browser test calls only');
     expect(jobStatusLabel({ ...r, line: 'connected' })).toBeNull();
-    expect(readinessLine(jobReadiness({ ...job, description: longText }, [], true, 'checking'))).toBeNull();
+    expect(readinessLine(jobReadiness({ ...job, description: longText }, [], 'checking'))).toBeNull();
   });
 
-  it('names every missing step', () => {
-    expect(readinessLine(jobReadiness({ ...job, agentId: null }, [], null, 'connected'))).toBe(
-      'Before calling, add the job description and choose a call setup.',
-    );
-    expect(readinessLine(jobReadiness(job, [{ readyDocs: 0, pendingDocs: 1 }], false, 'connected'))).toBe(
-      'Before calling, wait for the description file to be read and publish the call setup.',
+  it('names the one missing step: the description', () => {
+    expect(readinessLine(jobReadiness(job, [], 'connected'))).toBe('Before calling, add the job description.');
+    expect(readinessLine(jobReadiness(job, [{ readyDocs: 0, pendingDocs: 1 }], 'connected'))).toBe(
+      'Before calling, wait for the description file to be read.',
     );
   });
 
-  it('says nothing while the agent is being checked', () => {
-    expect(readinessLine(jobReadiness(job, [], null, 'connected'))).toBeNull();
-  });
-
-  it('the job card shows the call setup, never Live, and says no "agent"', () => {
-    const states = [
-      callCard(true, true, 'connected'),
-      callCard(true, true, 'not-connected'),
-      callCard(true, false, 'connected'),
-      callCard(true, null, 'checking'),
-      callCard(false, null, 'checking'),
-    ];
-    expect(states[0]).toEqual({ badge: 'Ready', text: 'Ready to call.' });
-    expect(states[1]).toEqual({ badge: 'Ready', text: 'Ready for test calls in your browser.' });
-    expect(states[2]?.badge).toBe('Not ready');
-    expect(states[3]?.badge).toBeNull();
-    expect(states[4]?.badge).toBe('Not chosen');
-    for (const s of states) {
-      expect(s.badge).not.toBe('Live');
-      expect(`${s.badge} ${s.text}`).not.toMatch(/agent/i);
+  it('the call card never mentions a setup or an agent', () => {
+    expect(callCardText('connected')).toBe('Ready to call.');
+    expect(callCardText('not-connected')).toBe('Ready for test calls in your browser.');
+    for (const line of ['connected', 'not-connected', 'checking', 'unknown'] as const) {
+      expect(callCardText(line)).not.toMatch(/agent|setup/i);
     }
   });
 

@@ -116,7 +116,6 @@ export class V1JobsController {
         ...(input.mustAskQuestions ? { mustAskQuestions: input.mustAskQuestions } : {}),
         ...(input.language ? { screeningLanguage: input.language } : {}),
         isTest: a.isTest,
-        autoLinkAgent: true,
       });
       return { status: 201, body: toV1Job(await this.jobs.get(a, id)) };
     });

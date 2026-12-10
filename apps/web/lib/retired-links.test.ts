@@ -12,6 +12,8 @@ const RETIRED = [
   /%2F(?:dashboard|candidates|analytics|knowledge|tools|calls)(?![\w-])/,
   /['"`]\/jobs\/[^'"`]*\/candidates(?![\w-])/,
   /['"`]\/settings\?section=team/,
+  // Agents are platform-admin only and live under /admin/agents.
+  /['"`]\/agents(?![\w-])/,
 ];
 
 function sources(dir: string): string[] {

@@ -61,8 +61,8 @@ export const jobs = pgTable(
     screeningLanguage: text('screening_language').notNull().default('en'),
     /** Voice engine arm for this job's calls (migration 0031). */
     voiceEngine: text('voice_engine').notNull().default('own_loop_google_voice'),
-    /** Google Chirp 3 HD voice: kore (female) | iapetus (male) (migration 0033). */
-    voicePersona: text('voice_persona').notNull().default('kore'),
+    /** Google Chirp 3 HD voice: kore (female) | iapetus (male) (migration 0033). Null = the workspace default (0043). */
+    voicePersona: text('voice_persona'),
     /** Google voice model: chirp3_hd | gemini_flash (migration 0033). */
     // Gemini quota is 10 req/min on the trial; raise it before launch or switch the default to chirp3_hd.
     ttsModel: text('tts_model').notNull().default('gemini_flash'),

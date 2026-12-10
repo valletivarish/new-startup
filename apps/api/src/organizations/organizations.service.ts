@@ -18,6 +18,7 @@ import {
 } from '@platform/db';
 
 import { ApiError } from '../errors.js';
+import { resolveVoice } from '../hiring/voice.js';
 import type { AuditService } from '../audit/audit.service.js';
 
 export interface OrganizationSummary {
@@ -31,6 +32,8 @@ export interface OrganizationSummary {
 export interface OrganizationSettings {
   /** Move candidates who meet all of a job's requirements forward automatically. */
   readonly autoAdvanceMeetsAll: boolean;
+  /** The voice new jobs start with (kore = female, iapetus = male). */
+  readonly defaultVoice: string;
 }
 
 /** Where a person with no workspace lost access, for the one plain line that says so. */
@@ -87,7 +90,8 @@ export interface OrganizationsService {
   updateSettings(params: {
     readonly organizationId: string;
     readonly actorUserId: string;
-    readonly autoAdvanceMeetsAll: boolean;
+    readonly autoAdvanceMeetsAll?: boolean;
+    readonly defaultVoice?: string;
   }): Promise<OrganizationSettings>;
 
   /** Owner-only hard delete. Memberships and tenant rows cascade. */
@@ -276,18 +280,21 @@ export function createOrganizationsService(
 
     async getSettings(organizationId) {
       const rows = await withoutTenantContext(database.db, async (tx) =>
-        tx.execute<{ auto_advance_meets_all: boolean }>(sql`
-          select auto_advance_meets_all from organizations where id = ${organizationId}
+        tx.execute<{ auto_advance_meets_all: boolean; default_voice_id: string | null }>(sql`
+          select auto_advance_meets_all, default_voice_id from organizations where id = ${organizationId}
         `),
       );
       if (!rows[0]) throw ApiError.notFound('Company');
-      return { autoAdvanceMeetsAll: rows[0].auto_advance_meets_all };
+      return { autoAdvanceMeetsAll: rows[0].auto_advance_meets_all, defaultVoice: resolveVoice(null, rows[0].default_voice_id) };
     },
 
-    async updateSettings({ organizationId, actorUserId, autoAdvanceMeetsAll }) {
+    async updateSettings({ organizationId, actorUserId, autoAdvanceMeetsAll, defaultVoice }) {
       await withoutTenantContext(database.db, async (tx) => {
         await tx.execute(sql`
-          update organizations set auto_advance_meets_all = ${autoAdvanceMeetsAll}, updated_at = now()
+          update organizations set
+            auto_advance_meets_all = coalesce(${autoAdvanceMeetsAll ?? null}, auto_advance_meets_all),
+            default_voice_id = coalesce(${defaultVoice ?? null}, default_voice_id),
+            updated_at = now()
           where id = ${organizationId}
         `);
       });
@@ -297,9 +304,9 @@ export function createOrganizationsService(
         eventType: 'organization.settings_updated',
         resourceType: 'organization',
         resourceId: organizationId,
-        metadata: { autoAdvanceMeetsAll },
+        metadata: { ...(autoAdvanceMeetsAll !== undefined ? { autoAdvanceMeetsAll } : {}), ...(defaultVoice ? { defaultVoice } : {}) },
       });
-      return { autoAdvanceMeetsAll };
+      return this.getSettings(organizationId);
     },
 
     async remove(organizationId, actorUserId) {

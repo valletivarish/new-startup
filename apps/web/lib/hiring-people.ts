@@ -194,9 +194,9 @@ export function homeSnapshotFromSummary(summary: HiringSummary): HomeSnapshot {
   };
 }
 
-/** Setup isn't finished: no agent, no job or no candidates yet. A number we can't see doesn't count as missing. */
+/** Setup isn't finished: no job or no candidates yet. A number we can't see doesn't count as missing. */
 export function needsSetup(snapshot: HomeSnapshot): boolean {
-  return snapshot.agents === 0 || snapshot.jobs === 0 || snapshot.candidates === 0;
+  return snapshot.jobs === 0 || snapshot.candidates === 0;
 }
 
 /** Queue items under their job, jobs in order of first appearance. */

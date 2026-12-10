@@ -247,7 +247,7 @@ export default function AgentDetailPage() {
     }
   }
 
-  const crumbs = [{ label: 'Agents', href: '/agents' }, { label: agent?.name ?? 'Agent' }];
+  const crumbs = [{ label: 'Agents', href: '/admin/agents' }, { label: agent?.name ?? 'Agent' }];
 
   if (!agent) {
     let body: ReactNode;
@@ -269,7 +269,7 @@ export default function AgentDetailPage() {
           }}
           action={
             <Button asChild variant="tertiary">
-              <Link href="/agents">All agents</Link>
+              <Link href="/admin/agents">All agents</Link>
             </Button>
           }
         />

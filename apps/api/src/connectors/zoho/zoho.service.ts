@@ -619,14 +619,7 @@ export function createZohoService(deps: ZohoDeps): ZohoService {
           resolved.push({ ...l, jobId: l.jobId });
           continue;
         }
-        let created;
-        try {
-          created = await deps.jobs.create(actor, { title: l.zohoJobTitle.slice(0, 200), autoLinkAgent: true });
-        } catch (error) {
-          // No single published agent: create the job anyway; the recruiter links an agent before calling.
-          if (!(error instanceof ApiError) || error.code !== 'agent_required') throw error;
-          created = await deps.jobs.create(actor, { title: l.zohoJobTitle.slice(0, 200) });
-        }
+        const created = await deps.jobs.create(actor, { title: l.zohoJobTitle.slice(0, 200) });
         resolved.push({ ...l, jobId: created.id });
       }
       const added = await tenant(actor, async (tx) => {

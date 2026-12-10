@@ -142,13 +142,13 @@ describe('GET /jobs/:id/readiness', () => {
   it('returns ordered steps, nextAction and the two gates', async () => {
     const { res, body } = await get(on);
     expect(res.statusCode, res.body).toBe(200);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup', 'people', 'calling-number']);
-    expect(body?.steps.map((s) => s.blocks)).toEqual(['test', 'test', null, 'phone']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'people', 'calling-number']);
+    expect(body?.steps.map((s) => s.blocks)).toEqual(['test', null, 'phone']);
     for (const s of body?.steps ?? []) {
       expect(Object.keys(s).sort()).toEqual(expect.arrayContaining(['blocks', 'done', 'id', 'title']));
     }
-    // A new job has no description and nobody on it; the agent is published; the number is connected.
-    expect(body?.steps.map((s) => s.done)).toEqual([false, true, false, true]);
+    // A new job has no description and nobody on it; the number is connected.
+    expect(body?.steps.map((s) => s.done)).toEqual([false, false, true]);
     expect(body?.steps[0]?.action).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(body?.nextAction).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(body).toMatchObject({ canTestCall: false, canCallForReal: false });
@@ -172,11 +172,9 @@ describe('GET /jobs/:id/readiness', () => {
     expect(after?.nextAction).toBeNull();
   });
 
-  it('an unpublished call setup blocks test calls', async () => {
-    const draft = await setupOrg(connected, 'ready-draft', { publish: false });
-    const { body } = await get(draft);
-    expect(body?.steps.find((s) => s.id === 'call-setup')).toMatchObject({ done: false, blocks: 'test' });
-    expect(body?.canTestCall).toBe(false);
+  it('has no call setup step: the call is set up on the job itself', async () => {
+    const { body } = await get(on);
+    expect(body?.steps.map((s) => s.id)).not.toContain('call-setup');
   });
 
   it('without a connected number: test calls stay open, real calls are blocked, and the status is untouched', async () => {
@@ -222,25 +220,16 @@ describe('GET /jobs carries the next step of each job', () => {
       payload: { text: 'Pick and pack orders on the night shift in our Pune warehouse.' },
     });
 
-  it('names the first unfinished step that stops a test call, as the job page does', async () => {
+  it('names the first unfinished step that stops a test call (the description), as the job page does', async () => {
     const o = await setupOrg(connected, 'ready-list');
-    const draftAgent = await o.api.request({
-      method: 'POST',
-      url: '/agents',
-      cookie: o.owner.cookie,
-      payload: { name: 'Unpublished', purpose: 'Screen', description: 'calls', agentType: 'hiring' },
-    });
     const described = await newJob(o, 'Described', { agentId: o.agentId });
     expect((await describeJob(o, described)).statusCode).toBe(201);
-    const unpublished = await newJob(o, 'Unpublished setup', { agentId: (JSON.parse(draftAgent.body) as { id: string }).id });
-    expect((await describeJob(o, unpublished)).statusCode).toBe(201);
     const closed = await newJob(o, 'Closed one');
     await o.api.request({ method: 'PATCH', url: `/jobs/${closed}`, cookie: o.owner.cookie, payload: { status: 'closed' } });
 
     const jobs = Object.fromEntries((await list(o)).map((j) => [j.title, j]));
     expect(jobs['Picker']?.setupNext).toEqual({ label: 'Add the job description', href: '/jobs/{job}/setup' });
     expect(jobs['Described']?.setupNext).toBeNull();
-    expect(jobs['Unpublished setup']?.setupNext).toEqual({ label: 'Finish setting up the call', href: '/jobs/{job}/setup' });
     expect(jobs['Closed one']?.setupNext).toBeNull();
     // The same answer as each job's own readiness.
     for (const j of Object.values(jobs).filter((x) => x.status !== 'closed')) {
@@ -265,7 +254,7 @@ describe('the viewer context', () => {
     const manager = await join(on, 'knowledge_manager');
     const { res, body } = await get(on, manager);
     expect(res.statusCode, res.body).toBe(200);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description']);
     expect(res.body).not.toContain('Asha');
     expect(res.body).not.toContain('98765');
   });
@@ -280,7 +269,7 @@ describe('the viewer context', () => {
   it('a recruiter sees every step', async () => {
     const recruiter = await join(on, 'recruiter');
     const { body } = await get(on, recruiter);
-    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'call-setup', 'people', 'calling-number']);
+    expect(body?.steps.map((s) => s.id)).toEqual(['description', 'people', 'calling-number']);
   });
 });
 

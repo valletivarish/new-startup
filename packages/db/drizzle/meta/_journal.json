@@ -309,6 +309,13 @@
       "when": 1791600020000,
       "tag": "0043_call_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1791600030000,
+      "tag": "0044_workspace_engine",
+      "breakpoints": true
     }
   ]
 }

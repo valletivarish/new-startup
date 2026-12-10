@@ -6,6 +6,8 @@ import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
 import { deleteSampleJob } from './sample-job.js';
 import type { RecordingStore } from '../providers/own-loop/recordings.js';
+import { resolveVoice } from './voice.js';
+import type { WorkspaceEngine } from './workspace-engine.js';
 import { computeFitPercent } from './fit-percent.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { criteriaFromProvisionSnapshot } from '../providers/elevenlabs/provision-snapshot.js';
@@ -132,10 +134,10 @@ export interface JobsService {
       agentId?: string;
       mustAskQuestions?: readonly string[];
       screeningLanguage?: ScreeningLanguage;
+      /** The voice for this job; left out, the job follows the workspace's default voice. */
+      voicePersona?: VoicePersona;
       /** Marks the job as created by a test API key. */
       isTest?: boolean;
-      /** With no agentId: link the org's single published hiring agent, else 409 agent_required. */
-      autoLinkAgent?: boolean;
     },
   ): Promise<{ id: string }>;
   update(
@@ -148,6 +150,8 @@ export interface JobsService {
       agentId?: string | null;
       mustAskQuestions?: readonly string[];
       screeningLanguage?: ScreeningLanguage;
+      /** null = follow the workspace's default voice again. */
+      voicePersona?: VoicePersona | null;
     },
   ): Promise<void>;
   attachKnowledge(actor: Actor, jobId: string, sourceId: string): Promise<void>;
@@ -247,6 +251,7 @@ type JobRecord = {
   screening_language: string;
   voice_engine?: string | null;
   voice_persona?: string | null;
+  org_default_voice?: string | null;
   tts_model?: string | null;
   is_sample?: boolean | null;
   purpose_check?: string | null;
@@ -389,7 +394,7 @@ function toJob(r: JobRecord): JobRow {
     screeningQuestions: parseScreeningQuestions(r.screening_questions),
     screeningLanguage: lang,
     voiceEngine: r.voice_engine ?? DEFAULT_VOICE_ENGINE,
-    voicePersona: r.voice_persona ?? 'kore',
+    voicePersona: resolveVoice(r.voice_persona, r.org_default_voice),
     ttsModel: r.tts_model ?? 'gemini_flash',
     isSample: r.is_sample === true,
     purposeCheck: r.purpose_check === 'ok' || r.purpose_check === 'flagged' ? r.purpose_check : null,
@@ -444,6 +449,8 @@ export function createJobsService(
   purpose?: PurposeScreenDeps,
   /** Recordings of a deleted sample job's calls go with it. */
   recordings?: Pick<RecordingStore, 'erase'>,
+  /** The workspace's one hiring engine; a job made with no agent uses it. */
+  workspaceEngine?: WorkspaceEngine,
 ): JobsService {
   async function updateCandidateStatuses(
     actor: Actor,
@@ -531,6 +538,7 @@ export function createJobsService(
       select id, title, description, status, agent_id,
              screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
              requirements, created_at::text, updated_at::text,
+             (select o.default_voice_id from organizations o where o.id = jobs.organization_id) as org_default_voice,
              exists (
                select 1
                from job_knowledge_sources jks
@@ -604,6 +612,7 @@ export function createJobsService(
             select id, title, description, status, agent_id,
                    screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
                    requirements, created_at::text, updated_at::text,
+                   (select o.default_voice_id from organizations o where o.id = jobs.organization_id) as org_default_voice,
                    exists (
                      select 1
                      from job_knowledge_sources jks
@@ -650,23 +659,12 @@ export function createJobsService(
     },
 
     async create(actor, input) {
+      const agentId = input.agentId ?? (workspaceEngine ? await workspaceEngine(actor) : null);
       const created = await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => {
-          let agentId = input.agentId ?? null;
-          if (agentId) {
-            await loadAgent(tx, actor, agentId);
-          } else if (input.autoLinkAgent) {
-            const found = await tx.execute<{ id: string }>(sql`
-              select id from agents
-              where organization_id = ${actor.organizationId}
-                and status = 'published' and type = 'hiring'
-              limit 2
-            `);
-            if (found.length !== 1) throw ApiError.agentRequired();
-            agentId = found[0]!.id;
-          }
+          if (input.agentId) await loadAgent(tx, actor, input.agentId);
 
           const questions = toStoredScreeningQuestions(
             input.mustAskQuestions ?? [],
@@ -678,12 +676,13 @@ export function createJobsService(
           const rows = await tx.execute<{ id: string }>(sql`
             insert into jobs
               (organization_id, title, description, agent_id,
-               screening_questions, screening_language, created_by_user_id, is_test)
+               screening_questions, screening_language, voice_persona, created_by_user_id, is_test)
             values (${actor.organizationId}, ${input.title},
                     ${input.description ?? ''},
                     ${agentId},
                     ${JSON.stringify(questions)}::jsonb,
                     ${language},
+                    ${input.voicePersona ?? null},
                     ${actor.userId}, ${input.isTest ?? false})
             returning id
           `);
@@ -738,6 +737,10 @@ export function createJobsService(
                 ${input.screeningLanguage ?? null},
                 screening_language
               ),
+              voice_persona = case
+                when ${input.voicePersona !== undefined} then ${input.voicePersona ?? null}
+                else voice_persona
+              end,
               updated_at = now()
             where id = ${jobId} and organization_id = ${actor.organizationId}
           `);

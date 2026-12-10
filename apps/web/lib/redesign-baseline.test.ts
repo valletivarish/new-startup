@@ -9,7 +9,6 @@ import type { CallFit } from './api';
 const job = {
   description: 'x'.repeat(30),
   hasJdDocs: false,
-  agentId: 'agent-1',
   status: 'open',
   screeningQuestions: [],
   requirements: null,
@@ -18,24 +17,22 @@ const noDocs = { readyDocs: 0, pendingDocs: 0 };
 
 describe('redesign baseline', () => {
   describe('jobReadiness', () => {
-    it('is ready only with a saved description and a live agent', () => {
-      expect(jobReadiness(job, [], true).ready).toBe(true);
-      expect(jobReadiness({ ...job, description: 'too short' }, [], true).ready).toBe(false);
-      expect(jobReadiness(job, [], false).ready).toBe(false);
-      expect(jobReadiness({ ...job, agentId: null }, [], true).ready).toBe(false);
+    it('is ready with a saved description alone: the call itself is always set up', () => {
+      expect(jobReadiness(job, []).ready).toBe(true);
+      expect(jobReadiness({ ...job, description: 'too short' }, []).ready).toBe(false);
     });
 
     it('needs a connected calling number on top for phoneReady', () => {
-      expect(jobReadiness(job, [], true, 'connected').phoneReady).toBe(true);
-      expect(jobReadiness(job, [], true, 'not-connected').phoneReady).toBe(false);
-      expect(jobReadiness({ ...job, description: '' }, [], true, 'connected').phoneReady).toBe(false);
+      expect(jobReadiness(job, [], 'connected').phoneReady).toBe(true);
+      expect(jobReadiness(job, [], 'not-connected').phoneReady).toBe(false);
+      expect(jobReadiness({ ...job, description: '' }, [], 'connected').phoneReady).toBe(false);
     });
 
     it('reports a description file still being read as preparing', () => {
-      const r = jobReadiness({ ...job, description: '' }, [{ readyDocs: 0, pendingDocs: 1 }], true);
+      const r = jobReadiness({ ...job, description: '' }, [{ readyDocs: 0, pendingDocs: 1 }]);
       expect(r.description).toBe('preparing');
       expect(r.ready).toBe(false);
-      expect(jobReadiness({ ...job, description: '' }, [noDocs], true).description).toBe('missing');
+      expect(jobReadiness({ ...job, description: '' }, [noDocs]).description).toBe('missing');
     });
   });
 

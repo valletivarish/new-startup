@@ -1,9 +1,8 @@
 'use client';
 
 import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { BriefcaseBusiness, Lock, Plus } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { GettingStarted } from '@/components/home/first-run';
@@ -23,7 +22,7 @@ import { Field, Input } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 import { PageHeader, PageMain } from '@/components/ui/page-header';
 import { SkeletonPage, SkeletonRows, useHeldLoading } from '@/components/ui/skeleton';
-import { createJob, listAgents } from '@/lib/api';
+import { createJob } from '@/lib/api';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { hiringPeopleQueryKey, useHomeSnapshot, useJobsOverview } from '@/lib/hiring-people';
 import { toPublicId } from '@/lib/public-id';
@@ -160,18 +159,15 @@ function JobsPageInner() {
   );
 }
 
-/** Title only: the description, questions and agent are the next page's steps. */
+/** Title only: the description, questions and voice are the next page's steps. */
 function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { labels } = useUseCase();
-  const agents = useQuery({ queryKey: ['agents', 'for-new-job'], queryFn: listAgents, enabled: open });
   const [title, setTitle] = useState('');
   const [titleError, setTitleError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The first live agent makes the calls; it can be changed in setup.
-  const live = agents.data?.agents.find((a) => a.status === 'published');
   const job = labels.workItem.one.toLowerCase();
 
   async function onCreate(event: FormEvent) {
@@ -184,7 +180,7 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
     setTitleError(null);
     setFormError(null);
     try {
-      const created = await createJob({ title: title.trim(), agentId: live?.id });
+      const created = await createJob({ title: title.trim() });
       void queryClient.invalidateQueries({ queryKey: hiringPeopleQueryKey });
       setTitle('');
       onOpenChange(false);
@@ -233,24 +229,6 @@ function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
               autoFocus
             />
           </Field>
-          {agents.data ? (
-            <p className="m-0 text-meta text-text-2">
-              {live ? (
-                <>
-                  HRVoice makes the calls with your published call setup. You can change it later in Set up.
-                </>
-              ) : agents.data.agents.length > 0 ? (
-                `The call setup isn’t ready yet. You can create the ${job} now and publish it before calling.`
-              ) : (
-                <>
-                  You’ll need the call set up before calling.{' '}
-                  <Link href="/agents/new" className="font-medium text-accent underline underline-offset-4">
-                    Set up the call
-                  </Link>
-                </>
-              )}
-            </p>
-          ) : null}
           {formError ? <Alert kind="error">{formError}</Alert> : null}
           <DialogFooter>
             <DialogClose asChild>

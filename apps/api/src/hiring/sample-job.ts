@@ -8,9 +8,9 @@
 
 import { sql, withTenantContext, type Database } from '@platform/db';
 
-import type { AgentsService } from '../agents/agents.service.js';
 import { ApiError } from '../errors.js';
 import type { Actor } from './jobs.service.js';
+import type { WorkspaceEngine } from './workspace-engine.js';
 
 export const SAMPLE_JOB_TITLE = 'Sample: Software engineer';
 export const SAMPLE_CANDIDATE_NAME = 'Asha Rao (sample)';
@@ -45,17 +45,8 @@ const REQUIREMENTS = {
 };
 
 /** Creates the Sample job, its one person and the screening setup a test call needs. */
-export async function createSampleJob(database: Database, agents: AgentsService, actor: Actor): Promise<{ id: string }> {
-  // A test call needs a published screening setup; HR never sees it by name.
-  const agent = await agents.create(actor, {
-    name: 'HRVoice screening',
-    purpose: 'Screen candidates against the job description and requirements.',
-    agentType: 'hiring',
-    mustAskQuestions: [],
-    transferPhones: [],
-    knowledgeSourceIds: [],
-  });
-  await agents.publish(actor, agent.id, agent.versionId);
+export async function createSampleJob(database: Database, workspaceEngine: WorkspaceEngine, actor: Actor): Promise<{ id: string }> {
+  const agentId = await workspaceEngine(actor);
 
   const questions = QUESTIONS.map((label, i) => ({ id: `q${i + 1}`, label }));
   return withTenantContext(
@@ -66,7 +57,7 @@ export async function createSampleJob(database: Database, agents: AgentsService,
         insert into jobs
           (organization_id, title, description, status, agent_id, screening_questions,
            requirements, created_by_user_id, is_sample)
-        values (${actor.organizationId}, ${SAMPLE_JOB_TITLE}, ${DESCRIPTION}, 'open', ${agent.id},
+        values (${actor.organizationId}, ${SAMPLE_JOB_TITLE}, ${DESCRIPTION}, 'open', ${agentId},
                 ${JSON.stringify(questions)}::jsonb, ${JSON.stringify(REQUIREMENTS)}::jsonb,
                 ${actor.userId}, true)
         returning id`);

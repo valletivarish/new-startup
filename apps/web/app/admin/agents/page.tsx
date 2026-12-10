@@ -62,7 +62,7 @@ export default function AgentsPage() {
 
   const setUp = can('agents.create') ? (
     <Button asChild>
-      <Link href="/agents/new">
+      <Link href="/admin/agents/new">
         <Plus aria-hidden strokeWidth={1.5} />
         Set up an agent
       </Link>
@@ -159,7 +159,7 @@ function AgentTile({ agent, face }: { agent: Agent; face: boolean }) {
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <h2 className="m-0 min-w-0 text-title font-semibold text-text">
             <Link
-              href={`/agents/${toPublicId(agent.id)}`}
+              href={`/admin/agents/${toPublicId(agent.id)}`}
               // Stretched over the tile; the tile draws the focus ring.
               className="[overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-card focus-visible:shadow-none focus-visible:outline-none"
             >

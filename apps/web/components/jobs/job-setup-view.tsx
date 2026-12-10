@@ -19,8 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { Agent } from '@/components/brand/agent';
-import { callCard, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { callCardText, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
 import { lineOf } from '@/features/readiness/model';
 import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
 import { requirementsDirty, toForm, type RequirementsForm } from '@/components/jobs/requirements';
@@ -45,17 +44,16 @@ import {
   attachJobKnowledge,
   createKnowledgeSource,
   formatApiError,
-  getAgent,
   getJob,
   isScreeningLanguage,
   JOB_SOURCE_DESCRIPTION,
-  listAgents,
   listJobCandidates,
   listJobKnowledge,
   listKnowledgeSources,
   saveJobDescriptionText,
   SCREENING_LANGUAGE_LABEL,
   updateJob,
+  VOICE_LABEL,
   uploadKnowledgeDocument,
   type Job,
   type ScreeningLanguage,
@@ -97,6 +95,8 @@ type JobStatus = keyof typeof JOB_STATUS_ACTION;
 // The backend's limits: 30 questions of up to 300 characters, documents up to 10 MB.
 const MAX_QUESTIONS = 30;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const VOICE_OPTIONS = (Object.keys(VOICE_LABEL) as VoicePersona[]).map((value) => ({ value, label: VOICE_LABEL[value] }));
+
 /** Same limit as the API and /v1. */
 const MAX_DESCRIPTION_CHARS = 20_000;
 
@@ -116,14 +116,11 @@ function JobSetup({ publicId }: { publicId: string }) {
   const [job, setJob] = useState<Job | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  // The linked agent's raw status: null while loading, 'unknown' when it couldn't be read.
-  const [agentStatus, setAgentStatus] = useState<string | null>(null);
   const [docsPreparing, setDocsPreparing] = useState(false);
   const [jobKnowledge, setJobKnowledge] = useState<JobKnowledgeSource[]>([]);
   const [knowledgeWarnings, setKnowledgeWarnings] = useState<KnowledgeWarning[]>([]);
   const [questions, setQuestions] = useState<string[]>([]);
   const [requirementsForm, setRequirementsForm] = useState<RequirementsForm>(() => toForm(null));
-  const [screeningLanguage, setScreeningLanguage] = useState<ScreeningLanguage>('en');
   const [savingScreening, setSavingScreening] = useState(false);
   const [jdFiles, setJdFiles] = useState<File[]>([]);
   const [uploadingJd, setUploadingJd] = useState(false);
@@ -133,10 +130,6 @@ function JobSetup({ publicId }: { publicId: string }) {
   const [jdError, setJdError] = useState<string | null>(null);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
   const [savingJdText, setSavingJdText] = useState(false);
-  // null while loading.
-  const [agents, setAgents] = useState<{ id: string; name: string; status: string }[] | null>(null);
-  const [linkAgentId, setLinkAgentId] = useState('');
-  const [linking, setLinking] = useState(false);
   const [changingStatus, setChangingStatus] = useState<JobStatus | null>(null);
   // null when the roster couldn't be read: shown as unknown, never as 0.
   const [peopleTotal, setPeopleTotal] = useState<number | null>(null);
@@ -169,7 +162,7 @@ function JobSetup({ publicId }: { publicId: string }) {
       setJob(j);
       setKnowledgeWarnings(j.knowledgeWarnings ?? []);
       setLoadError(null);
-      // Whatever changed (description, call setup, status) changes the server's readiness answer.
+      // Whatever changed (description, voice, status) changes the server's readiness answer.
       void queryClient.invalidateQueries({ queryKey: jobReadinessQueryKey(jobId) });
       // The editors take the saved values once; later reloads never overwrite work in progress.
       if (!hydrated.current) {
@@ -177,7 +170,6 @@ function JobSetup({ publicId }: { publicId: string }) {
         setJdText((j.description ?? '').trim());
         setQuestions((j.screeningQuestions ?? []).map((q) => q.label));
         setRequirementsForm(toForm(j.requirements));
-        setScreeningLanguage(isScreeningLanguage(j.screeningLanguage) ? j.screeningLanguage : 'en');
       }
       void reloadJobKnowledge();
       try {
@@ -196,49 +188,6 @@ function JobSetup({ publicId }: { publicId: string }) {
   useEffect(() => {
     void reload();
   }, [reload]);
-
-  const jobLoaded = job !== null;
-  const linkedId = job?.agentId ?? null;
-  useEffect(() => {
-    if (!jobLoaded) return;
-    let cancelled = false;
-    setAgentStatus(null);
-    async function loadAgent() {
-      try {
-        const a = await listAgents();
-        if (!cancelled) {
-          const mapped = a.agents.map((x) => ({ id: x.id, name: x.name, status: x.status }));
-          // The picker: live agents only, plus the one already on this job.
-          const forPicker = mapped.filter((x) => x.status === 'published' || x.id === linkedId);
-          setAgents(forPicker.length > 0 ? forPicker : mapped);
-          setLinkAgentId(
-            (prev) =>
-              prev ||
-              linkedId ||
-              forPicker.find((x) => x.status === 'published')?.id ||
-              forPicker[0]?.id ||
-              '',
-          );
-        }
-      } catch {
-        if (!cancelled) setAgents([]);
-      }
-      if (!linkedId) return;
-      try {
-        const agent = await getAgent(linkedId);
-        if (!cancelled) {
-          setAgentStatus(agent.status);
-          setLinkAgentId(agent.id);
-        }
-      } catch {
-        if (!cancelled) setAgentStatus('unknown');
-      }
-    }
-    void loadAgent();
-    return () => {
-      cancelled = true;
-    };
-  }, [jobLoaded, linkedId]);
 
   // Long questions wrap: each box grows to its text. Native where field-sizing is supported.
   useEffect(() => {
@@ -265,31 +214,22 @@ function JobSetup({ publicId }: { publicId: string }) {
   const savedQuestions = (job?.screeningQuestions ?? []).map((q) => q.label);
   const savedLanguage: ScreeningLanguage = isScreeningLanguage(job?.screeningLanguage) ? job.screeningLanguage : 'en';
   const jdDirty = job !== null && jdText.trim() !== savedDescription;
-  const questionsDirty =
-    job !== null && (!sameQuestions(questions, savedQuestions) || screeningLanguage !== savedLanguage);
+  const questionsDirty = job !== null && !sameQuestions(questions, savedQuestions);
   const reqDirty = job !== null && requirementsDirty(requirementsForm, job.requirements);
   useUnsavedChangesGuard(jdDirty || questionsDirty || reqDirty);
 
   const permissions = me.data?.activeOrganization?.permissions ?? [];
   const canEdit = permissions.includes('jobs.update');
-  // Unknown while loading or when it couldn't be read: then nothing claims it is or isn't live.
-  const agentLive =
-    agentStatus === null || agentStatus === 'unknown' ? null : agentStatus === 'published';
-  const otherAgents = agents?.filter((a) => a.id !== job?.agentId) ?? [];
   // The same calling-number check as Settings and the candidates board.
   const line = lineOf(useJobReadiness(publicId).readiness);
   const showSkeleton = useHeldLoading(loading && !job);
-  const card = callCard(Boolean(job?.agentId), agentLive, line);
 
-  async function onLinkAgent() {
-    if (!linkAgentId) return;
-    setLinking(true);
-    await run(
-      () => updateJob(jobId, { agentId: linkAgentId }),
-      job?.agentId ? 'Call setup changed for this job.' : 'Call setup chosen for this job.',
-      'Couldn’t change the call setup. Try again.',
-    );
-    setLinking(false);
+  async function onVoice(voicePersona: VoicePersona) {
+    await run(() => updateJob(jobId, { voicePersona }), 'Voice changed for this job.', 'Couldn’t change the voice. Try again.');
+  }
+
+  async function onLanguage(screeningLanguage: ScreeningLanguage) {
+    await run(() => updateJob(jobId, { screeningLanguage }), 'Call language changed.', 'Couldn’t change the language. Try again.');
   }
 
   async function onSaveScreening() {
@@ -300,14 +240,14 @@ function JobSetup({ publicId }: { publicId: string }) {
       const withDescription = text.length >= 20 && text !== savedDescription;
       if (withDescription) await saveJobDescriptionText(jobId, text);
       const cleaned = cleanQuestions(questions);
-      await updateJob(jobId, { mustAskQuestions: cleaned, screeningLanguage });
+      await updateJob(jobId, { mustAskQuestions: cleaned });
       setQuestions(cleaned);
       toast.success(
         withDescription
-          ? 'Description, questions and language saved.'
+          ? 'Description and questions saved.'
           : cleaned.length === 0
-            ? 'Saved. Calls use the questions set in the call settings.'
-            : 'Questions and language saved.',
+            ? 'Saved. Calls ask no must-ask questions.'
+            : 'Questions saved.',
       );
       await reload();
     } catch (e) {
@@ -504,8 +444,7 @@ function JobSetup({ publicId }: { publicId: string }) {
     );
   }
 
-  const readiness = jobReadiness(job, jobKnowledge, agentLive, line);
-  const contacts = labels.contact.many.toLowerCase();
+  const readiness = jobReadiness(job, jobKnowledge, line);
 
   return (
     <AppShell
@@ -800,26 +739,9 @@ function JobSetup({ publicId }: { publicId: string }) {
                     </Alert>
                   ) : null}
                   <div className="mt-5 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
-                    <Field
-                      label="Call language"
-                      hint="Spoken on calls for this job."
-                      className="sm:w-64"
-                    >
-                      <Select
-                        value={screeningLanguage}
-                        onChange={(e) => setScreeningLanguage(isScreeningLanguage(e.target.value) ? e.target.value : 'en')}
-                      >
-                        {(Object.keys(SCREENING_LANGUAGE_LABEL) as ScreeningLanguage[]).map((code) => (
-                          <option key={code} value={code}>
-                            {SCREENING_LANGUAGE_LABEL[code]}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
                     <Button
                       type="button"
                       variant={questionsDirty ? 'primary' : 'secondary'}
-                      className="sm:mb-6"
                       loading={savingScreening}
                       onClick={() => void onSaveScreening()}
                     >
@@ -828,20 +750,13 @@ function JobSetup({ publicId }: { publicId: string }) {
                   </div>
                 </>
               ) : savedQuestions.length > 0 ? (
-                <>
-                  <ol className="m-0 list-decimal space-y-2 pl-5 text-text marker:tabular-nums marker:text-text-3">
-                    {savedQuestions.map((q, i) => (
-                      <li key={i}>{q}</li>
-                    ))}
-                  </ol>
-                  <p className="mb-0 mt-4 text-meta text-text-3">
-                    Calls are in {SCREENING_LANGUAGE_LABEL[savedLanguage]}.
-                  </p>
-                </>
+                <ol className="m-0 list-decimal space-y-2 pl-5 text-text marker:tabular-nums marker:text-text-3">
+                  {savedQuestions.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ol>
               ) : (
-                <p className="m-0 text-text-2">
-                  No must-ask questions. Calls use the questions set in the call settings.
-                </p>
+                <p className="m-0 text-text-2">No must-ask questions.</p>
               )}
             </SetupCard>
 
@@ -883,63 +798,35 @@ function JobSetup({ publicId }: { publicId: string }) {
               step={canEdit ? 4 : undefined}
               title="The call"
               description="The voice and language HRVoice uses on this job’s calls."
-              badge={
-                card.badge ? (
-                  <StatusBadge tone={card.badge === 'Ready' ? 'success' : 'neutral'} icon={card.badge === 'Ready' ? undefined : Circle}>
-                    {card.badge}
-                  </StatusBadge>
-                ) : null
-              }
             >
-              <div className="flex flex-wrap items-center gap-4 rounded-card-sm border border-border bg-subtle p-4">
-                <Agent size={48} colour="glass" onLight />
-                <div className="min-w-0 flex-1 basis-40">
-                  <p className="m-0 truncate font-medium text-text">
-                    {job.agentId ? callVoiceLine(job) : 'No call setup chosen yet'}
-                  </p>
-                  <p className="m-0 mt-0.5 text-meta text-text-3">
-                    {!job.agentId
-                      ? agents === null || agents.length > 0
-                        ? card.text
-                        : `Set it up once. HRVoice uses it to call ${contacts} on every job.`
-                      : agentStatus === 'unknown'
-                        ? 'Couldn’t check the call setup. Reload the page to try again.'
-                        : card.text}
-                  </p>
-                </div>
-                {job.agentId ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`/agents/${toPublicId(job.agentId)}`}>Call settings</Link>
-                  </Button>
-                ) : agents?.length === 0 ? (
-                  <Button asChild size="sm">
-                    <Link href="/agents/new">Set up the call</Link>
-                  </Button>
-                ) : null}
-              </div>
-              {canEdit && agents && (job.agentId ? otherAgents.length > 0 : agents.length > 0) ? (
-                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <Field label={job.agentId ? 'Change the call setup' : 'Call setup for this job'} className="min-w-0 flex-1">
-                    <Select value={linkAgentId} onChange={(e) => setLinkAgentId(e.target.value)}>
-                      {agents.map((a, i) => (
-                        <option key={a.id} value={a.id}>
-                          {`Call setup ${i + 1}`}
-                          {a.status === 'published' ? '' : ' (not ready)'}
+              {canEdit ? (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="grid content-start gap-1.5">
+                    <span className="text-label font-medium text-text">Voice</span>
+                    <Segmented
+                      label="Voice"
+                      options={VOICE_OPTIONS}
+                      value={job.voicePersona ?? 'kore'}
+                      onValueChange={(v) => void onVoice(v)}
+                    />
+                  </div>
+                  <Field label="Call language" hint="Spoken on calls for this job.">
+                    <Select
+                      value={savedLanguage}
+                      onChange={(e) => void onLanguage(isScreeningLanguage(e.target.value) ? e.target.value : 'en')}
+                    >
+                      {(Object.keys(SCREENING_LANGUAGE_LABEL) as ScreeningLanguage[]).map((code) => (
+                        <option key={code} value={code}>
+                          {SCREENING_LANGUAGE_LABEL[code]}
                         </option>
                       ))}
                     </Select>
                   </Field>
-                  <Button
-                    type="button"
-                    variant={job.agentId ? 'secondary' : 'primary'}
-                    loading={linking}
-                    disabled={!linkAgentId || linkAgentId === job.agentId}
-                    onClick={() => void onLinkAgent()}
-                  >
-                    Use this one
-                  </Button>
                 </div>
-              ) : null}
+              ) : (
+                <p className="m-0 text-text">{callVoiceLine(job)}</p>
+              )}
+              <p className="m-0 mt-4 text-meta text-text-3">{callCardText(line)}</p>
             </SetupCard>
             {permissions.includes('integrations.read') ? (
               <CareersPagePanel jobId={jobId} jobTitle={job.title} permissions={permissions} />
@@ -1159,17 +1046,6 @@ function ReadyPanel({
       done: r.requirements > 0,
       optional: true,
       detail: r.requirements > 0 ? `${r.requirements} set` : 'Add requirements to sort candidates',
-    },
-    {
-      anchor: 'agent',
-      label: 'The call',
-      done: r.agent === 'live',
-      detail: {
-        live: 'Ready',
-        'not-live': 'Not ready yet',
-        missing: 'Not chosen yet',
-        checking: 'Checking…',
-      }[r.agent],
     },
     {
       anchor: 'calling-number',

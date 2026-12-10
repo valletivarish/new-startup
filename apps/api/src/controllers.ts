@@ -45,6 +45,7 @@ import type { OrganizationsService } from './organizations/organizations.service
 import type { MembersService } from './organizations/members.service.js';
 import type { InvitationsService } from './organizations/invitations.service.js';
 import type { AuditService } from './audit/audit.service.js';
+import { createKeyRateLimiter } from './integrations/api-keys.service.js';
 import type { BetterAuthInstance } from './auth/better-auth.js';
 import type { SessionService } from './auth/session.service.js';
 import { COST_SERVICE, SESSION_SERVICE } from './tokens.more.js';
@@ -105,6 +106,8 @@ function actorOf(req: RequestWithAuth) {
 
 const UuidParam = z.string().uuid();
 const TokenParam = z.string().min(20).max(200);
+/** Three confirmation emails per person per ten minutes. ponytail: in-process, like the API-key limiter. */
+const verificationLimiter = createKeyRateLimiter({ limit: 3, windowMs: 600_000 });
 const INVITE_LIMIT = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 // ---------------------------------------------------------------------------
@@ -164,6 +167,7 @@ export class AuthController {
     @Inject(SESSION_SERVICE) private readonly sessions: SessionService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Inject(COST_SERVICE) private readonly costs: CostService,
+    @Inject(BETTER_AUTH) private readonly auth: BetterAuthInstance,
   ) {}
 
   /**
@@ -201,6 +205,21 @@ export class AuthController {
       // Only asked when there is no workspace: where access was lost, if it was.
       lostAccess: ctx.organization ? null : await this.orgs.lostAccess(ctx.userId),
     };
+  }
+
+  /**
+   * Sends the signed-in person a fresh confirmation link for their own email. Only ever their own
+   * address, never one from the request. Three every ten minutes, per person.
+   */
+  @Authenticated()
+  @Post('resend-verification')
+  async resendVerification(@Req() req: RequestWithAuth) {
+    const ctx = ctxOf(req);
+    if (ctx.emailVerified) return { sent: false, alreadyVerified: true };
+    // Per person, not per IP: the route-level limiter keys by IP, which would also count everyone behind one office address.
+    verificationLimiter.check(ctx.userId);
+    await this.auth.api.sendVerificationEmail({ body: { email: ctx.userEmail } });
+    return { sent: true, alreadyVerified: false };
   }
 
   @Authenticated()

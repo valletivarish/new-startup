@@ -6,6 +6,7 @@ import {
   canResend,
   deliveryProblem,
   monthLabel,
+  partitionKeys,
   recentMonths,
   referenceFromOpenApi,
   scopeList,
@@ -199,5 +200,26 @@ describe('ERROR_INFO', () => {
       expect(info.meaning, code).toMatch(/\.$/);
     }
     expect(ERROR_INFO['call_limit_reached']!.status).toBe(429);
+  });
+});
+
+describe('partitionKeys', () => {
+  const key = (id: string, revokedAt: string | null) => ({
+    id,
+    name: id,
+    prefix: 'hrv_test_',
+    mode: 'test' as const,
+    scopes: [],
+    lastUsedAt: null,
+    revokedAt,
+    createdAt: '2026-10-01T00:00:00Z',
+  });
+  it('separates working keys from revoked ones, keeping the order', () => {
+    const { active, revoked } = partitionKeys([key('a', null), key('b', '2026-10-02T00:00:00Z'), key('c', null)]);
+    expect(active.map((k) => k.id)).toEqual(['a', 'c']);
+    expect(revoked.map((k) => k.id)).toEqual(['b']);
+  });
+  it('handles none at all', () => {
+    expect(partitionKeys([])).toEqual({ active: [], revoked: [] });
   });
 });

@@ -343,7 +343,7 @@ export function ActivityLog() {
             <Menu.Content align="end" sideOffset={6} className={MENU.panel}>
               <Menu.Label className={`${MENU.label} text-caption text-text-3`}>
                 Covers: {exportRangeLabel(from, to)}
-                <span className="block">Change the dates beside this button first.</span>
+                <span className="block">Uses the From and To dates.</span>
               </Menu.Label>
               <Menu.Item className={MENU.item} disabled={exporting !== null} onSelect={() => void onExport('stage')}>
                 <Download aria-hidden strokeWidth={1.5} />

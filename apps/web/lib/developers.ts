@@ -40,6 +40,14 @@ export interface ApiKey {
   createdAt: string;
 }
 
+/** Keys still working, and the revoked ones kept out of the way (newest first within each). */
+export function partitionKeys(keys: readonly ApiKey[]): { active: ApiKey[]; revoked: ApiKey[] } {
+  return {
+    active: keys.filter((k) => !k.revokedAt),
+    revoked: keys.filter((k) => k.revokedAt),
+  };
+}
+
 export const listApiKeys = () => call<{ keys: ApiKey[] }>('/backend/organization/api-keys');
 
 /** The raw key is in this answer only. */

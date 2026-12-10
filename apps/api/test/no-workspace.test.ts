@@ -179,3 +179,41 @@ describe('GET /auth/me lostAccess', () => {
     expect((await meOf(bystander)).lostAccess).toBeNull();
   });
 });
+
+describe('POST /auth/resend-verification', () => {
+  it('emails the person a link, the link verifies them, and their waiting invitation then shows', async () => {
+    const owner = await ownerWithOrg('Verify Freight');
+    const person = await registerUser(api, 'nw-verify');
+    await inviteAndCaptureToken(api, owner, person.email, 'viewer');
+    expect((await meOf(person)).user.emailVerified).toBe(false);
+    expect(await invitesOf(person)).toEqual([]);
+
+    const before = api.outbox.length;
+    const res = await post(person, '/auth/resend-verification');
+    expect(res.statusCode).toBe(201);
+    expect(JSON.parse(res.body)).toEqual({ sent: true, alreadyVerified: false });
+    const mail = api.outbox.slice(before).find((m) => m.to === person.email && /confirm/i.test(m.subject));
+    expect(mail).toBeDefined();
+    const token = /verify-email\?token=([^&\s"]+)/.exec(mail!.text)?.[1];
+    expect(token).toBeTruthy();
+
+    // Opening the link (the web address proxies /api/auth to the API) verifies the email.
+    const verify = await api.request({ method: 'GET', url: `/api/auth/verify-email?token=${token}` });
+    expect([200, 302]).toContain(verify.statusCode);
+    expect((await meOf(person)).user.emailVerified).toBe(true);
+    expect(await invitesOf(person)).toHaveLength(1);
+
+    // Already verified: nothing is sent.
+    const again = await post(person, '/auth/resend-verification');
+    expect(JSON.parse(again.body)).toEqual({ sent: false, alreadyVerified: true });
+  });
+
+  it('is limited to three every ten minutes per person, and needs a session', async () => {
+    const person = await registerUser(api, 'nw-limited');
+    const codes: number[] = [];
+    for (let i = 0; i < 5; i += 1) codes.push((await post(person, '/auth/resend-verification')).statusCode);
+    expect(codes.slice(0, 3)).toEqual([201, 201, 201]);
+    expect(codes.slice(3)).toEqual([429, 429]);
+    expect((await api.request({ method: 'POST', url: '/auth/resend-verification', payload: {} })).statusCode).toBe(401);
+  });
+});

@@ -222,11 +222,6 @@ export const switchOrganization = (organizationId: string) =>
     body: JSON.stringify({ organizationId }),
   });
 
-export const createOrganization = (name: string) =>
-  call<{ id: string; slug: string }>('/backend/organizations', {
-    method: 'POST',
-    body: JSON.stringify({ name }),
-  });
 
 /** PATCH /organization: rename the active workspace (organization.update). */
 export const updateOrganization = (input: { name: string }) =>
@@ -589,25 +584,6 @@ export const reindexKnowledgeDocument = (id: string) =>
     body: '{}',
   });
 
-export interface AgentKnowledgeSource {
-  id: string;
-  name: string;
-  readyDocs: number;
-  pendingDocs: number;
-  failedDocs: number;
-}
-
-export const listAgentKnowledge = (agentId: string) =>
-  call<{ sources: AgentKnowledgeSource[] }>(
-    `/backend/agents/${agentId}/knowledge`,
-  );
-export const attachAgentKnowledge = (agentId: string, sourceId: string) =>
-  call(`/backend/agents/${agentId}/knowledge`, {
-    method: 'POST',
-    body: JSON.stringify({ sourceId }),
-  });
-export const detachAgentKnowledge = (agentId: string, sourceId: string) =>
-  call(`/backend/agents/${agentId}/knowledge/${sourceId}`, { method: 'DELETE' });
 
 // --- Tools and intelligence (Phase 4) ---------------------------------------
 
@@ -627,16 +603,6 @@ export interface Tool {
 }
 
 export const listTools = () => call<{ tools: Tool[] }>('/backend/tools');
-export const installBuiltInTools = () =>
-  call<{ tools: Tool[] }>('/backend/tools/install-builtins', {
-    method: 'POST',
-    body: '{}',
-  });
-export const setToolEnabled = (toolId: string, enabled: boolean) =>
-  call(`/backend/tools/${toolId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ enabled }),
-  });
 
 export const listAgentTools = (agentId: string) =>
   call<{ tools: Tool[] }>(`/backend/agents/${agentId}/tools`);
@@ -649,17 +615,6 @@ export const revokeAgentTool = (agentId: string, toolId: string) =>
   call(`/backend/agents/${agentId}/tools/${toolId}`, { method: 'DELETE' });
 
 // --- Voice sessions (browser demo + outbound phone) -------------------------
-
-export interface VoiceDeployment {
-  id: string;
-  agentVersionId: string;
-  provider: string;
-  environment: string;
-  externalAgentId: string;
-  llmModel: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface TranscriptTurn {
   role: 'agent' | 'user';
@@ -696,15 +651,6 @@ export interface VoiceSession {
   failureReason?: string | null;
 }
 
-/** Provision / re-sync the voice provider agent for the current published version. */
-export const provisionVoiceDeployment = (
-  agentId: string,
-  input: { voiceId?: string } = {},
-) =>
-  call<{ deployment: VoiceDeployment }>(
-    `/backend/agents/${agentId}/voice-deployments`,
-    { method: 'POST', body: JSON.stringify(input) },
-  );
 
 /**
  * Start a test voice session.
@@ -848,8 +794,6 @@ export interface CallFit {
 
 export type FitTotals = Record<FitLane, number>;
 
-export const getJobRequirements = (jobId: string) =>
-  call<{ requirements: JobRequirements | null }>(`/backend/jobs/${jobId}/requirements`);
 
 export const saveJobRequirements = (jobId: string, requirements: JobRequirements | null) =>
   call<{ requirements: JobRequirements | null }>(`/backend/jobs/${jobId}/requirements`, {
@@ -1213,27 +1157,7 @@ export const confirmCandidateImport = (
     body: JSON.stringify({ rows }),
   });
 
-export const assignCandidateToJob = (_jobId: string, _candidateId: string) =>
-  Promise.reject(
-    new ApiClientError(422, {
-      code: 'validation_failed',
-      message:
-        'Assigning from a directory is no longer supported. Add the candidate under this job.',
-    }),
-  );
 
-export const updateJobCandidateStatus = (
-  jobId: string,
-  candidateId: string,
-  status: CandidateStage,
-) =>
-  call<{ updated: true; previous: string; status: string }>(
-    `/backend/jobs/${jobId}/candidates/${candidateId}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    },
-  );
 
 export const bulkUpdateJobCandidateStatus = (
   jobId: string,
@@ -1283,16 +1207,6 @@ export const getJobCandidateResults = (jobId: string, candidateId: string) =>
     `/backend/jobs/${jobId}/candidates/${candidateId}/results`,
   );
 
-/** Ask about a candidate's screens using stored call facts only. */
-export const askJobCandidateReview = (
-  jobId: string,
-  candidateId: string,
-  input: { message: string; voiceSessionId?: string },
-) =>
-  call<{ reply: string; voiceSessionId: string | null }>(
-    `/backend/jobs/${jobId}/candidates/${candidateId}/review-chat`,
-    { method: 'POST', body: JSON.stringify(input) },
-  );
 
 export type ReviewChatStreamEvent =
   | { type: 'meta'; voiceSessionId: string }
@@ -1424,14 +1338,6 @@ export const listAuditEvents = (opts?: {
   );
 };
 
-export const recordAuditExport = (input: {
-  kind: 'all' | 'stage';
-  count: number;
-}) =>
-  call<{ recorded: true }>('/backend/audit/exports', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
 
 /** POST body for server-streamed CSV download (up to ~100k rows). */
 export async function downloadAuditExportCsv(opts: {
@@ -1460,23 +1366,7 @@ export async function downloadAuditExportCsv(opts: {
   return { blob, truncated, count };
 }
 
-/** @deprecated Prefer downloadAuditExportCsv (POST). */
-export function auditExportCsvUrl(opts: {
-  kind: 'all' | 'stage';
-  from?: string;
-  to?: string;
-}): string {
-  const params = new URLSearchParams();
-  params.set('kind', opts.kind);
-  if (opts.from) params.set('from', opts.from);
-  if (opts.to) params.set('to', opts.to);
-  return `/backend/audit/export.csv?${params.toString()}`;
-}
 
-export const listCandidates = (jobId: string) =>
-  call<{ candidates: Candidate[] }>(
-    `/backend/candidates?jobId=${encodeURIComponent(jobId)}`,
-  );
 
 export const getCandidate = (id: string) =>
   call<Candidate>(`/backend/candidates/${id}`);
@@ -1517,10 +1407,4 @@ export const updateCandidate = (
     body: JSON.stringify(input),
   });
 
-export const deleteCandidate = (id: string) =>
-  call<{ deleted: boolean }>(`/backend/candidates/${id}`, { method: 'DELETE' });
 
-export const exportCandidate = (id: string) =>
-  call<{ exportedAt: string; candidate: Candidate }>(
-    `/backend/candidates/${id}/export`,
-  );

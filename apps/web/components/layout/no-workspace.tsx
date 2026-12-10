@@ -9,12 +9,16 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { ApiClientError } from '@/lib/errors';
+import { meQueryKey } from '@/lib/use-me';
 import {
   acceptMyInvitation,
   createOrganization,
   formatApiError,
+  me as fetchMe,
   myInvitations,
   myOrganizations,
+  resendVerification,
   signOut,
   switchOrganization,
   type Me,
@@ -28,9 +32,23 @@ import { expiresPhrase, noWorkspaceCopy } from './no-workspace-copy';
 /** A full page load drops everything cached for the old session or workspace. */
 const openApp = () => window.location.assign('/jobs');
 
-export function NoWorkspace({ profile }: { profile: Me }) {
+export function NoWorkspace({ profile: loaded }: { profile: Me }) {
+  const [sentLink, setSentLink] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Fresh while waiting for the confirmation link to be opened (in this tab or another), and when coming back to the tab.
+  const fresh = useQuery({
+    queryKey: meQueryKey,
+    queryFn: fetchMe,
+    initialData: loaded,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (sentLink && query.state.data?.user.emailVerified === false ? 4000 : false),
+  });
+  const profile = fresh.data ?? loaded;
+  const verified = profile.user.emailVerified;
   const copy = noWorkspaceCopy(profile.lostAccess);
-  const invites = useQuery({ queryKey: ['no-workspace', 'invitations'], queryFn: myInvitations, retry: false });
+  // Invitations only show for a confirmed email, so they are asked for again once it is.
+  const invites = useQuery({ queryKey: ['no-workspace', 'invitations', verified], queryFn: myInvitations, retry: false });
   const orgs = useQuery({ queryKey: ['no-workspace', 'organizations'], queryFn: myOrganizations, retry: false });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -39,6 +57,23 @@ export function NoWorkspace({ profile }: { profile: Me }) {
 
   const invitations = invites.data?.invitations ?? [];
   const workspaces = orgs.data?.organizations ?? [];
+
+  async function sendLink() {
+    setSending(true);
+    setError(null);
+    try {
+      await resendVerification();
+      setSentLink(true);
+    } catch (e) {
+      setError(
+        e instanceof ApiClientError && e.status === 429
+          ? 'You’ve asked for a few links already. Wait a few minutes, then try again.'
+          : formatApiError(e, 'We couldn’t send the link. Try again.'),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function join(id: string) {
     setBusyId(id);
@@ -110,6 +145,29 @@ export function NoWorkspace({ profile }: { profile: Me }) {
               <Alert kind="error" className="mt-5">
                 {error}
               </Alert>
+            ) : null}
+
+            {!verified ? (
+              <section aria-labelledby="nw-verify" className="mt-7 rounded-card border border-border bg-subtle p-4">
+                <h2 id="nw-verify" className="m-0 text-body font-medium text-text">
+                  Confirm your email to see invitations
+                </h2>
+                <p className="mb-0 mt-1 text-meta text-text-2" aria-live="polite">
+                  {sentLink
+                    ? `We sent a link to ${profile.user.email}. Open it and this page updates by itself.`
+                    : `Invitations sent to ${profile.user.email} show up here once you’ve confirmed it’s yours.`}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3"
+                  loading={sending}
+                  disabled={sending}
+                  onClick={() => void sendLink()}
+                >
+                  {sentLink ? 'Send the link again' : 'Send me a confirmation link'}
+                </Button>
+              </section>
             ) : null}
 
             {invitations.length > 0 ? (
@@ -203,7 +261,7 @@ export function NoWorkspace({ profile }: { profile: Me }) {
               </form>
             </section>
 
-            {invitations.length === 0 && !invites.isPending ? (
+            {verified && invitations.length === 0 && !invites.isPending ? (
               <p className="mb-0 mt-6 text-meta text-text-3">Invited by email? Open the link in your invitation to join.</p>
             ) : null}
           </div>

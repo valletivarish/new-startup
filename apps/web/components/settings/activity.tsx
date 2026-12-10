@@ -7,7 +7,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Download, History } from 'lucide-react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { ChevronDown, Download, History } from 'lucide-react';
 import { downloadAuditExportCsv, listAuditEvents, type AuditEventRow } from '@/lib/api';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { formatWhen } from '@/lib/format';
@@ -23,6 +24,8 @@ import { SkeletonRows, useHeldLoading } from '@/components/ui/skeleton';
 import { ListRow, ListRows } from '@/components/ui/strip';
 import { accessName } from './access';
 import { groupRepeats } from './activity-group';
+import { exportFileName, exportRangeLabel } from './activity-export';
+import { MENU } from '@/components/layout/app-shell/parts';
 import { SectionHead } from './sections';
 
 type AuditFilter = 'all' | 'stage' | 'access';
@@ -220,7 +223,7 @@ export function ActivityLog() {
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objectUrl;
-      a.download = `${kind === 'stage' ? 'stage-moves' : 'activity-log'}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = exportFileName(kind, from, to, new Date().toISOString().slice(0, 10));
       a.click();
       URL.revokeObjectURL(objectUrl);
       if (truncated) {
@@ -316,19 +319,7 @@ export function ActivityLog() {
       <SectionHead
         id="activity"
         title="Activity"
-        description="What changed in this workspace and who did it. Download a copy when you need a record."
-        actions={
-          <>
-            <Button variant="secondary" loading={exporting === 'stage'} disabled={exporting !== null} onClick={() => void onExport('stage')}>
-              <Download aria-hidden strokeWidth={1.5} />
-              Stage moves
-            </Button>
-            <Button variant="secondary" loading={exporting === 'all'} disabled={exporting !== null} onClick={() => void onExport('all')}>
-              <Download aria-hidden strokeWidth={1.5} />
-              Full log
-            </Button>
-          </>
-        }
+        description="What changed in this workspace and who did it. Use Download to save a copy for your records."
       />
       <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-4">
         <Segmented label="Show" options={FILTERS} value={filter} onValueChange={setFilter} className="max-sm:w-full" />
@@ -340,6 +331,31 @@ export function ActivityLog() {
             <Input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
           </Field>
         </div>
+        <Menu.Root>
+          <Menu.Trigger asChild>
+            <Button variant="secondary" loading={exporting !== null} className="sm:ml-auto max-sm:w-full">
+              <Download aria-hidden strokeWidth={1.5} />
+              Download
+              <ChevronDown aria-hidden strokeWidth={1.5} />
+            </Button>
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content align="end" sideOffset={6} className={MENU.panel}>
+              <Menu.Label className={`${MENU.label} text-caption text-text-3`}>
+                Covers: {exportRangeLabel(from, to)}
+                <span className="block">Uses the From and To dates.</span>
+              </Menu.Label>
+              <Menu.Item className={MENU.item} disabled={exporting !== null} onSelect={() => void onExport('stage')}>
+                <Download aria-hidden strokeWidth={1.5} />
+                Stage moves (CSV)
+              </Menu.Item>
+              <Menu.Item className={MENU.item} disabled={exporting !== null} onSelect={() => void onExport('all')}>
+                <Download aria-hidden strokeWidth={1.5} />
+                Everything in the log (CSV)
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
       </div>
       {body}
       {cursor && visible.length > 0 ? (

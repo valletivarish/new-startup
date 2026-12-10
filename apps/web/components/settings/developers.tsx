@@ -27,6 +27,7 @@ import {
   listDeliveries,
   listWebhooks,
   monthLabel,
+  partitionKeys,
   recentMonths,
   resendDelivery,
   revokeApiKey,
@@ -141,8 +142,10 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showRevoked, setShowRevoked] = useState(false);
   const rows = keys.data?.keys ?? [];
-  const active = rows.filter((k) => !k.revokedAt);
+  const { active, revoked } = partitionKeys(rows);
+  const listed = showRevoked ? [...active, ...revoked] : active;
 
   async function revoke() {
     if (!revoking) return;
@@ -178,13 +181,21 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
       />
       {!keys.data ? (
         <LoadState query={keys} what="your API keys" />
-      ) : rows.length === 0 ? (
+      ) : listed.length === 0 ? (
         <EmptyState
             headingLevel={3}
             className="rounded-card border border-border bg-canvas"
           icon={<KeyRound aria-hidden strokeWidth={1.5} />}
-          title="No API keys yet"
-          description={canCreate ? 'Create a test key to try the API without placing real calls.' : 'Ask an administrator to create one.'}
+          title={revoked.length > 0 ? 'No working API keys' : 'No API keys yet'}
+          description={
+            revoked.length > 0
+              ? canCreate
+                ? 'Every key was revoked. Create a new one to connect your software again.'
+                : 'Every key was revoked. Ask an administrator to create a new one.'
+              : canCreate
+                ? 'Create a test key to try the API without placing real calls.'
+                : 'Ask an administrator to create one.'
+          }
         />
       ) : (
         <ListRows
@@ -200,7 +211,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
             </>
           }
         >
-          {rows.map((k) => (
+          {listed.map((k) => (
             <ListRow key={k.id}>
               <ListRowPrimary
                 title={k.name}
@@ -240,6 +251,17 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
           ))}
         </ListRows>
       )}
+      {revoked.length > 0 ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          className="mt-2"
+          aria-expanded={showRevoked}
+          onClick={() => setShowRevoked((v) => !v)}
+        >
+          {showRevoked ? `Hide revoked (${revoked.length})` : `Show revoked (${revoked.length})`}
+        </Button>
+      ) : null}
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>

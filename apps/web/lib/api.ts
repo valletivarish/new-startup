@@ -209,6 +209,9 @@ export interface PendingInvitation {
   invitedByName: string;
   expiresAt: string;
 }
+/** Emails the signed-in person a fresh link to confirm their own address (3 every 10 minutes). */
+export const resendVerification = () =>
+  call<{ sent: boolean; alreadyVerified: boolean }>('/backend/auth/resend-verification', { method: 'POST', body: '{}' });
 export const myInvitations = () => call<{ invitations: PendingInvitation[] }>('/backend/auth/my-invitations');
 export const acceptMyInvitation = (id: string) =>
   call<{ organizationId: string }>(`/backend/auth/my-invitations/${encodeURIComponent(id)}/accept`, {

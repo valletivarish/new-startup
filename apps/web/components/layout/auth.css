@@ -1,7 +1,7 @@
 /*
   Sign in, create account, reset and invite in the home page's colours (components/landing/landing.css).
   Scoped to .auth: it re-points the app tokens (globals.css) so the shared Field, Input, Button and
-  Alert draw dark, and adds the footer's haze, grain and wordmark.
+  Alert draw dark, and adds the footer’s haze and grain.
 */
 .auth {
   --canvas: #1d1a17;
@@ -134,23 +134,6 @@ html:has(.auth) {
   line-height: 1.04;
   letter-spacing: -0.04em;
   text-wrap: balance;
-}
-
-/* A huge, quiet wordmark cut off by the bottom edge, like the home page footer's. */
-.auth .auth-word {
-  display: flex;
-  justify-content: center;
-  height: 0.62em;
-  margin-top: 8px;
-  overflow: hidden;
-  font-size: clamp(6rem, 1rem + 16vw, 16rem);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 0.8;
-  text-align: center;
-  white-space: nowrap;
-  color: rgb(244 239 230 / 0.06);
-  user-select: none;
 }
 
 @media (hover: hover) and (pointer: fine) {

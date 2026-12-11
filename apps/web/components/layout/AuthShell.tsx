@@ -19,7 +19,7 @@ const generalSans = localFont({
 
 /*
   Auth pages (sign in, create account, reset, invite) in the home page's world: night ground,
-  cream ink, hairlines, one violet, and the footer's haze, grain and faded wordmark. auth.css
+  cream ink, hairlines, one violet, and the footer’s haze and grain. auth.css
   re-points the app tokens under .auth, so the shared fields, buttons and alerts follow.
 */
 export function AuthShell({ children }: { children: ReactNode }) {
@@ -50,9 +50,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
             </p>
           </aside>
         </div>
-      </div>
-      <div aria-hidden className="auth-word">
-        {BRAND.name}
       </div>
     </div>
   );

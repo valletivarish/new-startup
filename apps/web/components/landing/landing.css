@@ -33,7 +33,7 @@
   display: none !important;
 }
 .lp :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid #8b6bff;
   outline-offset: 3px;
 }
 
@@ -58,7 +58,44 @@
   background: var(--paper);
 }
 .lp .sec.dk {
+  position: relative;
+  overflow: hidden;
   background: var(--inkbg);
+  --pad: 120px;
+}
+/* The footer's air on every dark section: a low violet haze and a little grain. */
+.lp .sec.dk::before,
+.lp .sec.dk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.lp .sec.dk::before {
+  background: radial-gradient(46% 60% at 82% 108%, rgb(107 59 255 / 0.16), transparent 72%);
+}
+.lp .sec.dk::after {
+  opacity: 0.045;
+  background: url('/images/site/grain.png') 0 0 / 160px;
+}
+.lp .sec.dk > * {
+  position: relative;
+  z-index: 1;
+}
+/* A huge, quiet word cut off by the section's bottom edge, like the footer's wordmark. */
+.lp .ghost {
+  height: 0.62em;
+  margin: 72px 0 calc(-1 * var(--pad));
+  overflow: hidden;
+  font-size: clamp(6rem, 1rem + 16vw, 16rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  text-align: center;
+  white-space: nowrap;
+  color: rgb(244 239 230 / 0.06);
+  user-select: none;
 }
 
 .lp .wrap {
@@ -125,8 +162,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    transform 140ms var(--ease-out),
-    background-color 150ms ease;
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
 }
 .lp .btn:active {
   transform: scale(0.97);
@@ -153,9 +192,21 @@
 @media (hover: hover) and (pointer: fine) {
   .lp .btn.p:hover {
     background: var(--violet2);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -12px rgb(107 59 255 / 0.7);
   }
   .lp .btn.s:hover {
-    background: var(--bg2);
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .lp .btn.s:hover .muted {
+    color: inherit;
+    opacity: 0.6;
+  }
+  .lp .btn:active,
+  .lp .btn.p:active {
+    transform: scale(0.97);
   }
 }
 .lp .skip {
@@ -164,6 +215,11 @@
   top: 12px;
   z-index: 60;
   transform: translateY(-200%);
+}
+.lp .btn.p.skip:not(:focus) {
+  /* stays out of sight even under the buttons' hover lift */
+  transform: translateY(-200%);
+  box-shadow: none;
 }
 .lp .skip:focus {
   transform: none;
@@ -200,6 +256,12 @@
 }
 .lp .logo svg {
   flex-shrink: 0;
+}
+.lp .nav ul a,
+.lp .nav .in {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
 }
 .lp .nav ul {
   display: flex;
@@ -360,7 +422,15 @@
   background: var(--paper);
   color: var(--inkbg);
   cursor: pointer;
-  transition: transform 140ms var(--ease-out);
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .pb:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 6px rgb(139 107 255 / 0.28);
+  }
 }
 .lp .pb:active {
   transform: scale(0.94);
@@ -523,7 +593,7 @@
 }
 .lp .prods li {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 300px;
   align-items: center;
   gap: 24px;
   min-height: 112px;
@@ -543,6 +613,7 @@
 .lp .prods .end {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 16px;
 }
 .lp .prods .soon b,
@@ -556,6 +627,7 @@
     min-height: 0;
   }
   .lp .prods .end {
+    justify-content: flex-start;
     margin-top: 6px;
   }
 }
@@ -683,6 +755,9 @@
   margin: 0;
   color: var(--ink2);
 }
+.lp .answers dd.at {
+  color: inherit;
+}
 .lp .after2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -748,8 +823,10 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
-    transform 140ms var(--ease-out),
-    background-color 150ms ease;
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
 }
 .lp .tc:active {
   transform: scale(0.96);
@@ -760,7 +837,9 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .lp .tc:hover {
-    background: var(--bg2);
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
 }
 
@@ -1016,13 +1095,44 @@
   margin-top: 28px;
   padding: 0;
   border: 0;
-  background: none;
   font-size: 1.125rem;
   font-weight: 500;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 6px;
+  line-height: 2.5;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 78% / 100% 1.5px no-repeat;
   cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* the underline runs out to the right and draws back in from the left */
+  .lp .faqgrid .link:hover {
+    animation: lp-wipe 560ms var(--ease-out);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .faqgrid .link {
+    transition: color 180ms ease;
+  }
+  .lp .faqgrid .link:hover {
+    color: #b39dff;
+  }
+}
+@keyframes lp-wipe {
+  0% {
+    background-position: 100% 78%;
+    background-size: 100% 1.5px;
+  }
+  45% {
+    background-position: 100% 78%;
+    background-size: 0% 1.5px;
+  }
+  46% {
+    background-position: 0 78%;
+    background-size: 0% 1.5px;
+  }
+  100% {
+    background-position: 0 78%;
+    background-size: 100% 1.5px;
+  }
 }
 .lp .faq details {
   border-bottom: 1px solid var(--line);
@@ -1116,7 +1226,7 @@
 .lp .foot li > a,
 .lp .foot li > button {
   display: block;
-  padding: 4px 0;
+  padding: 8px 0;
   border: 0;
   background: none;
   font-size: 0.9375rem;
@@ -1308,6 +1418,9 @@
   .lp .sec {
     padding: 88px 0;
   }
+  .lp .sec.dk {
+    --pad: 88px;
+  }
   .lp .cols5 {
     grid-template-columns: 1fr 1fr;
     column-gap: 0;
@@ -1347,7 +1460,7 @@
   .lp .answers > div {
     grid-template-columns: 1fr auto;
   }
-  .lp .answers dd {
+  .lp .answers dd:not(.at) {
     grid-column: 1 / -1;
     grid-row: 2;
   }

@@ -7,7 +7,7 @@ import { publicPage } from '../lib/seo';
 
 const TITLE = `${WORDMARK} | AI screening calls to your job applicants`;
 const DESCRIPTION =
-  'Add a job, your must-ask questions and your requirements. HRVoice phones each candidate between 9 am and 8 pm IST and asks your questions in your order. You get the recording, the transcript and each candidate marked Meets all, Needs a look or Doesn’t meet.';
+  'HRVoice phones your job applicants, asks your must-ask questions and sends you each recording, the transcript and who meets your requirements.';
 
 export const metadata: Metadata = publicPage({
   path: '/',

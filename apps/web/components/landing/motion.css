@@ -79,8 +79,11 @@
   mask: radial-gradient(64% 92% at 50% 100%, #000 25%, transparent 74%);
 }
 .lp .hero-bg .grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0.05;
-  background: url('/images/site/grain.png') 0 0 / 160px;
 }
 .lp .silk {
   position: absolute;
@@ -329,6 +332,8 @@ html.lp-show-loader .lp-intro:not(.is-done) {
   overflow: visible;
   pointer-events: none;
   mix-blend-mode: difference;
+  /* the line thins out into the close instead of stopping mid-air */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 280px), transparent);
 }
 .lp .thread path {
   fill: none;

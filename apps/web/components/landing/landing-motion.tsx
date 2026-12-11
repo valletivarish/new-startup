@@ -1,10 +1,10 @@
 'use client';
 
+import type Gsap from 'gsap';
 import { useEffect } from 'react';
-import gsap from 'gsap';
-import { runIntro } from './motion/intro';
-import { initPageMotion } from './motion/page';
-import { createRibbon } from './motion/ribbon';
+import type { runIntro as RunIntro } from './motion/intro';
+import type { initPageMotion as InitPageMotion } from './motion/page';
+import type { createRibbon as CreateRibbon } from './motion/ribbon';
 
 /**
  * Runs the landing page's motion, ported from the emailed page: the first-visit intro, the hero's silk
@@ -13,6 +13,29 @@ import { createRibbon } from './motion/ribbon';
  */
 export function LandingMotion() {
   useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let gone = false;
+    // the motion code loads after the page, so the first paint and the buttons don't wait for it
+    void Promise.all([
+      import('gsap'),
+      import('./motion/intro'),
+      import('./motion/page'),
+      import('./motion/ribbon'),
+    ]).then(([{ default: gsap }, { runIntro }, { initPageMotion }, { createRibbon }]) => {
+      if (!gone) dispose = start(gsap, runIntro, initPageMotion, createRibbon);
+    });
+    return () => {
+      gone = true;
+      dispose?.();
+    };
+  }, []);
+  return null;
+}
+
+type Mods = [typeof Gsap, typeof RunIntro, typeof InitPageMotion, typeof CreateRibbon];
+
+function start(...[gsap, runIntro, initPageMotion, createRibbon]: Mods): (() => void) | undefined {
+  {
     const html = document.documentElement;
     const root = document.querySelector<HTMLElement>('.lp');
     const hero = root?.querySelector<HTMLElement>('[data-hero]');
@@ -22,6 +45,7 @@ export function LandingMotion() {
     const audio = root?.querySelector<HTMLAudioElement>('audio');
     if (!root || !hero || !canvas || !stage || !h1) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    paintGrain(root.querySelector<HTMLCanvasElement>('[data-grain]'));
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const cleanups: (() => void)[] = [];
 
@@ -81,6 +105,8 @@ export function LandingMotion() {
           m.style.transform = `scaleY(${v.toFixed(3)})`;
         }),
     });
+    // reduced motion: the ribbon is a still poster; set before the hero's observer can start its loop
+    ribbon.S.frozen = reduce;
     cleanups.push(() => ribbon.destroy());
     cleanups.push(initPageMotion(root, reduce));
 
@@ -155,6 +181,28 @@ export function LandingMotion() {
       html.classList.remove('lp-pre', 'lp-show-loader');
       void actx?.close();
     };
-  }, []);
-  return null;
+  }
+}
+
+/** The hero's film grain, drawn rather than loaded, so the largest paint is the headline, not a texture. */
+function paintGrain(c: HTMLCanvasElement | null) {
+  const ctx = c?.getContext('2d');
+  if (!c || !ctx) return;
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 160;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return;
+  const img = tctx.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  tctx.putImageData(img, 0, 0);
+  c.width = c.clientWidth;
+  c.height = c.clientHeight;
+  const pattern = ctx.createPattern(tile, 'repeat');
+  if (!pattern) return;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, c.width, c.height);
 }

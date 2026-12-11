@@ -37,6 +37,8 @@ export interface RibbonState {
   amp: number;
   visible: boolean;
   running: boolean;
+  /** Reduced motion: drawn once, never animated. */
+  frozen: boolean;
   pulse: number;
   band: [number, number];
   reach: number;
@@ -78,6 +80,7 @@ export function createRibbon(opts: {
     amp: 0,
     visible: true,
     running: false,
+    frozen: false,
     pulse: 0,
     band: [0, 0],
     reach: 1,
@@ -356,7 +359,7 @@ export function createRibbon(opts: {
     requestAnimationFrame(frame);
   }
   function start() {
-    if (S.running || !S.visible || document.hidden) return;
+    if (S.frozen || S.running || !S.visible || document.hidden) return;
     S.running = true;
     last = performance.now();
     requestAnimationFrame(frame);

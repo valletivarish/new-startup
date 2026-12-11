@@ -483,6 +483,14 @@ export function SiteChat() {
     observer.observe(band);
     return () => observer.disconnect();
   }, []);
+  // Past the first screen, the phone launcher shrinks to the mascot alone, so it covers less of the page.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > window.innerHeight * 0.6);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => {
     const show = (e: Event) => {
       setTab((e as CustomEvent<{ tab?: HelperTab }>).detail?.tab ?? 'bot');
@@ -742,9 +750,10 @@ export function SiteChat() {
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}
         className={cn(
-          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(23_20_18/0.86)] pl-2.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
+          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(23_20_18/0.86)] pl-2.5 pr-4 text-[#f4efe6] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-white/30 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
           open && 'max-sm:hidden',
           aside && !open && 'invisible translate-y-4 opacity-0',
+          compact && !open && 'max-sm:pr-2.5',
         )}
       >
         {/* Listening pose while hands-free is on: the microphone is live. */}
@@ -757,6 +766,10 @@ export function SiteChat() {
         <span className="hidden text-[0.9375rem] font-medium sm:inline">
           {open ? 'Close chat' : listening ? `Say “${WAKE_PHRASE}”` : 'Ask anything'}
         </span>
+        {/* On a phone a short label still says what the button does. */}
+        <span className={cn('pr-1 text-[0.9375rem] font-medium sm:hidden', compact && 'hidden')} aria-hidden>
+          Ask
+        </span>
         <span className="sr-only sm:hidden">{open ? 'Close chat' : 'Ask anything'}</span>
       </button>
 
@@ -768,7 +781,7 @@ export function SiteChat() {
           aria-modal="false"
           aria-labelledby={titleId}
           onKeyDown={(e) => e.key === 'Escape' && close()}
-          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(23_20_18/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
+          className="site-chat-panel fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(23_20_18/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
         >
           <div className="flex items-center gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
             {tab === 'bot' ? (

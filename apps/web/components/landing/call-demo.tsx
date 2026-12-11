@@ -157,7 +157,7 @@ export function CallDemo() {
   useEffect(() => {
     document.querySelectorAll<HTMLElement>('.hero [data-hero-play]').forEach((b) => {
       b.classList.toggle('is-playing', playing);
-      b.setAttribute('aria-label', playing ? 'Pause the sample call' : 'Play the sample call, 83 seconds');
+      b.setAttribute('aria-pressed', String(playing));
       const t = b.querySelector('.muted');
       if (t) t.textContent = heard ? clock(second) : clock(DURATION);
     });

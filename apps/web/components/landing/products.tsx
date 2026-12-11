@@ -41,6 +41,9 @@ export function Products() {
           ))}
         </ul>
       </div>
+      <div className="ghost" aria-hidden>
+        Voice
+      </div>
     </section>
   );
 }

@@ -139,7 +139,7 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
             countUp();
           }
         }),
-      { rootMargin: '0px 0px -12% 0px' },
+      { rootMargin: '0px', threshold: 0 },
     );
     [...$$('[data-words]'), ...pops].forEach((el) => io.observe(el));
     cleanups.push(() => io.disconnect());

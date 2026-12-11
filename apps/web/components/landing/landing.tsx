@@ -184,7 +184,7 @@ export function Landing() {
             <i className="glow" />
             <i className="haze" />
             <i className="beams" />
-            <i className="grain" />
+            <canvas className="grain" data-grain />
           </div>
           <canvas className="silk" aria-hidden data-silk />
           <div className="wrap copy">
@@ -275,7 +275,9 @@ export function Landing() {
                       <div key={a.q}>
                         <dt>{a.q}</dt>
                         <dd>{a.a}</dd>
-                        <TimeButton at={a.at} label={a.hear} />
+                        <dd className="at">
+                          <TimeButton at={a.at} label={a.hear} />
+                        </dd>
                       </div>
                     ))}
                   </dl>
@@ -325,9 +327,8 @@ export function Landing() {
                     <span>per completed call</span>
                   </div>
                   <p>
-                    Plus 18% GST. A call is completed when the candidate answered and talked with HRVoice. Calls that
-                    don’t connect cost nothing, and neither do test calls in your browser. No fee per user and no
-                    monthly minimum.
+                    Plus 18% GST. You pay only when a candidate picks up and talks to HRVoice. Missed calls and test
+                    calls in your browser are free, and there’s no fee per user or monthly minimum.
                   </p>
                   <ul className="incl">
                     {[

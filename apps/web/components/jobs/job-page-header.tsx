@@ -61,7 +61,7 @@ export function JobPageHeader({
                 href="/settings/calling"
                 className="font-medium text-text underline underline-offset-4 hover:decoration-2"
               >
-                Set up your calling number
+                See your calling number
               </Link>
             </p>
           ) : null}

@@ -3,15 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Check,
-  ChevronRight,
-  CircleCheck,
-  PhoneCall,
-  UsersRound,
-} from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, Check, ChevronRight, CircleCheck, PhoneCall, UsersRound } from 'lucide-react';
 import { ensureOrganization, myOrganizations, switchOrganization } from '@/lib/api';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
@@ -90,21 +82,17 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
       done: snapshot.candidates === null ? null : snapshot.candidates > 0,
       action: `Add ${contacts}`,
       href: snapshot.firstJobId ? `/jobs/${toPublicId(snapshot.firstJobId)}/people` : '/jobs',
-      blocked: !can('candidates.create')
-        ? askAdmin
-        : snapshot.jobs === 0
-          ? `Create a ${job} first.`
-          : undefined,
+      blocked: !can('candidates.create') ? askAdmin : snapshot.jobs === 0 ? `Create a ${job} first.` : undefined,
     },
   ];
   if (canCall) {
     steps.push({
       title: 'Connect your calling number',
-      detail: 'Needed for phone calls. Until then, you can try a screen in the browser from any job.',
+      detail: 'Needed for phone calls. Until then, you can try a test call in your browser from any job.',
       icon: <PhoneCall />,
       // A check that failed or hasn't answered yet isn't shown as done or not done.
       done: telephony.data ? telephony.data.outboundPhone : null,
-      action: 'See calling number',
+      action: 'See your calling number',
       href: '/settings/calling',
     });
   }
@@ -141,12 +129,7 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
               >
                 <StepMarker index={index} done={step.done === true} isNext={isNext} icon={step.icon} />
                 <div className="min-w-0">
-                  <h3
-                    className={cn(
-                      'm-0 text-md font-medium',
-                      step.done === true ? 'text-text-2' : 'text-text',
-                    )}
-                  >
+                  <h3 className={cn('m-0 text-md font-medium', step.done === true ? 'text-text-2' : 'text-text')}>
                     {step.title}
                     {step.done === true ? <span className="sr-only"> (done)</span> : null}
                   </h3>
@@ -156,7 +139,11 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
                   ) : null}
                 </div>
                 {step.done === true ? (
-                  <StatusBadge tone="success" icon={CircleCheck} className="col-start-2 justify-self-start sm:col-start-auto">
+                  <StatusBadge
+                    tone="success"
+                    icon={CircleCheck}
+                    className="col-start-2 justify-self-start sm:col-start-auto"
+                  >
                     Done
                   </StatusBadge>
                 ) : step.blocked ? null : (
@@ -218,7 +205,7 @@ function AgentNote({ contact, job }: { contact: string; job: string }) {
       <div className="flex items-center gap-3">
         <Agent size={56} state="idle" onLight hoverable />
         <h2 id="home-agent-note" className="m-0 text-title font-semibold text-text">
-          Then HRVoice takes the calls
+          Then HRVoice makes the calls
         </h2>
       </div>
       <ol role="list" className="m-0 mt-5 list-none space-y-3 p-0">
@@ -365,8 +352,8 @@ function CreateWorkspace() {
         Create your workspace
       </h2>
       <p className="mb-0 mt-1 text-text-2">
-        Your {labels.workItem.many.toLowerCase()}, {labels.contact.many.toLowerCase()} and calls live in a workspace.
-        If someone invited you, open the link in their email instead.
+        Your {labels.workItem.many.toLowerCase()}, {labels.contact.many.toLowerCase()} and calls live in a workspace. If
+        someone invited you, open the link in their email instead.
       </p>
       <Field
         label="Workspace name"

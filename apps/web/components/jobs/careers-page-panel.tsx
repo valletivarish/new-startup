@@ -65,7 +65,11 @@ export function CareersPagePanel({
       const list = websitesFromText(websites);
       const out = key ? await updateCareersOrigins(jobId, list) : await createCareersKey(jobId, list);
       saved(out.key);
-      toast.success(key ? 'Websites saved. The change works straight away.' : 'Your careers page form is ready. Copy the snippet below.');
+      toast.success(
+        key
+          ? 'Websites saved. The change works straight away.'
+          : 'Your careers page form is ready. Copy the snippet below.',
+      );
     } catch (e) {
       const m = toUserMessage(e, key ? 'save the websites' : 'make the form');
       setError(m.fieldErrors?.find((f) => f.field === 'allowedOrigins')?.message ?? messageText(m));
@@ -92,24 +96,35 @@ export function CareersPagePanel({
   const editable = key ? can('integrations.update') : can('integrations.create');
 
   return (
-    <section id="careers-page" aria-labelledby="careers-page-title" className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6">
+    <section
+      id="careers-page"
+      aria-labelledby="careers-page-title"
+      className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id="careers-page-title" className="m-0 text-section text-text">
           Put this job on your careers page
         </h2>
         {key ? (
           key.mode === 'test' ? (
-            <StatusBadge tone="neutral" icon={FlaskConical}>Test job</StatusBadge>
+            <StatusBadge tone="neutral" icon={FlaskConical}>
+              Test job
+            </StatusBadge>
           ) : (
-            <StatusBadge tone="success" icon={Globe}>On your site</StatusBadge>
+            <StatusBadge tone="success" icon={Globe}>
+              On your site
+            </StatusBadge>
           )
         ) : current.data ? (
-          <StatusBadge tone="neutral" icon={CircleDashed}>Off</StatusBadge>
+          <StatusBadge tone="neutral" icon={CircleDashed}>
+            Off
+          </StatusBadge>
         ) : null}
       </div>
       <p className="mb-0 mt-1 max-w-[65ch] text-text-2">
-        Paste one line into your careers page and applicants can ask for a screening call right there. They give
-        their own consent, and calls go out between 9 am and 8 pm India time. Answers and results stay here; nothing about them is shown on your site.
+        Paste one line into your careers page and applicants can ask for a screening call right there. They give their
+        own consent, and calls go out between 9 am and 8 pm India time. Answers and results stay here; nothing about
+        them is shown on your site.
       </p>
 
       <div className="mt-5 grid gap-6">
@@ -155,7 +170,7 @@ export function CareersPagePanel({
             ) : key ? (
               <p className="m-0 text-meta text-text-3">Works on {key.allowedOrigins.join(', ')}.</p>
             ) : (
-              <p className="m-0 text-text-2">Ask an administrator to set this up.</p>
+              <p className="m-0 text-text-2">Ask a workspace admin to set this up.</p>
             )}
 
             {key ? (
@@ -235,7 +250,9 @@ function Snippet({ value }: { value: string }) {
       >
         {value}
       </pre>
-      <span className="sr-only" aria-live="polite">{copied ? 'Copied' : ''}</span>
+      <span className="sr-only" aria-live="polite">
+        {copied ? 'Copied' : ''}
+      </span>
     </div>
   );
 }

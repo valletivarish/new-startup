@@ -19,7 +19,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { slug: 'company', label: 'Company' },
   { slug: 'calling', label: 'Calling' },
   { slug: 'team', label: 'Team', visible: (c) => c.can('users.read') || c.can('users.invite') || c.can('roles.read') },
-  { slug: 'sources', label: 'Sources', permission: 'integrations.read', visible: (c) => c.sourcesAvailable },
+  { slug: 'sources', label: 'Connected systems', permission: 'integrations.read', visible: (c) => c.sourcesAvailable },
   { slug: 'activity', label: 'Activity', permission: 'audit.read' },
   { slug: 'account', label: 'Your account' },
   { slug: 'advanced', label: 'Advanced', permission: 'integrations.read' },
@@ -34,7 +34,7 @@ export function visibleSections(ctx: SettingsContext): SettingsSection[] {
 }
 
 /** Where someone without a workspace lands: the one part of Settings that is theirs, never a blank body. */
-export const settingsFallbackSlug = (ctx: SettingsContext): string => (visibleSections(ctx)[0]?.slug ?? 'account');
+export const settingsFallbackSlug = (ctx: SettingsContext): string => visibleSections(ctx)[0]?.slug ?? 'account';
 
 /** Old /settings?section= values to the page that now holds them. */
 export const LEGACY_SECTION: Record<string, string> = {

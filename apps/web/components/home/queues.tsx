@@ -15,12 +15,7 @@ import {
   PhoneOutgoing,
   UsersRound,
 } from 'lucide-react';
-import {
-  getJob,
-  getJobCandidateResults,
-  startOutboundCall,
-  type HiringQueueItem,
-} from '@/lib/api';
+import { getJob, getJobCandidateResults, startOutboundCall, type HiringQueueItem } from '@/lib/api';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import {
@@ -208,7 +203,11 @@ function useReviewDetails(items: readonly HiringQueueItem[]) {
   return items.map((item, i) => {
     const job = jobs[jobIds.indexOf(item.jobId)]?.data;
     const res = results[i];
-    const latest = res?.data ? (res.data.results?.voiceSessionId ? res.data.results : res.data.sessions?.[0]) : undefined;
+    const latest = res?.data
+      ? res.data.results?.voiceSessionId
+        ? res.data.results
+        : res.data.sessions?.[0]
+      : undefined;
     const coverage =
       latest && job ? answerCoverage(answerItems(latest.structuredAnswers, job.screeningQuestions)) : null;
     return {
@@ -253,7 +252,9 @@ function ReviewCard({ queue, canSeePeople }: { queue: HomeQueue; canSeePeople: b
         title="Ready for review"
         count={queue.total}
         // The agent reports how its calls went: done once answers are waiting.
-        lead={<Agent size={40} state={queue.total > 0 ? 'done' : 'idle'} onLight hoverable className="-my-1 shrink-0" />}
+        lead={
+          <Agent size={40} state={queue.total > 0 ? 'done' : 'idle'} onLight hoverable className="-my-1 shrink-0" />
+        }
         action={
           first ? (
             <Button asChild size="sm" className="max-sm:hidden">
@@ -310,7 +311,9 @@ function ReviewCard({ queue, canSeePeople }: { queue: HomeQueue; canSeePeople: b
                           detail.summary
                         ) : (
                           <span className="text-text-3">
-                            {detail.failed ? 'Couldn’t load the summary. Open to see the call.' : 'No summary for this call.'}
+                            {detail.failed
+                              ? 'Couldn’t load the summary. Open to see the call.'
+                              : 'No summary for this call.'}
                           </span>
                         )}
                       </span>
@@ -344,10 +347,7 @@ function NoLineNote({ id }: { id: string }) {
   return (
     <p id={id} className="m-0 px-5 pb-3 text-meta text-text-2">
       {NO_LINE_REASON}{' '}
-      <Link
-        href="/settings/company"
-        className="font-medium text-text underline underline-offset-4 hover:decoration-2"
-      >
+      <Link href="/settings/calling" className="font-medium text-text underline underline-offset-4 hover:decoration-2">
         See your calling number
       </Link>
     </p>
@@ -654,4 +654,3 @@ export function Queues({ snapshot, can }: { snapshot: HomeSnapshot; can: (permis
     </div>
   );
 }
-

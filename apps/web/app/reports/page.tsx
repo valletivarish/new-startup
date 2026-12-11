@@ -127,7 +127,12 @@ function AnalyticsContent({ me }: { me: UseQueryResult<Me> }) {
     return (
       <>
         <PageHeader {...TITLE} />
-        <LoadError error={me.error} context="load your account" onRetry={() => void me.refetch()} retrying={me.isFetching} />
+        <LoadError
+          error={me.error}
+          context="load your account"
+          onRetry={() => void me.refetch()}
+          retrying={me.isFetching}
+        />
       </>
     );
   }
@@ -224,7 +229,12 @@ function Workspace({ orgId, permissions }: { orgId: string; permissions: string[
         <>
           <PageHeader {...TITLE} />
           {query.isError ? (
-            <LoadError error={query.error} context="load analytics" onRetry={() => void query.refetch()} retrying={query.isFetching} />
+            <LoadError
+              error={query.error}
+              context="load your reports"
+              onRetry={() => void query.refetch()}
+              retrying={query.isFetching}
+            />
           ) : (
             <ErrorState variant="offline" onRetry={() => void query.refetch()} />
           )}
@@ -353,14 +363,20 @@ function Report({
             <div className="mt-3 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <p className="m-0 flex items-baseline gap-2.5">
                 {/* The page's lead number: proportional figures, the same sans, like Home's. */}
-                <span className="text-[3.5rem] font-semibold leading-none tracking-[-0.045em] text-text">{outcomes.total}</span>
+                <span className="text-[3.5rem] font-semibold leading-none tracking-[-0.045em] text-text">
+                  {outcomes.total}
+                </span>
                 <span className="text-section font-medium text-text-2">
                   {outcomes.total === 1 ? 'call' : 'calls'}
                   {partial ? <span className="text-label font-normal text-text-3"> at least</span> : null}
                 </span>
               </p>
               <dl className="m-0 grid grid-cols-3 gap-x-6 sm:gap-x-10">
-                <Figure label="Connected" value={outcomes.connected} note={`${Math.round((outcomes.connected / outcomes.total) * 100)}% of calls`} />
+                <Figure
+                  label="Connected"
+                  value={outcomes.connected}
+                  note={`${Math.round((outcomes.connected / outcomes.total) * 100)}% of calls`}
+                />
                 <Figure label="Didn’t connect" value={outcomes.notConnected} />
                 <Figure
                   label="Minutes"
@@ -385,9 +401,9 @@ function Report({
           {showOutcomes ? <Outcomes outcomes={outcomes} /> : null}
           {showStages ? (
             <section aria-labelledby="analytics-stages" className={cn(CARD, !showOutcomes && 'xl:col-span-2')}>
-            <CardTitle id="analytics-stages" title={`Where ${contacts} are now`}>
-              Each person’s current decision on each {labels.workItem.one.toLowerCase()}, whenever they were added.
-            </CardTitle>
+              <CardTitle id="analytics-stages" title={`Where ${contacts} are now`}>
+                Each person’s current decision on each {labels.workItem.one.toLowerCase()}, whenever they were added.
+              </CardTitle>
               {data.stages ? (
                 <StageBars
                   rows={(job ? [job] : (jobs ?? [])).map((j) => ({
@@ -400,7 +416,8 @@ function Report({
                 />
               ) : (
                 <p className="m-0 text-text-2">
-                  {labels.contact.many} aren’t shared with you. Ask a workspace admin to add you to the people who can see them.
+                  {labels.contact.many} aren’t shared with you. Ask a workspace admin to add you to the people who can
+                  see them.
                 </p>
               )}
             </section>
@@ -450,7 +467,9 @@ function Outcomes({ outcomes }: { outcomes: ReturnType<typeof callOutcomes> }) {
   return (
     <section aria-labelledby="analytics-outcomes" className={CARD}>
       <CardTitle id="analytics-outcomes" title="How calls ended">
-        {outcomes.total === 1 ? 'Each bar is its share of the 1 call.' : `Each bar is its share of all ${outcomes.total} calls.`}
+        {outcomes.total === 1
+          ? 'Each bar is its share of the 1 call.'
+          : `Each bar is its share of all ${outcomes.total} calls.`}
       </CardTitle>
       <ShareBars
         label="How calls ended"
@@ -500,14 +519,14 @@ function Outcomes({ outcomes }: { outcomes: ReturnType<typeof callOutcomes> }) {
             rows={[...outcomes.reasons]
               .sort((a, b) => Number(a.label === GENERIC_MISS) - Number(b.label === GENERIC_MISS))
               .map((reason) => ({
-              key: reason.key,
-              label: (
-                <span className="text-text-2">
-                  {reason.label === GENERIC_MISS ? 'Other or not recorded' : reason.label}
-                </span>
-              ),
-              count: reason.count,
-            }))}
+                key: reason.key,
+                label: (
+                  <span className="text-text-2">
+                    {reason.label === GENERIC_MISS ? 'Other or not recorded' : reason.label}
+                  </span>
+                ),
+                count: reason.count,
+              }))}
           />
         </>
       ) : null}
@@ -546,7 +565,10 @@ function ByJob({
   const { labels } = useUseCase();
   const work = labels.workItem.one.toLowerCase();
   const contact = { one: labels.contact.one.toLowerCase(), many: labels.contact.many.toLowerCase() };
-  const heads = [...(stages ? [labels.contact.many] : []), ...(showCalls ? ['Calls', 'Minutes', 'Didn’t connect'] : [])];
+  const heads = [
+    ...(stages ? [labels.contact.many] : []),
+    ...(showCalls ? ['Calls', 'Minutes', 'Didn’t connect'] : []),
+  ];
   if (heads.length === 0) return null;
 
   const callCells = (use: { screens: number; minutes: number; failed: number } | undefined) =>
@@ -569,7 +591,9 @@ function ByJob({
       meta: JOB_STATUS_LABEL[j.status] ?? 'Unknown',
       href: `/jobs/${toPublicId(j.id)}/people`,
       cells: [...(stages ? [people ?? ('' as const)] : []), ...callCells(use)],
-      phone: [...(people === undefined ? [] : [countOf(people, contact.one, contact.many)]), ...callLine(use)].join(' · '),
+      phone: [...(people === undefined ? [] : [countOf(people, contact.one, contact.many)]), ...callLine(use)].join(
+        ' · ',
+      ),
     };
   });
   if (showTests && showCalls && usage.unassigned.screens > 0) {

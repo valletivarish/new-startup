@@ -83,7 +83,7 @@ describe('needsYouTasks', () => {
       {
         kind: 'note',
         text: 'Phone calls start once your calling number is set up.',
-        action: 'Set it up',
+        action: 'See your calling number',
         href: '/settings/calling',
       },
     ]);

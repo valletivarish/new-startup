@@ -17,8 +17,8 @@ const lower = (s: string) => s.toLowerCase();
 
 // The built-in levels, least access first. Blurbs follow the permission sets the API grants each one.
 const BUILT_IN: Record<string, { name: string; blurb: (l: Labels) => string }> = {
-  viewer: { name: 'Viewer', blurb: (l) => `Sees ${lower(l.workItem.many)}, outcomes and analytics. No personal data.` },
-  analyst: { name: 'Analyst', blurb: () => 'Analytics and outcomes. No contact details, transcripts or recordings.' },
+  viewer: { name: 'Viewer', blurb: (l) => `Sees ${lower(l.workItem.many)}, outcomes and reports. No personal data.` },
+  analyst: { name: 'Analyst', blurb: () => 'Reports and outcomes. No contact details, transcripts or recordings.' },
   recruiter: {
     name: 'Recruiter',
     blurb: (l) =>
@@ -40,7 +40,10 @@ const BUILT_IN_ORDER = Object.keys(BUILT_IN);
 
 /** "custom_team_lead" reads "Team lead" when the API sends no name. */
 function humanize(key: string): string {
-  const words = key.replace(/^custom_/, '').replace(/_/g, ' ').trim();
+  const words = key
+    .replace(/^custom_/, '')
+    .replace(/_/g, ' ')
+    .trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Unnamed access level';
 }
 
@@ -86,7 +89,9 @@ export function sortLevels(roles: readonly Role[]): Role[] {
     const i = BUILT_IN_ORDER.indexOf(r.key);
     return i === -1 ? BUILT_IN_ORDER.length : i;
   };
-  return [...roles].sort((a, b) => rank(a) - rank(b) || accessName(a.key, a.name).localeCompare(accessName(b.key, b.name)));
+  return [...roles].sort(
+    (a, b) => rank(a) - rank(b) || accessName(a.key, a.name).localeCompare(accessName(b.key, b.name)),
+  );
 }
 
 export interface Granter {
@@ -108,7 +113,17 @@ export function canGrant(level: Pick<Role, 'key' | 'permissions'>, me: Granter):
 
 // Areas of the product that aren't built yet stay out of the editor (PRODUCT.md: no fake features).
 const HIDDEN_GROUPS = new Set(['Workflows', 'Integrations', 'Billing']);
-const GROUP_ORDER = ['Jobs', 'People', 'Calls', 'Agents', 'Knowledge', 'Analytics and usage', 'Team', 'Company', 'Activity log'];
+const GROUP_ORDER = [
+  'Jobs',
+  'People',
+  'Calls',
+  'Agents',
+  'Knowledge',
+  'Analytics and usage',
+  'Team',
+  'Company',
+  'Activity log',
+];
 
 // The API's labels, where they use words the product doesn't (roles, company, demo, conversations).
 const LABEL: Record<string, string> = {
@@ -148,7 +163,19 @@ export function groupPermissions(catalogue: readonly PermissionInfo[], labels: L
   }
   const rank = (g: string) => (GROUP_ORDER.includes(g) ? GROUP_ORDER.indexOf(g) : GROUP_ORDER.length);
   const name = (g: string) =>
-    g === 'Jobs' ? labels.workItem.many : g === 'People' ? labels.contact.many : g === 'Company' ? 'Workspace' : g === 'Agents' ? 'Call setup' : g;
+    g === 'Jobs'
+      ? labels.workItem.many
+      : g === 'People'
+        ? labels.contact.many
+        : g === 'Company'
+          ? 'Workspace'
+          : g === 'Agents'
+            ? 'Call setup'
+            : g === 'Knowledge'
+              ? 'Company info'
+              : g === 'Analytics and usage'
+                ? 'Reports and usage'
+                : g;
   return [...byGroup.keys()]
     .sort((a, b) => rank(a) - rank(b))
     .map((g) => ({ name: name(g), items: byGroup.get(g) ?? [] }));

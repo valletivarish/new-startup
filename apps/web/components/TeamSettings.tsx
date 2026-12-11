@@ -34,7 +34,14 @@ import { UserInitials } from '@/components/shared/user-initials';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { CopyField } from '@/components/ui/copy-field';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ErrorState } from '@/components/ui/error-state';
 import { IconButton } from '@/components/ui/icon-button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -125,18 +132,25 @@ export function TeamSettings({
     try {
       if (pending.kind === 'level') {
         await changeMemberRole(pending.member.membershipId, pending.level.key);
-        toast.success(`${nameOf(pending.member)}’s access is now ${accessName(pending.level.key, pending.level.name)}`, {
-          description: 'They pick up the change when they sign in again.',
-        });
+        toast.success(
+          `${nameOf(pending.member)}’s access is now ${accessName(pending.level.key, pending.level.name)}`,
+          {
+            description: 'They pick up the change when they sign in again.',
+          },
+        );
       } else if (pending.kind === 'reset') {
         await sendMemberPasswordReset(pending.member.membershipId);
-        toast.success('Reset link sent', { description: `${pending.member.email} gets an email to set a new password.` });
+        toast.success('Reset link sent', {
+          description: `${pending.member.email} gets an email to set a new password.`,
+        });
       } else if (pending.kind === 'remove') {
         await removeMember(pending.member.membershipId);
         toast.success(`${nameOf(pending.member)} was removed from ${workspace}`);
       } else if (pending.kind === 'suspend') {
         await setMemberStatus(pending.member.membershipId, 'suspended');
-        toast.success(`${nameOf(pending.member)} is suspended`, { description: 'They can’t sign in to this workspace until you let them back in.' });
+        toast.success(`${nameOf(pending.member)} is suspended`, {
+          description: 'They can’t sign in to this workspace until you let them back in.',
+        });
       } else if (pending.kind === 'resume') {
         await setMemberStatus(pending.member.membershipId, 'active');
         toast.success(`${nameOf(pending.member)} can sign in again`);
@@ -223,7 +237,7 @@ export function TeamSettings({
             id="team-invites"
             title="Invites"
             count={inviteRows.length}
-            description={`Each link works for 72 hours.${canInvite ? ' Get a new link if one has run out.' : ''}`}
+            description={`Each link works for 72 hours.${canInvite ? ' Make a new link if one has expired.' : ''}`}
           />
           <ListRows
             aria-labelledby="team-invites"

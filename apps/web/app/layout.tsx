@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 
 // Direction contract for design review. Ships in the HTML as a comment, never rendered.
 const DIRECTION_CONTRACT =
-  '<!-- THESIS: Calm, cinematic voice-agent SaaS styled after two Oripio Dribbble shots: Synergos (L12) for the website, Voiceon (D2) for the app. Sky photography fading into near-black, glass over photos, light tight sans with one serif-italic phrase per heading. STORY: the AI hiring agent, a pearl-glass character, rises out of tall grass on its live call card and acts out a screening call; the visitor sees what comes back, plays a sample call, learns the setup, starts a pilot. FIRST VIEWPORT: full-bleed sky over grass, centred tag, two-line headline, two buttons, the next step, and the agent seated on its live call card. FORM: founder-picked style, not a copy. FINISH: every shipping raster carries its provenance (public/images/site/CREDITS.md). -->';
+  '<!-- THESIS: The website (components/landing): night and ink grounds with two warm paper bands, General Sans, one violet for the main action. FIRST VIEWPORT: what HRVoice does in two lines, Create account and Hear a sample call, and the real sample call playing in a card, its requirements ticking as the answers come. App screens keep their own D2 styling (Voiceon). -->';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

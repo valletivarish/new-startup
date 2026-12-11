@@ -45,7 +45,14 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { CopyField } from '@/components/ui/copy-field';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -77,9 +84,8 @@ export function DevelopersSection({ profile }: { profile: Me }) {
           </Button>
         }
       >
-        Keys that start with <code className="font-mono">hrv_test_</code> call a simulated phone line instead of a
-        real candidate. Test calls are free, don’t count towards your usage, and everything they create is marked
-        as test.
+        Keys that start with <code className="font-mono">hrv_test_</code> call a simulated phone line instead of a real
+        candidate. Test calls are free, don’t count towards your usage, and everything they create is marked as test.
       </Alert>
       <ApiKeys canCreate={can('integrations.create')} canRevoke={can('integrations.delete')} />
       <Webhooks
@@ -183,18 +189,18 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
         <LoadState query={keys} what="your API keys" />
       ) : listed.length === 0 ? (
         <EmptyState
-            headingLevel={3}
-            className="rounded-card border border-border bg-canvas"
+          headingLevel={3}
+          className="rounded-card border border-border bg-canvas"
           icon={<KeyRound aria-hidden strokeWidth={1.5} />}
           title={revoked.length > 0 ? 'No working API keys' : 'No API keys yet'}
           description={
             revoked.length > 0
               ? canCreate
                 ? 'Every key was revoked. Create a new one to connect your software again.'
-                : 'Every key was revoked. Ask an administrator to create a new one.'
+                : 'Every key was revoked. Ask a workspace admin to create a new one.'
               : canCreate
                 ? 'Create a test key to try the API without placing real calls.'
-                : 'Ask an administrator to create one.'
+                : 'Ask a workspace admin to create one.'
           }
         />
       ) : (
@@ -222,11 +228,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
                 }
               />
               <ListCell kind="tag">
-                {k.revokedAt ? (
-                  <StatusBadge tone="neutral">Revoked</StatusBadge>
-                ) : (
-                  <ModeBadge mode={k.mode} />
-                )}
+                {k.revokedAt ? <StatusBadge tone="neutral">Revoked</StatusBadge> : <ModeBadge mode={k.mode} />}
               </ListCell>
               <ListCell className="text-meta">{scopeList(k.scopes)}</ListCell>
               <ListCell className="text-meta tabular-nums">
@@ -417,7 +419,15 @@ function CreateKey({ onDone, onCreated }: { onDone: () => void; onCreated: () =>
 /* ------------------------------------------------------------------------------------------ */
 /* Webhooks and deliveries                                                                     */
 
-function Webhooks({ canCreate, canDelete, canResend: mayResend }: { canCreate: boolean; canDelete: boolean; canResend: boolean }) {
+function Webhooks({
+  canCreate,
+  canDelete,
+  canResend: mayResend,
+}: {
+  canCreate: boolean;
+  canDelete: boolean;
+  canResend: boolean;
+}) {
   const queryClient = useQueryClient();
   const hooks = useQuery({ queryKey: HOOKS, queryFn: listWebhooks });
   const deliveries = useQuery({ queryKey: DELIVERIES, queryFn: listDeliveries });
@@ -500,7 +510,10 @@ function Webhooks({ canCreate, canDelete, canResend: mayResend }: { canCreate: b
           >
             {endpoints.map((e) => (
               <ListRow key={e.id}>
-                <ListRowPrimary title={<span className="break-all font-mono text-[0.8125rem]">{e.url}</span>} meta={e.events.join(', ')} />
+                <ListRowPrimary
+                  title={<span className="break-all font-mono text-[0.8125rem]">{e.url}</span>}
+                  meta={e.events.join(', ')}
+                />
                 <ListCell kind="tag">
                   <StatusBadge tone="success">Active</StatusBadge>
                 </ListCell>
@@ -714,7 +727,9 @@ function AddEndpoint({ onDone, onCreated }: { onDone: () => void; onCreated: () 
     <form onSubmit={(event) => void submit(event)} noValidate className="grid gap-5">
       <DialogHeader>
         <DialogTitle>Add a webhook endpoint</DialogTitle>
-        <DialogDescription>We’ll POST a signed JSON message to this URL. Answer with any 2xx within 10 seconds.</DialogDescription>
+        <DialogDescription>
+          We’ll POST a signed JSON message to this URL. Answer with any 2xx within 10 seconds.
+        </DialogDescription>
       </DialogHeader>
       <Field label="URL" error={urlError} hint="Use https. While you build, http://localhost works too.">
         <Input

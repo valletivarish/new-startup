@@ -34,7 +34,14 @@ import { formatWhen } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Field, Select } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,7 +51,9 @@ import { SectionHead } from './sections';
 export const ZOHO_STATUS_KEY = ['connected-systems', 'zoho'];
 
 const timeOnly = (iso: string) =>
-  new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+  new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(
+    new Date(iso),
+  );
 
 export function ConnectedSystemsSection({ profile }: { profile: Me }) {
   const perms = profile.activeOrganization?.permissions ?? [];
@@ -79,7 +88,12 @@ export function ConnectedSystemsSection({ profile }: { profile: Me }) {
           kind="error"
           title="Couldn’t load your connected systems"
           action={
-            <Button variant="secondary" className="h-11" loading={status.isFetching} onClick={() => void status.refetch()}>
+            <Button
+              variant="secondary"
+              className="h-11"
+              loading={status.isFetching}
+              onClick={() => void status.refetch()}
+            >
               <RotateCw aria-hidden strokeWidth={1.5} />
               Retry
             </Button>
@@ -165,8 +179,8 @@ function WhatWeDo() {
       <div>
         <h4 className="m-0 text-label font-semibold text-text">We’ll write</h4>
         <p className="mb-0 mt-1 text-text-2">
-          A note on the candidate in Zoho Recruit after each call, with their answers and a short summary. We never
-          send a score or a recommendation.
+          A note on the candidate in Zoho Recruit after each call, with their answers and a short summary. We never send
+          a score or a recommendation.
         </p>
       </div>
     </div>
@@ -194,8 +208,8 @@ function NotConnected({ canConnect }: { canConnect: boolean }) {
     <>
       <WhatWeDo />
       <p className="m-0 text-text-2">
-        Rejected, hired and closed applicants are never brought in or called. Calls that start on their own happen
-        only between 9:00 am and 8:00 pm India time.
+        Rejected, hired and closed applicants are never brought in or called. Calls that start on their own happen only
+        between 9 am and 8 pm India time.
       </p>
       {canConnect ? (
         <div className="flex flex-col items-start gap-3">
@@ -286,7 +300,12 @@ function Connected({
           title={c.status === 'needs_attention' ? 'Zoho Recruit needs attention' : 'Zoho Recruit is paused'}
           action={
             c.status === 'needs_attention' && canConnect ? (
-              <Button variant="secondary" className="h-11" loading={busy === 'reconnect'} onClick={() => void reconnect()}>
+              <Button
+                variant="secondary"
+                className="h-11"
+                loading={busy === 'reconnect'}
+                onClick={() => void reconnect()}
+              >
                 <Plug aria-hidden strokeWidth={1.5} />
                 Reconnect
               </Button>
@@ -308,7 +327,14 @@ function Connected({
             variant="secondary"
             className="h-11"
             loading={busy === 'sync'}
-            onClick={() => void run('sync', syncZohoNow, 'Checking Zoho Recruit now. New applicants show up in a minute or two.', 'check Zoho Recruit')}
+            onClick={() =>
+              void run(
+                'sync',
+                syncZohoNow,
+                'Checking Zoho Recruit now. New applicants show up in a minute or two.',
+                'check Zoho Recruit',
+              )
+            }
           >
             <RefreshCw aria-hidden strokeWidth={1.5} />
             Check now
@@ -322,18 +348,27 @@ function Connected({
             Jobs bringing in applicants
           </h4>
           {canChange && live ? (
-            <Button variant={c.links.length ? 'secondary' : 'primary'} className="h-11" onClick={() => setChoosing(true)}>
+            <Button
+              variant={c.links.length ? 'secondary' : 'primary'}
+              className="h-11"
+              onClick={() => setChoosing(true)}
+            >
               <Link2 aria-hidden strokeWidth={1.5} />
               {c.links.length ? 'Change jobs' : 'Pick jobs'}
             </Button>
           ) : null}
         </div>
         {c.links.length === 0 ? (
-          <p className="m-0 text-text-2">No jobs picked yet. Nothing comes in from Zoho Recruit until you pick at least one.</p>
+          <p className="m-0 text-text-2">
+            No jobs picked yet. Nothing comes in from Zoho Recruit until you pick at least one.
+          </p>
         ) : (
           <ul className="m-0 list-none divide-y divide-border rounded-input border border-border p-0">
             {c.links.map((l) => (
-              <li key={l.zohoJobId} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <li
+                key={l.zohoJobId}
+                className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div className="min-w-0">
                   <p className="m-0 font-medium text-text">{l.zohoJobTitle}</p>
                   <p className="m-0 text-meta text-text-3">
@@ -395,7 +430,12 @@ function Connected({
                   className="h-11"
                   loading={busy === 'retry'}
                   onClick={() =>
-                    void run('retry', retryZohoNotes, 'Sending them again. We keep trying for 24 hours.', 'retry sending')
+                    void run(
+                      'retry',
+                      retryZohoNotes,
+                      'Sending them again. We keep trying for 24 hours.',
+                      'retry sending',
+                    )
                   }
                 >
                   <RotateCw aria-hidden strokeWidth={1.5} />
@@ -545,10 +585,15 @@ function ChooseJobs({
                     <Select
                       value={d.jobId ?? NEW_JOB}
                       onChange={(e) =>
-                        update(d.zohoJobId, e.target.value === NEW_JOB ? { jobId: undefined } : { jobId: e.target.value })
+                        update(
+                          d.zohoJobId,
+                          e.target.value === NEW_JOB ? { jobId: undefined } : { jobId: e.target.value },
+                        )
                       }
                     >
-                      {canCreateJobs ? <option value={NEW_JOB}>A new HRVoice job called “{d.zohoJobTitle}”</option> : null}
+                      {canCreateJobs ? (
+                        <option value={NEW_JOB}>A new HRVoice job called “{d.zohoJobTitle}”</option>
+                      ) : null}
                       {hrJobs.map((j) => (
                         <option key={j.id} value={j.id}>
                           {j.title}
@@ -559,7 +604,7 @@ function ChooseJobs({
                   <Checkbox
                     checked={d.autoCall}
                     onChange={(e) => update(d.zohoJobId, { autoCall: e.target.checked })}
-                    label="Call new applicants automatically, between 9:00 am and 8:00 pm India time"
+                    label="Call new applicants automatically, between 9 am and 8 pm India time"
                   />
                 </div>
               ) : null}
@@ -567,7 +612,11 @@ function ChooseJobs({
           ))}
         </ul>
       )}
-      {blocked ? <Alert kind="warning">Pick an HRVoice job for each Zoho job. Only people who can create jobs can add new ones.</Alert> : null}
+      {blocked ? (
+        <Alert kind="warning">
+          Pick an HRVoice job for each Zoho job. Only people who can create jobs can add new ones.
+        </Alert>
+      ) : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
       <DialogFooter>
         <Button type="button" variant="secondary" className="h-11" disabled={busy} onClick={onDone}>

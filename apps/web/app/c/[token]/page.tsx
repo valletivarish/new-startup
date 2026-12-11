@@ -16,11 +16,7 @@ import { Field, Input } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="mx-auto min-h-dvh w-full max-w-md bg-canvas px-4 py-8 text-text sm:py-14">
-      {children}
-    </main>
-  );
+  return <main className="mx-auto min-h-dvh w-full max-w-md bg-canvas px-4 py-8 text-text sm:py-14">{children}</main>;
 }
 
 /** Now, as a datetime-local value. */
@@ -39,14 +35,18 @@ export default function CandidateLinkPage() {
   const [consent, setConsent] = useState(false);
   const [mode, setMode] = useState<'now' | 'later'>('now');
   const [at, setAt] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; at?: string; consent?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; at?: string; consent?: string; form?: string }>(
+    {},
+  );
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ scheduledFor: string | null } | null>(null);
 
   if (link.isPending) {
     return (
       <Shell>
-        <p role="status" className="text-body text-text-2">Loading…</p>
+        <p role="status" className="text-body text-text-2">
+          Loading…
+        </p>
       </Shell>
     );
   }
@@ -57,9 +57,7 @@ export default function CandidateLinkPage() {
       <Shell>
         <h1 className="m-0 text-page">{gone ? 'This link doesn’t work' : m.title}</h1>
         <p className="mb-0 mt-2 text-body text-text-2">
-          {gone
-            ? 'It may have been used already or expired. Ask the company that sent it for a new one.'
-            : m.detail}
+          {gone ? 'It may have been used already or expired. Ask the company that sent it for a new one.' : m.detail}
         </p>
       </Shell>
     );
@@ -73,7 +71,7 @@ export default function CandidateLinkPage() {
         <h1 className="m-0 text-page">You’re all set</h1>
         <p role="status" className="mb-0 mt-2 text-body text-text-2">
           {done.scheduledFor
-            ? `${companyName} will call you on ${new Date(done.scheduledFor).toLocaleString()} about the ${jobTitle} role. Calls only happen between 9am and 8pm India time.`
+            ? `${companyName} will call you on ${new Date(done.scheduledFor).toLocaleString()} about the ${jobTitle} role. Calls only happen between 9 am and 8 pm India time.`
             : `${companyName} will call you shortly about the ${jobTitle} role. Please keep your phone nearby.`}
         </p>
       </Shell>
@@ -115,8 +113,8 @@ export default function CandidateLinkPage() {
     <Shell>
       <h1 className="m-0 text-page">{jobTitle}</h1>
       <p className="mb-0 mt-2 text-body text-text-2">
-        {companyName} would like to screen you for this role with a short phone call from our AI
-        assistant. Tell us where to reach you and when.
+        {companyName} would like to screen you for this role with a short phone call from our AI assistant. Tell us
+        where to reach you and when.
       </p>
       <form onSubmit={(event) => void submit(event)} noValidate className="mt-6 grid gap-4">
         <Field label="Your name" error={errors.name}>
@@ -162,12 +160,18 @@ export default function CandidateLinkPage() {
           ))}
         </fieldset>
         {mode === 'later' ? (
-          <Field label="Date and time" hint="Calls are placed between 9am and 8pm India time." error={errors.at}>
-            <Input type="datetime-local" min={minLocal()} value={at} onChange={(event) => setAt(event.target.value)} required />
+          <Field label="Date and time" hint="Calls are placed between 9 am and 8 pm India time." error={errors.at}>
+            <Input
+              type="datetime-local"
+              min={minLocal()}
+              value={at}
+              onChange={(event) => setAt(event.target.value)}
+              required
+            />
           </Field>
         ) : (
           <p className="m-0 text-meta text-text-3">
-            Calls are placed between 9am and 8pm India time. Outside those hours we call at 9am.
+            Calls are placed between 9 am and 8 pm India time. Outside those hours we call at 9 am.
           </p>
         )}
 
@@ -179,7 +183,9 @@ export default function CandidateLinkPage() {
             aria-invalid={errors.consent ? true : undefined}
           />
           {errors.consent ? (
-            <p role="alert" className="m-0 mt-1 text-meta text-status-danger-text">{errors.consent}</p>
+            <p role="alert" className="m-0 mt-1 text-meta text-status-danger-text">
+              {errors.consent}
+            </p>
           ) : null}
         </div>
 

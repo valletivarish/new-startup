@@ -1,0 +1,1395 @@
+/*
+  The landing page (nexstopp.com/). Dark night and ink grounds, two warm paper bands, one violet
+  for the main action. Everything is scoped under .lp so the app's styles never meet it.
+*/
+.lp {
+  --night: #0e0c0b;
+  --inkbg: #141210;
+  --raised: #1d1a17;
+  --paper: #f4efe6;
+  --paper2: #e7e0d3;
+  --violet: #6b3bff;
+  --violet2: #5a2ee8;
+  --good: #4cc27a;
+  --warn: #e0a93b;
+  --r: 24px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--night);
+  color: #f4efe6;
+  font-family: var(--font-general-sans), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.lp a {
+  color: inherit;
+  text-decoration: none;
+}
+.lp button {
+  font: inherit;
+  color: inherit;
+}
+.lp [hidden] {
+  display: none !important;
+}
+.lp :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Grounds: dark (night or ink) and paper. Each sets the text and line colours for what sits on it. */
+.lp .dk {
+  --ink: #f4efe6;
+  --ink2: rgb(244 239 230 / 0.76);
+  --ink3: rgb(244 239 230 / 0.6);
+  --line: rgb(244 239 230 / 0.14);
+  --bg2: rgb(244 239 230 / 0.07);
+  --on: #141210;
+  color: var(--ink);
+}
+.lp .pp {
+  --ink: #141210;
+  --ink2: #47423c;
+  --ink3: #5e5a53;
+  --line: rgb(20 18 16 / 0.13);
+  --bg2: #e7e0d3;
+  --on: #f4efe6;
+  color: var(--ink);
+  background: var(--paper);
+}
+.lp .sec.dk {
+  background: var(--inkbg);
+}
+
+.lp .wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.lp .h1,
+.lp .h2 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.lp .h1 {
+  max-width: 1100px;
+  margin: 0 auto;
+  font-size: clamp(2.4rem, 1rem + 3.3vw, 3.5rem);
+  line-height: 1.08;
+}
+.lp .hero .h1 {
+  max-width: none;
+  margin: 0;
+  font-size: clamp(64px, min(8.8vw, 16.4vh), 190px);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+.lp .h2 {
+  font-size: clamp(2.1rem, 1rem + 2.5vw, 3.125rem);
+  line-height: 1.08;
+}
+.lp .lede {
+  margin: 20px 0 0;
+  font-size: clamp(1.0625rem, 0.9rem + 0.45vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+.lp .center {
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+.lp .sec {
+  padding: 120px 0;
+  scroll-margin-top: 40px;
+}
+.lp .nowrap {
+  white-space: nowrap;
+}
+
+/* Buttons: violet for the main action, an outline for the rest. */
+.lp .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms ease;
+}
+.lp .btn:active {
+  transform: scale(0.97);
+}
+.lp .btn.p {
+  background: var(--violet);
+  color: var(--paper);
+}
+.lp .btn.s {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lp .btn.s svg {
+  width: 18px;
+  height: 18px;
+}
+.lp .btn .muted {
+  margin-left: -6px;
+  color: var(--ink3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .btn.p:hover {
+    background: var(--violet2);
+  }
+  .lp .btn.s:hover {
+    background: var(--bg2);
+  }
+}
+.lp .skip {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 60;
+  transform: translateY(-200%);
+}
+.lp .skip:focus {
+  transform: none;
+}
+
+/* Nav: one floating bar. */
+.lp .nav {
+  position: sticky;
+  top: 16px;
+  z-index: 20;
+  max-width: 1280px;
+  margin: 16px auto 0;
+  padding: 0 32px;
+}
+.lp .nav .bar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 12px 0 28px;
+  border-radius: 999px;
+  background: rgb(20 18 16 / 0.78);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lp .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.lp .logo svg {
+  flex-shrink: 0;
+}
+.lp .nav ul {
+  display: flex;
+  gap: 32px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.lp .nav .in {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.lp .nav .btn {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 0.9375rem;
+}
+.lp .nav .menu {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .nav ul a:hover,
+  .lp .nav .in:hover {
+    color: var(--ink3);
+  }
+}
+
+/* Hero */
+.lp .hero {
+  position: relative;
+  margin-top: -80px;
+  padding-top: 176px;
+  background: var(--night);
+  overflow: hidden;
+}
+/* As on the emailed page: headline, lede and buttons in one group on the left; the ribbon runs under it. */
+.lp .hero .copy {
+  width: 100%;
+  text-align: left;
+}
+.lp .hero .lede {
+  max-width: 32em;
+  margin-top: clamp(20px, 3.2vh, 32px);
+  font-size: clamp(17px, 1.3vw, 21px);
+}
+.lp .hero .ctas {
+  justify-content: flex-start;
+  margin-top: clamp(24px, 4vh, 40px);
+}
+.lp .ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 36px;
+}
+
+/* The sample call: who and the player, the lines as they're said, the requirements ticking. */
+.lp .call {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1fr;
+  max-width: 1216px;
+  margin: 72px auto 96px;
+  padding: 40px 0;
+  border-radius: 28px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 40px 80px -40px rgb(0 0 0 / 0.7);
+  scroll-margin-top: 96px;
+}
+.lp .call > div {
+  padding: 0 40px;
+}
+.lp .call > div + div {
+  border-left: 1px solid var(--line);
+}
+.lp .who b {
+  display: block;
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.lp .who span {
+  display: block;
+  margin-top: 6px;
+  font-size: 1rem;
+  color: var(--ink3);
+}
+.lp .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lp .chip svg {
+  width: 16px;
+  height: 16px;
+}
+.lp .chip.meets::before,
+.lp .chip.look::before,
+.lp .chip.no::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.lp .chip.meets::before {
+  background: var(--good);
+}
+.lp .chip.look::before {
+  background: var(--warn);
+}
+.lp .chip.no::before {
+  background: var(--ink3);
+}
+.lp .status .chip.meets::before {
+  display: none;
+}
+.lp .chip.wait {
+  color: var(--ink2);
+}
+.lp .status {
+  min-height: 32px;
+  margin-top: 20px;
+}
+.lp .player {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 60px;
+  margin-top: 32px;
+  padding: 0 20px 0 12px;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 16px -12px rgb(13 22 32 / 0.25);
+}
+.lp .pb {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--inkbg);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+.lp .pb:active {
+  transform: scale(0.94);
+}
+.lp .pb svg {
+  width: 16px;
+  height: 16px;
+}
+.lp .time {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.lp .track {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 40px;
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+}
+.lp .track > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.lp .track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.lp .track b {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.lp .hint {
+  margin: 12px 0 0 4px;
+  font-size: 0.8125rem;
+  color: var(--ink3);
+}
+.lp .ct {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.lp .tx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 236px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .tx li {
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.lp .tx li b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.lp .tx li.now {
+  background: var(--bg2);
+  color: var(--ink);
+}
+.lp .tx .more {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.lp .tx .more i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink3);
+}
+.lp .reqs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .req {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lp .req .ic {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--ink3);
+  border-radius: 50%;
+  color: transparent;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+.lp .req .ic svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.lp .req.ok .ic {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on);
+}
+.lp .req.ok .ic svg {
+  opacity: 1;
+  transform: none;
+}
+.lp .req b {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.lp .req .ev {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--ink3);
+}
+
+/* Where candidates come from */
+/* Every product in one list: the name large, what it does, and whether you can use it yet. */
+.lp .prods {
+  margin: 64px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.lp .prods li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 112px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lp .prods b {
+  font-size: clamp(1.75rem, 1rem + 2.4vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.lp .prods .does {
+  font-size: 1.125rem;
+  color: var(--ink2);
+}
+.lp .prods .end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lp .prods .soon b,
+.lp .prods .soon .does {
+  color: var(--ink3);
+}
+@media (max-width: 860px) {
+  .lp .prods li {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+  .lp .prods .end {
+    margin-top: 6px;
+  }
+}
+.lp .cols5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 80px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .cols5 > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 24px;
+  text-align: center;
+}
+.lp .cols5 > li + li {
+  border-left: 1px solid var(--line);
+}
+.lp .cols5 svg {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.lp .cols5 h3 {
+  margin: 24px 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.lp .cols5 p {
+  max-width: 18ch;
+  margin: 12px 0 0;
+  font-size: 1rem;
+  color: var(--ink3);
+}
+
+/* After every call: one slice of the app, then two plain columns */
+.lp .record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  margin-top: 56px;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--night);
+}
+.lp .r-list {
+  margin: 0;
+  padding: 16px;
+  border-right: 1px solid var(--line);
+  list-style: none;
+}
+.lp .r-sum {
+  padding: 32px 40px;
+}
+.lp .lrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.lp .lrow:last-child {
+  border-bottom: 0;
+}
+.lp .lrow.sel {
+  border-radius: 16px;
+  border-bottom-color: transparent;
+  background: var(--bg2);
+}
+.lp .lrow .nm {
+  flex: 1;
+  min-width: 0;
+}
+.lp .lrow .nm b {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.lp .lrow .nm span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.875rem;
+  color: var(--ink3);
+}
+.lp .sumhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.lp .sumhead b {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.lp .sumend {
+  margin: 8px 0 0;
+  color: var(--ink3);
+}
+.lp .sumtxt {
+  max-width: 58ch;
+  margin: 20px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.lp .answers {
+  margin: 24px 0 0;
+  border-top: 1px solid var(--line);
+}
+.lp .answers > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lp .answers dt {
+  font-weight: 600;
+}
+.lp .answers dd {
+  margin: 0;
+  color: var(--ink2);
+}
+.lp .after2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+.lp .after2 h3 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.lp .after2 .d {
+  max-width: 46ch;
+  margin: 8px 0 0;
+  color: var(--ink2);
+}
+.lp .after2 blockquote {
+  margin: 24px 0 0;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.lp .wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 520px;
+  height: 56px;
+  margin-top: 24px;
+}
+.lp .wave i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--ink3);
+  opacity: 0.45;
+}
+.lp .wave i.p {
+  background: var(--ink);
+  opacity: 1;
+}
+.lp .seeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.lp .tc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms ease;
+}
+.lp .tc:active {
+  transform: scale(0.96);
+}
+.lp .tc svg {
+  width: 14px;
+  height: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .tc:hover {
+    background: var(--bg2);
+  }
+}
+
+/* How it works: four steps on one line */
+.lp .steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 32px;
+  margin: 80px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .steps::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+.lp .step .n {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--inkbg);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.lp .step h3 {
+  margin: 32px 0 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.lp .step p {
+  min-height: 6.2em;
+  margin: 12px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--ink2);
+}
+.lp .mini {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.lp .mini .r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.lp .mini .r:last-child {
+  border-bottom: 0;
+}
+.lp .mini .r > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ink2);
+}
+.lp .mini .r.good > svg {
+  color: var(--good);
+}
+.lp .mini .tag {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--bg2);
+  font-size: 0.8125rem;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.lp .mini .tag.on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.lp .mini .tag.on::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.lp .mic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+.lp .mic > svg {
+  width: 30px;
+  height: 30px;
+  color: var(--ink2);
+}
+.lp .lv {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 28px;
+}
+.lp .lv i {
+  width: 5px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.lp .lv i.off {
+  background: var(--line);
+}
+.lp .mic .r {
+  width: 100%;
+}
+
+/* Pricing */
+.lp .price {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 56px;
+}
+.lp .price .plain {
+  padding: 8px 0;
+}
+.lp .amt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 20px;
+}
+.lp .amt b {
+  font-size: clamp(3.75rem, 2rem + 4vw, 5.25rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.lp .amt > span {
+  font-size: 1.375rem;
+  font-weight: 500;
+  color: var(--ink2);
+}
+.lp .price p {
+  max-width: 46ch;
+  margin: 24px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink2);
+}
+.lp .incl {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.0625rem;
+}
+.lp .incl li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lp .incl svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ink);
+}
+.lp .price .plain .btn {
+  margin-top: 36px;
+}
+.lp .calc {
+  align-self: start;
+  padding: 48px;
+  border-radius: var(--r);
+  background: var(--night);
+}
+.lp .calc label {
+  display: block;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.lp .calc output {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  margin-top: 24px;
+  padding: 0 28px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 1.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lp .calc input {
+  width: 100%;
+  height: 24px;
+  margin: 36px 0 0;
+  accent-color: var(--paper);
+  cursor: pointer;
+}
+.lp .ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.lp .totals {
+  margin: 32px 0 0;
+}
+.lp .totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.lp .totals dt {
+  font-size: 1.25rem;
+  color: var(--ink2);
+}
+.lp .totals dd {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* FAQ */
+.lp .faqgrid {
+  display: grid;
+  grid-template-columns: 1fr 1.85fr;
+  gap: 64px;
+}
+.lp .faqgrid .lede {
+  max-width: 26ch;
+}
+.lp .faqgrid .link {
+  display: inline-block;
+  margin-top: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+  cursor: pointer;
+}
+.lp .faq details {
+  border-bottom: 1px solid var(--line);
+}
+.lp .faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  list-style: none;
+  cursor: pointer;
+}
+.lp .faq summary::-webkit-details-marker {
+  display: none;
+}
+.lp .faq summary::after {
+  content: '+';
+  font-size: 2rem;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--ink);
+}
+.lp .faq details[open] summary::after {
+  content: '\2212';
+}
+.lp .faq details:first-child summary {
+  padding-top: 0;
+}
+.lp .faq details > div {
+  overflow: hidden;
+}
+.lp .faq .inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.lp .faq p {
+  max-width: 62ch;
+  margin: 0;
+  padding-bottom: 28px;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--ink2);
+}
+
+/* Closing band and footer */
+.lp .close {
+  position: relative;
+  overflow: hidden;
+  padding: 136px 0 0;
+  background: var(--night);
+}
+.lp .close .copy {
+  text-align: center;
+}
+.lp .foot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 32px 48px;
+  margin-top: 120px;
+  padding: 40px 48px 24px;
+  border-radius: var(--r);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lp .foot p {
+  max-width: 34ch;
+  margin: 16px 0 0;
+  color: var(--ink2);
+}
+.lp .foot h2 {
+  margin: 0 0 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.lp .foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .foot li > a,
+.lp .foot li > button {
+  display: block;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  color: var(--ink2);
+  text-align: left;
+  cursor: pointer;
+}
+.lp .foot .about {
+  padding-right: 48px;
+  border-right: 1px solid var(--line);
+}
+.lp .legal {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--ink2);
+}
+.lp .legal a {
+  margin-left: 20px;
+}
+.lp .word {
+  height: 0.62em;
+  margin-top: -8px;
+  overflow: hidden;
+  font-size: clamp(6rem, 1rem + 16vw, 16rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  text-align: center;
+  white-space: nowrap;
+  color: rgb(244 239 230 / 0.07);
+  user-select: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .foot li > a:hover,
+  .lp .foot li > button:hover,
+  .lp .legal a:hover {
+    color: var(--ink);
+  }
+}
+
+/* Motion: the call's new line, its status and the requirement ticks. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp .tx li.in {
+    animation: lp-line 240ms var(--ease-out) both;
+  }
+  .lp .status .chip.land {
+    animation: lp-land 260ms var(--ease-out) both;
+  }
+}
+@keyframes lp-line {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes lp-land {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Tablet */
+@media (max-width: 1100px) {
+  .lp .nav ul {
+    display: none;
+  }
+  .lp .nav .bar {
+    gap: 16px;
+  }
+  .lp .nav .in {
+    margin-left: auto;
+  }
+  .lp .nav .menu {
+    display: grid;
+  }
+  .lp .call {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lp .call > div:last-child {
+    grid-column: 1 / -1;
+    margin-top: 32px;
+    padding-top: 32px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .lp .reqs {
+    flex-flow: row wrap;
+  }
+  .lp .req {
+    flex: 1 1 200px;
+  }
+  .lp .cols5 {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 48px;
+  }
+  .lp .cols5 > li:nth-child(4) {
+    border-left: 0;
+  }
+  .lp .record {
+    grid-template-columns: 1fr 1.3fr;
+  }
+  .lp .steps {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 56px;
+  }
+  .lp .steps::before {
+    display: none;
+  }
+  .lp .price {
+    grid-template-columns: 1fr;
+  }
+  .lp .faqgrid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+}
+
+/* Phone */
+@media (max-width: 640px) {
+  .lp .wrap,
+  .lp .nav {
+    padding: 0 16px;
+  }
+  .lp .nav {
+    top: 12px;
+    margin-top: 12px;
+  }
+  .lp .nav .bar {
+    height: 56px;
+    padding: 0 8px 0 20px;
+  }
+  .lp .nav .in {
+    display: none;
+  }
+  .lp .nav .btn {
+    margin-left: auto;
+  }
+  .lp .hero {
+    padding-top: 128px;
+  }
+  .lp .hero .h1 {
+    font-size: clamp(46px, 13.4vw, 64px);
+  }
+  .lp .h2 {
+    font-size: 1.875rem;
+  }
+  .lp .ctas .btn {
+    width: 100%;
+  }
+  .lp .call {
+    grid-template-columns: 1fr;
+    margin: 48px auto 32px;
+    padding: 28px 0 32px;
+    border-radius: 24px;
+  }
+  .lp .call > div {
+    padding: 0 20px;
+  }
+  .lp .call > div + div,
+  .lp .call > div:last-child {
+    margin-top: 28px;
+    padding-top: 28px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .lp .who b {
+    font-size: 1.375rem;
+  }
+  .lp .player {
+    gap: 12px;
+    padding: 0 16px 0 10px;
+  }
+  .lp .tx {
+    min-height: 0;
+  }
+  .lp .reqs {
+    flex-direction: column;
+  }
+  .lp .req {
+    flex: none;
+  }
+  .lp .sec {
+    padding: 88px 0;
+  }
+  .lp .cols5 {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 0;
+    margin-top: 56px;
+  }
+  .lp .cols5 > li {
+    padding: 8px 12px;
+  }
+  .lp .cols5 > li:nth-child(odd) {
+    border-left: 0;
+  }
+  .lp .cols5 > li:nth-child(4) {
+    border-left: 1px solid var(--line);
+  }
+  .lp .cols5 > li:last-child {
+    grid-column: 1 / -1;
+  }
+  .lp .record {
+    grid-template-columns: 1fr;
+  }
+  .lp .r-list {
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .lp .r-sum {
+    padding: 24px;
+  }
+  .lp .lrow {
+    padding: 16px;
+  }
+  .lp .lrow .chip {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+  }
+  .lp .answers > div {
+    grid-template-columns: 1fr auto;
+  }
+  .lp .answers dd {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .lp .after2 {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+  .lp .steps {
+    grid-template-columns: 1fr;
+  }
+  .lp .step p {
+    min-height: 0;
+  }
+  .lp .price .plain {
+    padding: 0;
+  }
+  .lp .calc {
+    padding: 28px;
+  }
+  .lp .totals dd {
+    font-size: 1.75rem;
+  }
+  .lp .faq summary {
+    font-size: 1.1875rem;
+  }
+  .lp .close {
+    padding-top: 96px;
+  }
+  .lp .foot {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 72px;
+    padding: 24px;
+  }
+  .lp .foot .about {
+    grid-column: 1 / -1;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .lp .legal {
+    flex-direction: column;
+  }
+  .lp .legal a {
+    margin: 0 20px 0 0;
+  }
+}

@@ -26,7 +26,7 @@ function TeamBody() {
   }, []);
   if (!profile) return null;
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {can('users.read') || can('users.invite') ? (
         <TeamSettings
           profile={profile}

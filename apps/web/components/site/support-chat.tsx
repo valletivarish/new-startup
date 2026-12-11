@@ -241,7 +241,7 @@ export function SupportConversation({ active }: { active: boolean }) {
                     <p
                       className={cn(
                         'm-0 whitespace-pre-wrap break-words px-3.5 py-2.5 text-[0.9375rem] leading-normal',
-                        mine ? 'rounded-[18px] bg-white text-site-black' : 'rounded-[18px] bg-white/[0.09] text-white',
+                        mine ? 'rounded-[18px] bg-[#f4efe6] text-[#141210]' : 'rounded-[18px] bg-white/[0.09] text-white',
                         mine ? (r.last ? 'rounded-br-[6px]' : '') : r.last ? 'rounded-bl-[6px]' : '',
                       )}
                     >
@@ -308,7 +308,7 @@ export function SupportConversation({ active }: { active: boolean }) {
             aria-label={busy ? 'Sending' : 'Send message'}
             aria-busy={busy || undefined}
             disabled={busy || !draft.trim() || !online}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-site-black transition-[opacity,scale] focus-visible:outline-white focus-visible:[box-shadow:0_0_0_2px_#050505] disabled:opacity-40 motion-safe:active:[scale:0.95]"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#6b3bff] text-white transition-[opacity,scale] focus-visible:outline-white focus-visible:[box-shadow:0_0_0_2px_#050505] disabled:opacity-40 motion-safe:active:[scale:0.95]"
           >
             {busy ? (
               <Loader2 aria-hidden strokeWidth={2} className="size-5 motion-safe:animate-spin" />

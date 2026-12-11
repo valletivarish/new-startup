@@ -742,7 +742,7 @@ export function SiteChat() {
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}
         className={cn(
-          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(12_18_26/0.86)] pl-2.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
+          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(23_20_18/0.86)] pl-2.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
           open && 'max-sm:hidden',
           aside && !open && 'invisible translate-y-4 opacity-0',
         )}
@@ -768,7 +768,7 @@ export function SiteChat() {
           aria-modal="false"
           aria-labelledby={titleId}
           onKeyDown={(e) => e.key === 'Escape' && close()}
-          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(12_18_26/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
+          className="fixed z-50 flex flex-col overflow-hidden border border-white/15 bg-[rgb(23_20_18/0.985)] text-white shadow-[0_30px_80px_-24px_rgb(0_0_0/0.7)] backdrop-blur-xl max-sm:inset-x-0 max-sm:top-[var(--chat-top,0px)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:h-[var(--chat-vh,100dvh)] max-sm:border-0 sm:bottom-24 sm:right-6 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[24px]"
         >
           <div className="flex items-center gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
             {tab === 'bot' ? (
@@ -814,7 +814,7 @@ export function SiteChat() {
                 onClick={() => setTab(t.id)}
                 className={cn(
                   'h-11 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-200 focus-visible:outline-white',
-                  tab === t.id ? 'bg-white text-site-black' : 'text-white/80 hover:bg-white/10 hover:text-white',
+                  tab === t.id ? 'bg-[#f4efe6] text-[#141210]' : 'text-white/80 hover:bg-white/10 hover:text-white',
                 )}
               >
                 {t.label}
@@ -835,7 +835,7 @@ export function SiteChat() {
                   <Mic
                     aria-hidden
                     strokeWidth={1.75}
-                    className={cn('size-4 shrink-0', listening ? 'text-site-lime' : 'text-white/65')}
+                    className={cn('size-4 shrink-0', listening ? 'text-[#b39dff]' : 'text-white/65')}
                   />
                   <span id={`${panelId}-hf`} className="flex-1 text-[0.8125rem] font-medium">
                     Hands-free
@@ -854,7 +854,7 @@ export function SiteChat() {
                       className={cn(
                         'relative h-6 w-10 rounded-full border transition-colors duration-200',
                         listening
-                          ? 'border-site-lime bg-site-lime/80'
+                          ? 'border-[#6b3bff] bg-[#6b3bff]'
                           : 'border-white/30 bg-white/10 group-hover:bg-white/20',
                       )}
                     >
@@ -900,7 +900,7 @@ export function SiteChat() {
                       className={cn(
                         'm-0 max-w-[88%] rounded-[16px] px-3.5 py-2.5 text-[0.875rem] leading-relaxed',
                         m.from === 'you'
-                          ? 'rounded-br-[6px] bg-white text-site-black'
+                          ? 'rounded-br-[6px] bg-[#f4efe6] text-[#141210]'
                           : 'rounded-bl-[6px] bg-white/[0.08] text-white/90',
                       )}
                     >
@@ -911,7 +911,7 @@ export function SiteChat() {
                       <Link
                         href={m.link.href}
                         onClick={() => m.link?.href.startsWith('#') && setOpen(false)}
-                        className="inline-flex min-h-9 items-center rounded-full border border-site-lime/50 px-3 text-[0.8125rem] font-medium text-white no-underline transition-colors hover:bg-white/10"
+                        className="inline-flex min-h-9 items-center rounded-full border border-[#b39dff]/50 px-3 text-[0.8125rem] font-medium text-white no-underline transition-colors hover:bg-white/10"
                       >
                         {m.link.label}
                       </Link>
@@ -920,7 +920,7 @@ export function SiteChat() {
                       <button
                         type="button"
                         onClick={() => setTab('person')}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-[0.875rem] font-medium text-site-black transition-[opacity,scale] hover:opacity-90 focus-visible:outline-white motion-safe:active:[scale:0.98]"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#f4efe6] px-4 text-[0.875rem] font-medium text-[#141210] transition-[opacity,scale] hover:opacity-90 focus-visible:outline-white motion-safe:active:[scale:0.98]"
                       >
                         <UserRound aria-hidden strokeWidth={1.75} className="size-4" />
                         Talk to a person
@@ -1001,7 +1001,7 @@ export function SiteChat() {
                 type="submit"
                 aria-label="Send"
                 disabled={!draft.trim()}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-site-black transition-[opacity,scale] disabled:opacity-40 motion-safe:active:[scale:0.95]"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#6b3bff] text-white transition-[opacity,scale] disabled:opacity-40 motion-safe:active:[scale:0.95]"
               >
                 <ArrowUp aria-hidden strokeWidth={2} className="size-5" />
               </button>

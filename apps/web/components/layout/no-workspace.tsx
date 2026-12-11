@@ -48,7 +48,11 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
   const verified = profile.user.emailVerified;
   const copy = noWorkspaceCopy(profile.lostAccess);
   // Invitations only show for a confirmed email, so they are asked for again once it is.
-  const invites = useQuery({ queryKey: ['no-workspace', 'invitations', verified], queryFn: myInvitations, retry: false });
+  const invites = useQuery({
+    queryKey: ['no-workspace', 'invitations', verified],
+    queryFn: myInvitations,
+    retry: false,
+  });
   const orgs = useQuery({ queryKey: ['no-workspace', 'organizations'], queryFn: myOrganizations, retry: false });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -82,7 +86,12 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
       await acceptMyInvitation(id);
       openApp();
     } catch (e) {
-      setError(formatApiError(e, 'We couldn’t add you to that workspace. The invitation may have run out. Try again, or ask for a new one.'));
+      setError(
+        formatApiError(
+          e,
+          'We couldn’t add you to that workspace. The invite may have expired. Try again, or ask for a new one.',
+        ),
+      );
       setBusyId(null);
     }
   }
@@ -155,7 +164,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
                 <p className="mb-0 mt-1 text-meta text-text-2" aria-live="polite">
                   {sentLink
                     ? `We sent a link to ${profile.user.email}. Open it and this page updates by itself.`
-                    : `Invitations sent to ${profile.user.email} show up here once you’ve confirmed it’s yours.`}
+                    : `Invites sent to ${profile.user.email} show up here once you’ve confirmed it’s yours.`}
                 </p>
                 <Button
                   variant="secondary"
@@ -173,7 +182,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
             {invitations.length > 0 ? (
               <section aria-labelledby="nw-invites" className="mt-7">
                 <h2 id="nw-invites" className="m-0 text-title text-text">
-                  Invitations waiting for you
+                  Invites waiting for you
                 </h2>
                 <ul role="list" className="m-0 mt-3 grid list-none gap-2 p-0">
                   {invitations.map((invite) => (
@@ -262,7 +271,9 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
             </section>
 
             {verified && invitations.length === 0 && !invites.isPending ? (
-              <p className="mb-0 mt-6 text-meta text-text-3">Invited by email? Open the link in your invitation to join.</p>
+              <p className="mb-0 mt-6 text-meta text-text-3">
+                Invited by email? Open the link in your invite email to join.
+              </p>
             ) : null}
           </div>
         </main>

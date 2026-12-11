@@ -1,0 +1,497 @@
+/*
+ * The landing page's motion, ported from the emailed page (hero2.css, page3.css, style.css).
+ * Hooks are set by landing-motion.tsx and motion/*.ts; with reduced motion the page is still.
+ */
+.lp {
+  --eo: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Header: hides on the way down, back on the way up; its colour follows the ground under it. */
+.lp .nav {
+  transition: transform 0.35s var(--eo);
+}
+.lp .nav.is-hidden {
+  transform: translateY(-140%);
+}
+.lp .nav .bar {
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.lp[data-head='paper'] .nav .bar {
+  background: rgb(244 239 230 / 0.92);
+  color: #141210;
+  box-shadow: 0 0 0 1px rgb(20 18 16 / 0.1);
+}
+.lp[data-head='paper'] .nav ul a,
+.lp[data-head='paper'] .nav .in {
+  color: rgb(20 18 16 / 0.72);
+}
+
+/* Hero: one screen tall; the silk ribbon runs through the band under the words. */
+.lp .hero {
+  --dx: 0;
+  --dy: 0;
+  --out: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-bottom: clamp(20px, 4.4vh, 40px);
+}
+.lp .hero .copy {
+  position: relative;
+  z-index: 2;
+}
+.lp .hero .stage {
+  flex: 1 0 190px;
+}
+.lp .hero-bg,
+.lp .hero-bg i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lp .hero-bg {
+  z-index: 0;
+  translate: 0 calc(var(--out) * 120px);
+}
+.lp .hero-bg .glow {
+  background:
+    radial-gradient(62% 52% at 50% 112%, rgb(244 239 230 / 0.28), rgb(244 239 230 / 0.07) 48%, transparent 72%),
+    radial-gradient(36% 30% at 12% 8%, rgb(244 239 230 / 0.045), transparent 70%);
+}
+.lp .hero-bg .haze {
+  background: radial-gradient(30% 34% at 80% 76%, rgb(107 59 255 / 0.16), transparent 70%);
+}
+.lp .hero-bg .beams {
+  top: auto;
+  height: 52%;
+  opacity: 0.38;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 46px,
+    rgb(244 239 230 / 0.05) 46px 47px,
+    transparent 47px 92px,
+    rgb(244 239 230 / 0.025) 92px 94px
+  );
+  mask: radial-gradient(64% 92% at 50% 100%, #000 25%, transparent 74%);
+}
+.lp .hero-bg .grain {
+  opacity: 0.05;
+  background: url('/images/site/grain.png') 0 0 / 160px;
+}
+.lp .silk {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+  scale: calc(1 + var(--out) * 0.12);
+}
+.lp .hero .h1 .ln {
+  display: block;
+  overflow: hidden;
+  padding: 0.02em 0.04em 0.1em;
+  margin: -0.02em -0.04em -0.1em;
+}
+.lp .hero .h1 .wd,
+.lp .hero .h1 .ch {
+  display: inline-block;
+}
+/* The words leave with the scroll itself (no easing on top of it); the cursor only nudges them. */
+.lp .hero .copy {
+  translate: 0 calc(var(--out) * -48px);
+  opacity: calc(1 - var(--out) * 1.4);
+}
+.lp .hero .h1,
+.lp .hero .lede,
+.lp .hero .ctas {
+  translate: calc(var(--dx) * -5px) calc(var(--dy) * -3px);
+  transition: translate 0.8s var(--eo);
+}
+/* A return visit: the headline rises once, quietly. The first visit's intro drives these itself. */
+html:not(.lp-show-loader) .lp .hero .wd {
+  transition: transform 0.8s var(--eo);
+}
+html:not(.lp-show-loader) .lp .hero .ln + .ln .wd {
+  transition-delay: 0.08s;
+}
+html:not(.lp-show-loader) .lp [data-in],
+html:not(.lp-show-loader) .lp .hero-bg,
+html:not(.lp-show-loader) .lp .silk {
+  transition: opacity 0.8s ease-out 0.15s;
+}
+.lp [data-magnet] {
+  transition: translate 0.5s var(--eo);
+}
+
+/* Before the first paint: the hero waits for its entrance or the intro. */
+html.lp-pre .lp .hero .wd {
+  transform: translateY(110%);
+}
+html.lp-pre .lp [data-in],
+html.lp-pre .lp .hero-bg,
+html.lp-pre .lp .silk {
+  opacity: 0;
+}
+html.lp-show-loader .lp .nav .logo,
+html.lp-show-loader .lp .nav ul,
+html.lp-show-loader .lp .nav .in,
+html.lp-show-loader .lp .nav .btn,
+html.lp-show-loader .lp .nav .menu {
+  opacity: 0;
+}
+
+/* The first-visit intro: a violet thread writes the phrase, a sun rises and opens onto the page. */
+.lp-intro,
+.lp-intro__mark {
+  display: none;
+}
+/* The paper is up from the first paint, so the dark page never flashes before the intro starts. */
+html.lp-show-loader .lp-intro:not(.is-done) {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #f4efe6;
+}
+@property --hole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lp-intro.is-on {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #f4efe6;
+  pointer-events: none;
+  mask: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1px));
+}
+.lp-intro__svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lp-intro__svg path {
+  fill: none;
+  stroke: #6b3bff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lp-intro__flood {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.lp-intro__flood::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #6b3bff;
+  clip-path: circle(var(--sun, 0px) at 50% calc(100% + 40px));
+}
+.lp-intro__lead {
+  position: absolute;
+  inset: 0;
+  background: #4a22d6;
+  clip-path: circle(0px at 50% 100%);
+}
+.lp-intro__echo {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 40px);
+  z-index: 3;
+  width: 260vmax;
+  height: 260vmax;
+  margin: -130vmax 0 0 -130vmax;
+  border: 2px solid rgb(244 239 230 / 0.55);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.lp-echo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  white-space: nowrap;
+  font-family: var(--font-general-sans), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.85);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.lp-intro__mark.is-on {
+  display: block;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 101;
+  font:
+    700 72px/1 var(--font-general-sans),
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  color: #141210;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lp-intro__mark .lw,
+.lp-intro__mark .lt {
+  display: inline-block;
+}
+.lp-intro__mark .lt {
+  will-change: transform;
+}
+
+/* The call card: the edge brightens while a line is typed; a caret follows the words. */
+.lp .call {
+  transition:
+    box-shadow 0.3s ease,
+    translate 0.6s var(--eo);
+}
+.lp .call.is-typing {
+  box-shadow:
+    0 0 0 1px rgb(244 239 230 / 0.32),
+    0 0 0 5px rgb(244 239 230 / 0.04),
+    0 40px 80px -40px rgb(0 0 0 / 0.7);
+}
+.lp .tx li.now::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  opacity: 0;
+}
+.lp .call.is-typing .tx li.now::after {
+  opacity: 0.8;
+}
+.lp .meter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.lp .meter i {
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--good);
+  transform: scaleY(0.25);
+}
+
+/* Each new line of the call arrives quietly. */
+.lp .tx li.in {
+  animation: lp-p3line 0.4s var(--eo) both;
+}
+@keyframes lp-p3line {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The hero's play button shows pause and the time while the call plays. */
+.lp [data-hero-play] .i-pause,
+.lp [data-hero-play].is-playing .i-play {
+  display: none;
+}
+.lp [data-hero-play].is-playing .i-pause {
+  display: inline;
+}
+
+/* One thick paper line threads through the page; difference blend keeps it visible on both grounds. */
+.lp .p3 {
+  position: relative;
+}
+.lp .thread {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+.lp .thread path {
+  fill: none;
+  stroke: #f4efe6;
+  stroke-width: clamp(2px, 0.22vw, 3px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lp .p3 > section > :not(.close-glow, .close-ribbon) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Paper sections open from a rounded card as they arrive. */
+.lp.lp-anim [data-flip] {
+  position: relative;
+  background: transparent;
+}
+.lp.lp-anim [data-flip]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--paper);
+  clip-path: inset(0 var(--fi, 0px) round var(--fr, 0px));
+}
+
+/* Headings rise word by word; blocks spring in. */
+.lp.lp-anim [data-words] .w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.lp.lp-anim [data-words] .wi {
+  display: inline-block;
+  transform: translateY(105%);
+  transition: transform 0.7s var(--eo);
+  transition-delay: calc(var(--i) * 30ms);
+}
+.lp.lp-anim [data-words].is-in .wi {
+  transform: none;
+}
+.lp.lp-anim [data-pop] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.6s var(--eo);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+.lp.lp-anim [data-pop].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* The record: candidates light up as the line passes; the answers arrive in order. */
+.lp.lp-anim .lrow {
+  transition: opacity 0.5s ease-out;
+}
+.lp.lp-anim .lrow:not(.is-lit) {
+  opacity: 0.4;
+}
+.lp.lp-anim .record .answers > div {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.4s ease-out,
+    transform 0.5s var(--eo);
+}
+.lp.lp-anim .record.is-in .answers > div {
+  opacity: 1;
+  transform: none;
+}
+.lp .record.is-in .answers > div:nth-child(1) {
+  transition-delay: 0.25s;
+}
+.lp .record.is-in .answers > div:nth-child(2) {
+  transition-delay: 0.35s;
+}
+.lp .record.is-in .answers > div:nth-child(3) {
+  transition-delay: 0.45s;
+}
+.lp .record.is-in .answers > div:nth-child(4) {
+  transition-delay: 0.55s;
+}
+
+/* Close: the headline grows into place and the ribbon returns behind it. */
+.lp .close {
+  --cp: 1;
+}
+.lp .close .close-h {
+  transform: scale(calc(0.94 + var(--cp) * 0.06));
+  transform-origin: 50% 60%;
+}
+.lp .close-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 50% 115%, rgb(244 239 230 / 0.26), rgb(244 239 230 / 0.06) 50%, transparent 74%),
+    radial-gradient(30% 30% at 78% 80%, rgb(107 59 255 / 0.14), transparent 70%);
+}
+.lp .close-ribbon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18%;
+  z-index: 1;
+  height: 64%;
+  pointer-events: none;
+  mask: linear-gradient(#000 55%, transparent 78%);
+  opacity: calc(var(--cp) * 0.9);
+  transform: translateX(calc((1 - var(--cp)) * -18%)) scaleY(calc(0.4 + var(--cp) * 0.6));
+  mix-blend-mode: screen;
+}
+.lp .close-ribbon svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: lp-p3drift 9s ease-in-out infinite alternate;
+}
+.lp .close-ribbon path {
+  fill: none;
+  stroke: #f4efe6;
+  stroke-width: 1.1;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes lp-p3drift {
+  to {
+    transform: translateX(-3%) translateY(2%);
+  }
+}
+
+@media (max-width: 860px) {
+  .lp .hero .stage {
+    flex: 0 0 clamp(150px, 24vh, 220px);
+  }
+  .lp-intro__mark.is-on {
+    font-size: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp .hero .h1,
+  .lp .hero .lede,
+  .lp .hero .ctas,
+  .lp .hero-bg,
+  .lp .silk {
+    translate: none !important;
+    scale: none !important;
+    opacity: 1 !important;
+  }
+  .lp .close .close-h {
+    transform: none;
+  }
+  .lp .close-ribbon {
+    opacity: 0.6;
+    transform: none;
+  }
+  .lp .close-ribbon svg {
+    animation: none;
+  }
+}

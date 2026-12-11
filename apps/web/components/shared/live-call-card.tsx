@@ -127,7 +127,7 @@ export function LiveCallCard({
       >
         <div className="flex min-w-0 items-center gap-3">
           {/* The agent acts the call out (ringing, listening, done, missed); the tag says it in words. */}
-          <Agent size={40} state={agentStateFor(shown)} colour="glass" onLight />
+          <Agent size={40} state={agentStateFor(shown)} colour="pearl" />
           <div className="min-w-0 flex-1">
             <p className="m-0 truncate text-label font-semibold">{name}</p>
             {workLabel ? <p className="m-0 truncate text-meta text-text-3">{workLabel}</p> : null}

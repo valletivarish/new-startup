@@ -203,7 +203,7 @@ function AgentNote({ contact, job }: { contact: string; job: string }) {
   return (
     <aside aria-labelledby="home-agent-note" className="rounded-card border border-border bg-subtle p-5 sm:p-6">
       <div className="flex items-center gap-3">
-        <Agent size={56} state="idle" onLight hoverable />
+        <Agent size={56} state="idle" colour="pearl" hoverable />
         <h2 id="home-agent-note" className="m-0 text-title font-semibold text-text">
           Then HRVoice makes the calls
         </h2>

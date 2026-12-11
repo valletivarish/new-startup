@@ -354,7 +354,7 @@ export function TranscriptCard({
           glass && '[text-shadow:0_1px_2px_var(--scrim)]',
         )}
       >
-        <Agent size={40} state={agentState} colour="glass" onLight={!glass} />
+        <Agent size={40} state={agentState} colour="pearl" />
         <div className="min-w-0 flex-1">
           <p className="m-0 truncate text-base font-semibold tracking-tight">{title}</p>
           {subtitle ? (

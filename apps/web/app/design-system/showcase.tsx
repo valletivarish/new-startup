@@ -102,7 +102,7 @@ const PHONE = '+919000000001';
 const MB = 1024 * 1024;
 
 const TURNS: TranscriptTurn[] = [
-  { speaker: 'agent', at: 4, text: 'Hello, this is the hiring agent calling about the Java backend developer role. Is now a good time for a few questions?' },
+  { speaker: 'agent', at: 4, text: 'Hello, this is HRVoice calling about the Java backend developer role. Is now a good time for a few questions?' },
   { speaker: 'contact', name: 'Priya Sharma', at: 11, text: 'Yes, I have a few minutes.' },
   { speaker: 'agent', at: 15, text: 'How many years have you worked with Spring Boot?' },
   { speaker: 'contact', name: 'Priya Sharma', at: 21, text: 'About four years, mostly on payment services.' },
@@ -1285,6 +1285,8 @@ function LegacySection() {
 export function Showcase() {
   return (
     <PageMain>
+      {/* Draws this page in the app's colours, as the app frame does (globals.css, [data-app-theme]). */}
+      <div data-app-theme hidden />
       <PageHeader
         title="Design system"
         description="Every Strip Board primitive and shared component, in every state. Development only: this route returns 404 in production. Every name, number and link here is a sample."

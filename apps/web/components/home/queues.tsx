@@ -253,7 +253,7 @@ function ReviewCard({ queue, canSeePeople }: { queue: HomeQueue; canSeePeople: b
         count={queue.total}
         // The agent reports how its calls went: done once answers are waiting.
         lead={
-          <Agent size={40} state={queue.total > 0 ? 'done' : 'idle'} onLight hoverable className="-my-1 shrink-0" />
+          <Agent size={40} state={queue.total > 0 ? 'done' : 'idle'} colour="pearl" hoverable className="-my-1 shrink-0" />
         }
         action={
           first ? (

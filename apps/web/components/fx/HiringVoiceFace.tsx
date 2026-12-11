@@ -16,5 +16,5 @@ export function HiringVoiceFace({
   /** Width and height in px. */
   size?: number;
 }) {
-  return <Agent size={size} state={state} colour="glass" onLight />;
+  return <Agent size={size} state={state} colour="pearl" />;
 }

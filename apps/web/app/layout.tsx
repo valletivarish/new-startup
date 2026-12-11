@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Geist, Instrument_Serif } from 'next/font/google';
+import localFont from 'next/font/local';
 import { ShellFrame } from '../components/AppShell';
 import { AppProviders } from '../components/layout/AppProviders';
 import { BRAND } from '../lib/brand';
@@ -22,6 +23,20 @@ const accentSerif = Instrument_Serif({
   weight: '400',
   style: ['italic'],
   variable: '--font-accent',
+  display: 'swap',
+});
+
+// General Sans, as on the home page (components/landing/landing.tsx). Only the variable is set here:
+// the signed-in app picks it up through its tokens (globals.css, [data-app-theme]); public pages
+// load and apply it themselves.
+const generalSans = localFont({
+  src: [
+    { path: './fonts/general-sans-400.woff2', weight: '400' },
+    { path: './fonts/general-sans-500.woff2', weight: '500' },
+    { path: './fonts/general-sans-600.woff2', weight: '600' },
+    { path: './fonts/general-sans-700.woff2', weight: '700' },
+  ],
+  variable: '--font-general-sans',
   display: 'swap',
 });
 
@@ -52,7 +67,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // Browser extensions (screen recorders, password managers) add classes and attributes to
     // <html> and <body> before React loads. Ignore those two elements' own attributes only;
     // everything inside them is still checked.
-    <html lang="en" className={`${geist.variable} ${accentSerif.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${geist.variable} ${accentSerif.variable} ${generalSans.variable}`}
+      suppressHydrationWarning
+    >
       <body suppressHydrationWarning>
         <div aria-hidden hidden dangerouslySetInnerHTML={{ __html: DIRECTION_CONTRACT }} />
         <AppProviders>

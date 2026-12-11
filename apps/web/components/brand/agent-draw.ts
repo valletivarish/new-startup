@@ -324,7 +324,7 @@ export function agentFrame(a: AgentLook, t: number, id: string): AgentFrame {
         return `<path d="${sideArc(54 + k * (a.small ? 9 : 7), 1, 22 - k * 2)}" opacity="${r1(Math.min(1, o))}"/>`;
       })
       .join('');
-    extra = `<g stroke="${a.onLight ? ink : '#b4ec51'}" stroke-width="${a.small ? 5 : 3.2}" stroke-linecap="round" fill="none">${waves}</g>`;
+    extra = `<g stroke="${a.onLight ? ink : '#b39dff'}" stroke-width="${a.small ? 5 : 3.2}" stroke-linecap="round" fill="none">${waves}</g>`;
     ear = a.small ? 0 : 0.15 + speech * 0.7;
   }
   if (!still && state === 'ringing') {
@@ -352,7 +352,7 @@ export function agentFrame(a: AgentLook, t: number, id: string): AgentFrame {
     ]
       .map(([x, y], i) => {
         const p = (t * 0.9 + i * 0.25) % 1;
-        return `<circle cx="${x}" cy="${r1(y! - p * 6)}" r="${r1(2.4 * (1 - p))}" fill="#b4ec51" opacity="${r1(1 - p)}"/>`;
+        return `<circle cx="${x}" cy="${r1(y! - p * 6)}" r="${r1(2.4 * (1 - p))}" fill="#b39dff" opacity="${r1(1 - p)}"/>`;
       })
       .join('');
   }
@@ -390,7 +390,7 @@ export function agentMarkup(a: AgentLook, t: number, id = 'agent'): string {
     `<defs>` +
     `<radialGradient id="${id}-body" cx="0.38" cy="0.3" r="0.78"><stop offset="0" stop-color="${c.light}"/><stop offset="0.38" stop-color="${c.mid}"/><stop offset="0.8" stop-color="${c.deep}"/><stop offset="1" stop-color="${c.dark}"/></radialGradient>` +
     `<radialGradient id="${id}-edge" cx="0.5" cy="0.46" r="0.56"><stop offset="0.7" stop-color="${c.dark}" stop-opacity="0"/><stop offset="1" stop-color="${c.dark}" stop-opacity="0.55"/></radialGradient>` +
-    `<radialGradient id="${id}-foot" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="0.55" stop-color="#d8f7a8" stop-opacity="0.22"/><stop offset="1" stop-color="#d8f7a8" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${id}-foot" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="0.55" stop-color="#c9b8ff" stop-opacity="0.22"/><stop offset="1" stop-color="#c9b8ff" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="${id}-shine" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="${id}-voice" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.45" stop-color="${c.glow}" stop-opacity="0.35"/><stop offset="1" stop-color="${c.glow}" stop-opacity="0"/></radialGradient>` +
     `<linearGradient id="${id}-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.35"/></linearGradient>` +
@@ -398,7 +398,7 @@ export function agentMarkup(a: AgentLook, t: number, id = 'agent'): string {
     `<linearGradient id="${id}-eye" gradientUnits="userSpaceOnUse" x1="0" y1="36" x2="0" y2="60"><stop offset="0" stop-color="${c.eyeLift}"/><stop offset="1" stop-color="${c.eye}"/></linearGradient>` +
     `<radialGradient id="${id}-shadow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#0e1116" stop-opacity="0.32"/><stop offset="1" stop-color="#0e1116" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="${id}-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0.55" stop-color="${c.glow}" stop-opacity="${a.small ? 0.2 : 0.32}"/><stop offset="1" stop-color="${c.glow}" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="${id}-ear" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.5" stop-color="#d8f7a8" stop-opacity="0.35"/><stop offset="1" stop-color="#d8f7a8" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${id}-ear" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.5" stop-color="#c9b8ff" stop-opacity="0.35"/><stop offset="1" stop-color="#c9b8ff" stop-opacity="0"/></radialGradient>` +
     `<clipPath id="${id}-clip"><path d="${path}"/></clipPath>` +
     `</defs>` +
     ground +

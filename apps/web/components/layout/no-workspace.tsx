@@ -130,7 +130,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
   }
 
   return (
-    <div className="fixed inset-0 overflow-y-auto bg-ground text-text">
+    <div data-app-theme className="fixed inset-0 overflow-y-auto bg-ground text-text">
       <div className="mx-auto flex min-h-full w-full max-w-[36rem] flex-col px-4 py-4 sm:px-6 sm:py-6">
         <header className="flex items-center justify-between gap-3">
           <BrandLink href="/jobs" />

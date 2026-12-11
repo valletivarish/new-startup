@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowRight, ArrowUp, Mic, UserRound, X } from 'lucide-react';
+import { ArrowUp, Mic, UserRound, X } from 'lucide-react';
 import { Agent } from '../brand/agent';
 import type { AgentState } from '../brand/agent-draw';
 import { cn } from '../ui/cn';
@@ -80,7 +80,7 @@ type Voice = 'unsupported' | 'off' | 'on' | 'blocked' | 'offline' | 'nomic';
 const VOICE_NOTE: Record<Voice, string> = {
   unsupported: '',
   off: `Turn this on, then say “${WAKE_PHRASE}” and your question. It answers out loud, even with the chat closed.`,
-  on: `Listening. With the chat open, just ask. Closed, say “${WAKE_PHRASE}” and your question; it answers out loud. While this is on, your browser’s speech service hears what you say.`,
+  on: `Listening. Ask out loud. With the chat closed, start with “${WAKE_PHRASE}”. While this is on, your browser’s speech service hears what you say.`,
   blocked: 'The microphone is blocked for this site. Allow it from the address bar, then turn this on again.',
   offline: 'Hands-free needs a connection to your browser’s speech service. Turn it on again when you’re online.',
   nomic:
@@ -412,8 +412,7 @@ const ENTRIES: readonly Entry[] = [
 
 const SUGGESTED = ['how', 'cost', 'start', 'language', 'decide', 'data'] as const;
 
-const GREETING =
-  'Hi. I answer common questions about HRVoice instantly, from what this page says. For anything else, talk to a person on the team.';
+const GREETING = 'Pick a question or type your own. For anything this page doesn’t cover, switch to Talk to a person.';
 
 /** The best answer for a typed question, or null. Pure; exported for tests. */
 export function answerFor(question: string): Entry | null {
@@ -797,10 +796,27 @@ export function SiteChat() {
               </h2>
               <p className="m-0 text-[0.75rem] leading-snug text-white/65">
                 {tab === 'bot'
-                  ? 'Instant answers from this page'
+                  ? 'Answers come from this page'
                   : 'A person reads every message. We reply here and by email.'}
               </p>
             </div>
+            {tab === 'bot' && voice !== 'unsupported' ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={listening}
+                aria-label="Hands-free"
+                aria-describedby={`${panelId}-hf-note`}
+                title={listening ? 'Hands-free is on' : 'Hands-free: ask out loud'}
+                onClick={() => setHandsFree(!listening)}
+                className={cn(
+                  'grid size-11 place-items-center rounded-full transition-colors focus-visible:outline-white',
+                  listening ? 'bg-[#6b3bff] text-white' : 'text-white/80 hover:bg-white/10 hover:text-white',
+                )}
+              >
+                <Mic aria-hidden strokeWidth={1.75} className="size-5" />
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={close}
@@ -828,7 +844,7 @@ export function SiteChat() {
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'h-11 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-200 focus-visible:outline-white',
+                  'h-10 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-200 focus-visible:outline-white',
                   tab === t.id ? 'bg-[#f4efe6] text-[#141210]' : 'text-white/80 hover:bg-white/10 hover:text-white',
                 )}
               >
@@ -845,53 +861,29 @@ export function SiteChat() {
             className={cn('min-h-0 flex-1 flex-col', tab === 'bot' ? 'flex' : 'hidden')}
           >
             {voice !== 'unsupported' ? (
-              <div className="border-b border-white/10 px-4 py-2.5">
-                <div className="flex items-center gap-3">
-                  <Mic
-                    aria-hidden
-                    strokeWidth={1.75}
-                    className={cn('size-4 shrink-0', listening ? 'text-[#b39dff]' : 'text-white/65')}
-                  />
-                  <span id={`${panelId}-hf`} className="flex-1 text-[0.8125rem] font-medium">
-                    Hands-free
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={listening}
-                    aria-labelledby={`${panelId}-hf`}
-                    aria-describedby={`${panelId}-hf-note`}
-                    onClick={() => setHandsFree(!listening)}
-                    className="group grid h-11 w-14 shrink-0 place-items-center rounded-full"
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'relative h-6 w-10 rounded-full border transition-colors duration-200',
-                        listening
-                          ? 'border-[#6b3bff] bg-[#6b3bff]'
-                          : 'border-white/30 bg-white/10 group-hover:bg-white/20',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'absolute top-0.5 size-[1.125rem] rounded-full bg-white shadow transition-[left] duration-200',
-                          listening ? 'left-[1.0625rem]' : 'left-0.5',
-                        )}
-                      />
-                    </span>
-                  </button>
-                </div>
+              <div
+                className={cn(
+                  'border-b border-white/10 px-4 py-2.5',
+                  voice === 'off' && 'sr-only',
+                  voice === 'on' && 'bg-[#6b3bff]/[0.12]',
+                )}
+              >
                 <p
                   id={`${panelId}-hf-note`}
                   className={cn(
-                    'm-0 mt-0.5 text-[0.75rem] leading-snug',
+                    'm-0 flex gap-2 text-[0.75rem] leading-snug',
                     voice === 'blocked' || voice === 'offline' || voice === 'nomic'
                       ? 'text-[#ffb4a8]'
-                      : 'text-white/65',
+                      : 'text-white/80',
                   )}
                 >
-                  {VOICE_NOTE[voice]}
+                  {voice === 'on' ? (
+                    <span
+                      aria-hidden
+                      className="mt-1 size-2 shrink-0 rounded-full bg-[#b39dff] motion-safe:animate-pulse"
+                    />
+                  ) : null}
+                  <span>{VOICE_NOTE[voice]}</span>
                 </p>
                 {listening && heard ? (
                   <p aria-live="polite" className="m-0 mt-1 truncate text-[0.75rem] text-white/85">
@@ -981,21 +973,6 @@ export function SiteChat() {
               </ol>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setTab('person')}
-              className="mx-3 mb-2 flex min-h-11 items-center gap-3 rounded-[14px] border border-white/[0.12] bg-white/[0.05] px-3.5 py-2 text-left transition-colors hover:bg-white/10 focus-visible:outline-white"
-            >
-              <UserRound aria-hidden strokeWidth={1.75} className="size-[1.125rem] shrink-0 text-white/80" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[0.875rem] font-medium">Talk to a person</span>
-                <span className="block text-[0.75rem] leading-snug text-white/65">
-                  Goes to the team, who reply here and by email.
-                </span>
-              </span>
-              <ArrowRight aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-white/65" />
-            </button>
-
             <form
               onSubmit={onSubmit}
               className="flex items-center gap-2 border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3"
@@ -1010,13 +987,13 @@ export function SiteChat() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Ask about calls, pricing or starting"
                 autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.875rem] text-white placeholder:text-white/55 focus-visible:border-white/40"
+                className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.875rem] text-white placeholder:text-white/55 focus-visible:border-[#8b6bff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b6bff]/40"
               />
               <button
                 type="submit"
                 aria-label="Send"
                 disabled={!draft.trim()}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#6b3bff] text-white transition-[opacity,scale] disabled:opacity-40 motion-safe:active:[scale:0.95]"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#6b3bff] text-white transition-[background-color,color,scale] hover:bg-[#7d55ff] disabled:bg-white/[0.08] disabled:text-white/35 motion-safe:active:[scale:0.95]"
               >
                 <ArrowUp aria-hidden strokeWidth={2} className="size-5" />
               </button>

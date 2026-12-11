@@ -14,10 +14,25 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, Input } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
+import { HomeLogo, PUBLIC } from '@/components/site/public-shell';
 
+/** Night ground and cream ink as on the home page; the form sits on a raised card. */
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto min-h-dvh w-full max-w-md bg-canvas px-4 py-8 text-text sm:py-14">{children}</main>;
+  return (
+    <div className={`min-h-dvh ${PUBLIC}`}>
+      <div className="pub-air min-h-dvh px-5 pb-16 pt-6 sm:pt-10">
+        <div className="mx-auto w-full max-w-md">
+          <HomeLogo />
+          <main className="mt-6 rounded-canvas border border-[rgb(244_239_230/0.14)] bg-[#1d1a17] p-6 sm:mt-10 sm:p-8">
+            {children}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
 }
+
+const H1 = 'pub-h1 m-0 !text-[clamp(1.75rem,1.2rem+2vw,2.25rem)] !leading-[1.1]';
 
 /** Now, as a datetime-local value. */
 const minLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -55,8 +70,8 @@ export default function CandidateLinkPage() {
     const m = toUserMessage(link.error, 'open this link');
     return (
       <Shell>
-        <h1 className="m-0 text-page">{gone ? 'This link doesn’t work' : m.title}</h1>
-        <p className="mb-0 mt-2 text-body text-text-2">
+        <h1 className={H1}>{gone ? 'This link doesn’t work' : m.title}</h1>
+        <p className="mb-0 mt-3 text-body text-text-2">
           {gone ? 'It may have been used already or expired. Ask the company that sent it for a new one.' : m.detail}
         </p>
       </Shell>
@@ -68,8 +83,8 @@ export default function CandidateLinkPage() {
   if (done) {
     return (
       <Shell>
-        <h1 className="m-0 text-page">You’re all set</h1>
-        <p role="status" className="mb-0 mt-2 text-body text-text-2">
+        <h1 className={H1}>You’re all set</h1>
+        <p role="status" className="mb-0 mt-3 text-body text-text-2">
           {done.scheduledFor
             ? `${companyName} will call you on ${new Date(done.scheduledFor).toLocaleString()} about the ${jobTitle} role. Calls only happen between 9 am and 8 pm India time.`
             : `${companyName} will call you shortly about the ${jobTitle} role. Please keep your phone nearby.`}
@@ -111,8 +126,8 @@ export default function CandidateLinkPage() {
 
   return (
     <Shell>
-      <h1 className="m-0 text-page">{jobTitle}</h1>
-      <p className="mb-0 mt-2 text-body text-text-2">
+      <h1 className={H1}>{jobTitle}</h1>
+      <p className="mb-0 mt-3 text-body text-text-2">
         {companyName} would like to screen you for this role with a short phone call from our AI assistant. Tell us
         where to reach you and when.
       </p>
@@ -190,7 +205,7 @@ export default function CandidateLinkPage() {
         </div>
 
         {errors.form ? <Alert kind="error">{errors.form}</Alert> : null}
-        <Button type="submit" size="lg" loading={busy} className="w-full">
+        <Button type="submit" size="lg" loading={busy} className="w-full rounded-full">
           {mode === 'now' ? 'Call me now' : 'Schedule my call'}
         </Button>
         <p className="m-0 text-meta text-text-3">

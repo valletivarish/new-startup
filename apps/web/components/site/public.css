@@ -1,0 +1,250 @@
+/*
+  The public pages beyond the home page (/privacy, /terms, the candidate link, 404) in the home
+  page's colours (components/landing/landing.css): night ground, cream ink, hairlines, one violet.
+  Scoped to .pub: it re-points the .site tokens the legal pages and their footer use, and the app
+  tokens the candidate form's controls use, then copies the landing's nav, logo and buttons.
+*/
+.site.pub,
+.pub {
+  --site-black: #141210;
+  --site-raised: #1d1a17;
+  --site-line: rgb(244 239 230 / 0.14);
+  --site-fg: #f4efe6;
+  --site-fg-2: rgb(244 239 230 / 0.76);
+  --site-fg-3: rgb(244 239 230 / 0.6);
+  /* The old lime accent, now the violet: bullets and the footer's live dot. */
+  --site-lime-rgb: 139 107 255;
+  --violet: #6b3bff;
+  --violet2: #7d55ff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* The app's tokens, for the form controls on the candidate page. */
+  --canvas: #1d1a17;
+  --subtle: #24201c;
+  --muted: #2b2622;
+  --border: rgb(244 239 230 / 0.14);
+  --border-input: rgb(244 239 230 / 0.42);
+  --text: #f4efe6;
+  --text-2: rgb(244 239 230 / 0.76);
+  --text-3: rgb(244 239 230 / 0.6);
+  --primary: #6b3bff;
+  --primary-hover: #7d55ff;
+  --primary-foreground: #f4efe6;
+  --accent: #8b6bff;
+  --accent-soft: rgb(139 107 255 / 0.28);
+  --focus-ring: #8b6bff;
+  --status-danger-text: #ff9b8a;
+  --status-danger-bg: rgb(255 110 90 / 0.1);
+  --status-danger-border: rgb(255 130 110 / 0.35);
+
+  background-color: #141210;
+  color: #f4efe6;
+  font-family: var(--font-general-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+html:has(.pub) {
+  background-color: #141210;
+  color-scheme: dark;
+}
+.pub :focus-visible {
+  outline: 2px solid #8b6bff;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.pub .pbtn:focus-visible {
+  border-radius: 999px;
+}
+
+.pub .pub-h1,
+.pub .pub-h2 {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.pub .pub-h1 {
+  font-size: clamp(2.5rem, 1rem + 3.9vw, 4.5rem);
+  line-height: 1.02;
+}
+.pub .pub-h2 {
+  font-size: clamp(1.375rem, 1.1rem + 0.6vw, 1.75rem);
+  line-height: 1.15;
+}
+
+/* The header's air, as under the home page's footer: a low violet haze and a little grain. */
+.pub .pub-air {
+  position: relative;
+  overflow: hidden;
+}
+.pub .pub-air::before,
+.pub .pub-air::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pub .pub-air::before {
+  background: radial-gradient(46% 70% at 82% 112%, rgb(107 59 255 / 0.2), transparent 72%);
+}
+.pub .pub-air::after {
+  opacity: 0.05;
+  background: url('/images/site/grain.png') 0 0 / 160px;
+}
+.pub .pub-air > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Long-form reading: a comfortable measure and line height. */
+.pub .prose-legal p,
+.pub .prose-legal li {
+  max-width: 68ch;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* The giant faded wordmark belongs to the home page's footer only: hide the shared footer's copy here. */
+.pub footer > p[data-text] {
+  display: none;
+}
+
+/* Buttons: violet for the main action, a hairline pill for the rest. */
+.pub .pbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 32px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+.pub .pbtn:active {
+  transform: scale(0.97);
+}
+.pub .pbtn.p {
+  background: var(--violet);
+  color: #f4efe6;
+}
+.pub .pbtn.s {
+  background: transparent;
+  color: #f4efe6;
+  box-shadow: inset 0 0 0 1px var(--site-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pub .pbtn.p:hover {
+    background: var(--violet2);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -12px rgb(107 59 255 / 0.7);
+  }
+  .pub .pbtn.s:hover {
+    background: #f4efe6;
+    color: #141210;
+    box-shadow: inset 0 0 0 1px #f4efe6;
+  }
+}
+
+.pub .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f4efe6;
+  text-decoration: none;
+}
+.pub .logo svg {
+  flex-shrink: 0;
+}
+
+/* Nav: the home page's floating bar, fixed. */
+.pub .pnav {
+  position: fixed;
+  inset: 16px 0 auto;
+  z-index: 40;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.pub .pnav .bar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 12px 0 28px;
+  border-radius: 999px;
+  background: rgb(20 18 16 / 0.78);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 0 0 1px var(--site-line);
+}
+.pub .pnav ul {
+  display: flex;
+  gap: 32px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.pub .pnav ul a,
+.pub .pnav .in {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #f4efe6;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+.pub .pnav .pbtn {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 0.9375rem;
+}
+.pub .pnav .menu {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pub .pnav ul a:hover,
+  .pub .pnav .in:hover {
+    color: var(--site-fg-3);
+  }
+}
+@media (max-width: 1100px) {
+  .pub .pnav ul {
+    display: none;
+  }
+  .pub .pnav .bar {
+    gap: 16px;
+  }
+  .pub .pnav .in {
+    margin-left: auto;
+  }
+  .pub .pnav .menu {
+    display: grid;
+  }
+}
+@media (max-width: 640px) {
+  .pub .pnav {
+    top: 12px;
+    padding: 0 16px;
+  }
+  .pub .pnav .bar {
+    height: 56px;
+    padding: 0 8px 0 20px;
+  }
+  .pub .pnav .in {
+    display: none;
+  }
+  .pub .pnav .pbtn {
+    margin-left: auto;
+  }
+}

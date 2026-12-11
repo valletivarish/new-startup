@@ -187,17 +187,35 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
         d += ` C${x} ${y1 + (y2 - y1) * 0.9} ${nx} ${y1 + (y2 - y1) * 0.1} ${nx} ${y2}`;
         x = nx;
       }
-      d += ` L${x} ${Math.min(bot, footTop)}`;
+      // the last section: the line turns in and ends at the closing band's sample-call button
+      const cta = s.matches('[data-close]') ? s.querySelector('.ctas > :last-child') : null;
+      const cr = cta?.getBoundingClientRect();
+      if (cr && cr.width) {
+        const by = cr.top - wr.top + cr.height / 2;
+        const fromRight = x > cr.right - wr.left;
+        const bx = fromRight ? cr.right - wr.left + 12 : cr.left - wr.left - 12;
+        const rad = Math.min(48, Math.abs(x - bx) / 2);
+        const dir = fromRight ? -1 : 1;
+        d += ` L${x} ${by - rad} Q${x} ${by} ${x + dir * rad} ${by} L${bx} ${by}`;
+      } else d += ` L${x} ${Math.min(bot, footTop)}`;
     });
     tpath.setAttribute('d', d);
     tLen = tpath.getTotalLength();
     tpath.style.strokeDasharray = `${tLen} ${tLen}`;
     samples = [];
+    // the draw key follows the line's depth, but keeps creeping on flat runs so the last turn draws, not snaps
+    let key = -1;
     let maxY = -1;
+    let flat = 0;
+    const step = tLen / 600;
     for (let k = 0; k <= 600; k++) {
-      const l = (tLen * k) / 600;
-      maxY = Math.max(maxY, tpath.getPointAtLength(l).y);
-      samples.push([maxY, l]);
+      const l = step * k;
+      const y = tpath.getPointAtLength(l).y;
+      if (y > maxY + step * 0.5) flat = 0;
+      else flat += step;
+      maxY = Math.max(maxY, y);
+      key = Math.max(key, maxY + flat * 0.35);
+      samples.push([key, l]);
     }
   };
   const threadUpdate = () => {

@@ -332,8 +332,6 @@ html.lp-show-loader .lp-intro:not(.is-done) {
   overflow: visible;
   pointer-events: none;
   mix-blend-mode: difference;
-  /* the line thins out into the close instead of stopping mid-air */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 280px), transparent);
 }
 .lp .thread path {
   fill: none;

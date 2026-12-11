@@ -205,10 +205,10 @@ export function Landing() {
 
           <section className="sec dk" data-sec data-ground="ink" aria-labelledby="sources-h">
             <div className="wrap">
-              <h2 id="sources-h" className="h2 center" data-words>
+              <h2 id="sources-h" className="h2" data-words>
                 Bring candidates in the way you already work
               </h2>
-              <p className="lede center" style={{ maxWidth: '50rem' }}>
+              <p className="lede" style={{ maxWidth: '50rem' }}>
                 Add people by hand, upload a spreadsheet or resumes, or connect your own systems.
               </p>
               <ul className="cols5">
@@ -346,7 +346,7 @@ export function Landing() {
                   Questions HR teams ask
                 </h2>
                 <p className="lede">Can’t find yours? Ask us and we’ll answer it.</p>
-                <OpenChatButton className="link">Ask a question</OpenChatButton>
+                <OpenChatButton className="btn s link">Ask a question</OpenChatButton>
               </div>
               <div className="faq">
                 {FAQ.map(({ question, answer }, i) => (

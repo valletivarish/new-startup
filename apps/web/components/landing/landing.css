@@ -647,9 +647,12 @@
 .lp .cols5 > li {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   padding: 8px 24px;
-  text-align: center;
+  text-align: left;
+}
+.lp .cols5 > li:first-child {
+  padding-left: 0;
 }
 .lp .cols5 > li + li {
   border-left: 1px solid var(--line);
@@ -1111,52 +1114,9 @@
   max-width: 26ch;
 }
 .lp .faqgrid .link {
-  display: inline-block;
   margin-top: 28px;
-  padding: 0;
-  border: 0;
-  font-size: 1.125rem;
-  font-weight: 500;
-  line-height: 2.5;
-  text-decoration: none;
-  background: linear-gradient(currentColor, currentColor) 0 78% / 100% 1.5px no-repeat;
-  cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  /* the underline runs out to the right and draws back in from the left */
-  .lp .faqgrid .link:hover {
-    animation: lp-wipe 560ms var(--ease-out);
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  .lp .faqgrid .link {
-    transition:
-      color 180ms ease,
-      background-size 220ms var(--ease-out);
-  }
-  .lp .faqgrid .link:hover {
-    color: #b39dff;
-    background-size: 100% 3px;
-  }
-}
-@keyframes lp-wipe {
-  0% {
-    background-position: 100% 78%;
-    background-size: 100% 1.5px;
-  }
-  45% {
-    background-position: 100% 78%;
-    background-size: 0% 1.5px;
-  }
-  46% {
-    background-position: 0 78%;
-    background-size: 0% 1.5px;
-  }
-  100% {
-    background-position: 0 78%;
-    background-size: 100% 1.5px;
-  }
-}
+
 .lp .faq details {
   border-bottom: 1px solid var(--line);
 }

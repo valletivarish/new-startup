@@ -498,3 +498,10 @@ html.lp-show-loader .lp-intro:not(.is-done) {
     animation: none;
   }
 }
+
+/* On a phone the line only shows as stubs at the edges, so it stays off there. */
+@media (max-width: 640px) {
+  .lp .thread {
+    display: none;
+  }
+}

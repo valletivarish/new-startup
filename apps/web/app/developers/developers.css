@@ -212,3 +212,16 @@ html:has(.dev) {
     margin-left: auto;
   }
 }
+
+/* Arriving from the home page: the page rises in instead of cutting. */
+@media (prefers-reduced-motion: no-preference) {
+  .dev main {
+    animation: dev-in 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+@keyframes dev-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

@@ -1,0 +1,164 @@
+/*
+  Sign in, create account, reset and invite in the home page's colours (components/landing/landing.css).
+  Scoped to .auth: it re-points the app tokens (globals.css) so the shared Field, Input, Button and
+  Alert draw dark, and adds the footer's haze, grain and wordmark.
+*/
+.auth {
+  --canvas: #1d1a17;
+  --subtle: rgb(244 239 230 / 0.04);
+  --muted: rgb(244 239 230 / 0.08);
+  --border: rgb(244 239 230 / 0.14);
+  /* Input edges a step above the hairline, so a field still reads as a field (WCAG 1.4.11). */
+  --border-input: rgb(244 239 230 / 0.28);
+  --text: #f4efe6;
+  --text-2: rgb(244 239 230 / 0.76);
+  --text-3: rgb(244 239 230 / 0.6);
+  --primary: #6b3bff;
+  --primary-hover: #7d55ff;
+  --primary-foreground: #f4efe6;
+  --accent: #8b6bff;
+  --accent-soft: rgb(139 107 255 / 0.3);
+  --focus-ring: #8b6bff;
+  --radius-button: 999px;
+  --shadow-float: none;
+  --status-info-text: #b9a6ff;
+  --status-info-bg: rgb(139 107 255 / 0.1);
+  --status-info-border: rgb(139 107 255 / 0.32);
+  --status-success-text: #8fe0b0;
+  --status-success-bg: rgb(143 224 176 / 0.08);
+  --status-success-border: rgb(143 224 176 / 0.3);
+  --status-warning-text: #f5c77e;
+  --status-warning-bg: rgb(245 199 126 / 0.08);
+  --status-warning-border: rgb(245 199 126 / 0.3);
+  --status-danger-text: #ffb4a8;
+  --status-danger-bg: rgb(255 180 168 / 0.08);
+  --status-danger-border: rgb(255 180 168 / 0.32);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #141210;
+  color: var(--text);
+  font-family: var(--font-general-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+html:has(.auth) {
+  background-color: #141210;
+}
+
+/* The footer's air: a low violet haze and a little grain. */
+.auth::before,
+.auth::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.auth::before {
+  background: radial-gradient(60% 55% at 50% 108%, rgb(107 59 255 / 0.16), transparent 72%);
+}
+.auth::after {
+  opacity: 0.05;
+  background: url('/images/site/grain.png') 0 0 / 160px;
+}
+
+.auth :focus-visible {
+  outline: 2px solid #8b6bff;
+  outline-offset: 4px;
+}
+
+.auth .auth-logo {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f4efe6;
+  text-decoration: none;
+}
+.auth .auth-logo svg {
+  flex-shrink: 0;
+}
+.auth .auth-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #f4efe6;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.auth .auth-card {
+  border-radius: 24px;
+  background: #1d1a17;
+  box-shadow: 0 0 0 1px var(--border);
+}
+/* Dark fields on the raised card: a cream wash instead of the card's own fill. */
+.auth .auth-card input:not([readonly]) {
+  background-color: rgb(244 239 230 / 0.06);
+}
+.auth .auth-card input[readonly] {
+  background-color: transparent;
+}
+.auth .auth-card :is(input, textarea, select):focus-visible {
+  outline: none;
+}
+.auth .auth-card input::placeholder {
+  color: var(--text-3);
+}
+/* Links: cream with an underline, violet on hover. */
+.auth .auth-card .underline {
+  color: #f4efe6;
+}
+
+.auth .auth-pitch {
+  margin: 0;
+  font-size: clamp(2rem, 1.2rem + 2.2vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+/* A huge, quiet wordmark cut off by the bottom edge, like the home page footer's. */
+.auth .auth-word {
+  display: flex;
+  justify-content: center;
+  height: 0.62em;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: clamp(6rem, 1rem + 16vw, 16rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  text-align: center;
+  white-space: nowrap;
+  color: rgb(244 239 230 / 0.06);
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth .auth-pill:hover {
+    background: #f4efe6;
+    color: #141210;
+  }
+  .auth .auth-card .underline:hover {
+    color: #8b6bff;
+  }
+}

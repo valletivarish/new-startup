@@ -32,7 +32,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 text-[0.8125rem] text-site-fg-2 transition-colors duration-200 hover:bg-white/10 hover:text-white focus-visible:outline-white"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 text-[0.8125rem] text-site-fg-2 transition-colors duration-200 hover:bg-[#f4efe6]/10 hover:text-site-fg"
         >
           {state === 'copied' ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
           {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select and copy' : 'Copy'}
@@ -42,7 +42,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
       <pre
         tabIndex={0}
         aria-label={`${label} code`}
-        className="m-0 overflow-x-auto p-4 font-mono text-[0.8125rem] leading-[1.7] text-[#e6e8eb] focus-visible:outline-white"
+        className="m-0 overflow-x-auto p-4 font-mono text-[0.8125rem] leading-[1.7] text-site-fg"
       >
         <code>{code}</code>
       </pre>

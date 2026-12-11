@@ -1,21 +1,15 @@
-import Link from "next/link";
-import { Agent } from "../brand/agent";
-import { cn } from "../ui/cn";
-import { MODULES } from "../../lib/brand";
-import { CONTACT } from "./contact";
-import { POLICY_READY } from "./legal/ready";
-import { SupportCard } from "./support-card";
-import {
-  CONTAINER,
-  SECTIONS,
-  SIGN_IN_HREF,
-  SIGNUP_HREF,
-  WORDMARK,
-} from "./kit";
+import Link from 'next/link';
+import { Logo } from '../landing/footer';
+import { cn } from '../ui/cn';
+import { MODULES } from '../../lib/brand';
+import { CONTACT } from './contact';
+import { POLICY_READY } from './legal/ready';
+import { SupportCard } from './support-card';
+import { CONTAINER, SECTIONS, SIGN_IN_HREF, SIGNUP_HREF, WORDMARK } from './kit';
 
 const LINK =
-  "inline-flex min-h-11 items-center text-[0.9375rem] text-site-fg-2 no-underline transition-colors duration-200 hover:text-white";
-const HEAD = "m-0 text-[0.8125rem] font-medium text-site-fg-3";
+  'inline-flex min-h-11 items-center text-[0.9375rem] text-site-fg-2 no-underline transition-colors duration-200 hover:text-site-fg';
+const HEAD = 'm-0 text-[0.8125rem] font-medium text-site-fg-3';
 
 /**
  * The footer, continuing the closing band's black (Aerosea's structure): the wordmark and its
@@ -25,28 +19,22 @@ const HEAD = "m-0 text-[0.8125rem] font-medium text-site-fg-3";
  */
 export function SiteFooter() {
   const legal = [
-    POLICY_READY && CONTACT.privacy ? { href: CONTACT.privacy, label: "Privacy" } : null,
-    POLICY_READY && CONTACT.terms ? { href: CONTACT.terms, label: "Terms" } : null,
+    POLICY_READY && CONTACT.privacy ? { href: CONTACT.privacy, label: 'Privacy' } : null,
+    POLICY_READY && CONTACT.terms ? { href: CONTACT.terms, label: 'Terms' } : null,
   ].filter((l) => l !== null);
   return (
     <footer className="relative overflow-hidden">
-      <div
-        className={cn(
-          CONTAINER,
-          "grid grid-cols-2 gap-x-8 gap-y-10 pb-12 pt-4 md:grid-cols-12 md:pb-16",
-        )}
-      >
+      <div className={cn(CONTAINER, 'grid grid-cols-2 gap-x-8 gap-y-10 pb-12 pt-4 md:grid-cols-12 md:pb-16')}>
         <div className="col-span-2 md:col-span-12 xl:col-span-5">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-2.5 rounded-[10px] text-[1.0625rem] font-medium text-white no-underline"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[10px] text-[1.25rem] font-semibold tracking-[-0.03em] text-site-fg no-underline"
           >
-            <Agent colour="pearl" size={30} follow hoverable />
+            <Logo />
             {WORDMARK}
           </Link>
           <p className="m-0 mt-3 max-w-[32ch] text-[0.9375rem] leading-relaxed text-site-fg-2">
-            HRVoice phones your candidates and sends you the recording and answers.
-            Made in India.
+            HRVoice phones your candidates and sends you the recording and answers. Made in India.
           </p>
         </div>
         <nav
@@ -63,7 +51,11 @@ export function SiteFooter() {
                   </a>
                 </li>
               ))}
-              <li><Link href="/developers" className={LINK}>Developers</Link></li>
+              <li>
+                <Link href="/developers" className={LINK}>
+                  Developers
+                </Link>
+              </li>
             </ul>
           </div>
           <div>
@@ -73,20 +65,13 @@ export function SiteFooter() {
                 <li
                   key={m.id}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-2 text-[0.9375rem]",
-                    m.live ? "text-white" : "text-site-fg-3",
+                    'inline-flex min-h-11 items-center gap-2 text-[0.9375rem]',
+                    m.live ? 'text-site-fg' : 'text-site-fg-3',
                   )}
                 >
-                  {m.live ? (
-                    <span
-                      aria-hidden
-                      className="size-1.5 rounded-full bg-site-lime"
-                    />
-                  ) : null}
+                  {m.live ? <span aria-hidden className="size-1.5 rounded-full bg-site-lime" /> : null}
                   {m.name}
-                  <span className={m.live ? "text-site-fg-2" : undefined}>
-                    {m.live ? "Live" : "Later"}
-                  </span>
+                  <span className={m.live ? 'text-site-fg-2' : undefined}>{m.live ? 'Live' : 'Later'}</span>
                 </li>
               ))}
             </ul>
@@ -116,7 +101,7 @@ export function SiteFooter() {
           </div>
         </nav>
       </div>
-      <div className={cn(CONTAINER, "flex flex-wrap items-end justify-between gap-6 pb-10")}>
+      <div className={cn(CONTAINER, 'flex flex-wrap items-end justify-between gap-6 pb-10')}>
         <SupportCard />
       </div>
       <div className={CONTAINER}>
@@ -129,16 +114,13 @@ export function SiteFooter() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="inline-flex min-h-11 items-center text-site-fg-3 no-underline hover:text-white"
+                className="inline-flex min-h-11 items-center text-site-fg-3 no-underline hover:text-site-fg"
               >
                 {l.label}
               </Link>
             ))}
           </p>
-          <a
-            href="#top"
-            className="inline-flex min-h-11 items-center text-site-fg-3 no-underline hover:text-white"
-          >
+          <a href="#top" className="inline-flex min-h-11 items-center text-site-fg-3 no-underline hover:text-site-fg">
             Back to top ↑
           </a>
         </div>
@@ -148,7 +130,7 @@ export function SiteFooter() {
       <p
         aria-hidden
         data-text={WORDMARK}
-        className="m-0 -mb-[0.22em] select-none text-center text-[clamp(6rem,24vw,22rem)] font-normal leading-none tracking-[-0.06em] text-white/[0.06] after:content-[attr(data-text)]"
+        className="m-0 -mb-[0.22em] select-none text-center text-[clamp(6rem,24vw,22rem)] font-bold leading-none tracking-[-0.05em] text-[#f4efe6]/[0.06] after:content-[attr(data-text)]"
       />
     </footer>
   );

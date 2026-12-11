@@ -1,0 +1,214 @@
+/*
+  /developers in the home page's colours (components/landing/landing.css): night ground, cream ink,
+  hairlines, one violet. Scoped to .dev: it re-points the .site tokens the page and its footer
+  already use, and copies the landing's nav, logo and buttons.
+*/
+.dev {
+  --site-black: #141210;
+  --site-raised: #1d1a17;
+  --site-line: rgb(244 239 230 / 0.14);
+  --site-fg: #f4efe6;
+  --site-fg-2: rgb(244 239 230 / 0.76);
+  --site-fg-3: rgb(244 239 230 / 0.6);
+  /* The old lime accent, now the violet: bullets, step rings, POST, the live dot. */
+  --site-lime-rgb: 139 107 255;
+  --violet: #6b3bff;
+  --violet2: #7d55ff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  font-family: var(--font-general-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+html:has(.dev) {
+  background-color: #141210;
+}
+.dev :focus-visible {
+  outline: 2px solid #8b6bff;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.dev .dbtn:focus-visible {
+  border-radius: 999px;
+}
+
+.dev .dev-h1,
+.dev .dev-h2 {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.dev .dev-h1 {
+  font-size: clamp(2.5rem, 1rem + 3.9vw, 4.5rem);
+  line-height: 1.02;
+}
+.dev .dev-h2 {
+  font-size: clamp(1.875rem, 1.2rem + 1.4vw, 2.5rem);
+  line-height: 1.08;
+}
+
+/* The header's air, as under the home page's footer: a low violet haze and a little grain. */
+.dev .dev-air {
+  position: relative;
+  overflow: hidden;
+}
+.dev .dev-air::before,
+.dev .dev-air::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dev .dev-air::before {
+  background: radial-gradient(46% 70% at 82% 112%, rgb(107 59 255 / 0.2), transparent 72%);
+}
+.dev .dev-air::after {
+  opacity: 0.05;
+  background: url('/images/site/grain.png') 0 0 / 160px;
+}
+.dev .dev-air > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Buttons: violet for the main action, a hairline pill for the rest. */
+.dev .dbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 32px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+.dev .dbtn:active {
+  transform: scale(0.97);
+}
+.dev .dbtn.p {
+  background: var(--violet);
+  color: #f4efe6;
+}
+.dev .dbtn.s {
+  background: transparent;
+  color: #f4efe6;
+  box-shadow: inset 0 0 0 1px var(--site-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dev .dbtn.p:hover {
+    background: var(--violet2);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -12px rgb(107 59 255 / 0.7);
+  }
+  .dev .dbtn.s:hover {
+    background: #f4efe6;
+    color: #141210;
+    box-shadow: inset 0 0 0 1px #f4efe6;
+  }
+  .dev .dbtn:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Nav: the home page's floating bar, fixed. */
+.dev .dnav {
+  position: fixed;
+  inset: 16px 0 auto;
+  z-index: 40;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.dev .dnav .bar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 12px 0 28px;
+  border-radius: 999px;
+  background: rgb(20 18 16 / 0.78);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 0 0 1px var(--site-line);
+}
+.dev .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f4efe6;
+  text-decoration: none;
+}
+.dev .logo svg {
+  flex-shrink: 0;
+}
+.dev .dnav ul {
+  display: flex;
+  gap: 32px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.dev .dnav ul a,
+.dev .dnav .in {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #f4efe6;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+.dev .dnav .dbtn {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 0.9375rem;
+}
+.dev .dnav .menu {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dev .dnav ul a:hover,
+  .dev .dnav .in:hover {
+    color: var(--site-fg-3);
+  }
+}
+@media (max-width: 1100px) {
+  .dev .dnav ul {
+    display: none;
+  }
+  .dev .dnav .bar {
+    gap: 16px;
+  }
+  .dev .dnav .in {
+    margin-left: auto;
+  }
+  .dev .dnav .menu {
+    display: grid;
+  }
+}
+@media (max-width: 640px) {
+  .dev .dnav {
+    top: 12px;
+    padding: 0 16px;
+  }
+  .dev .dnav .bar {
+    height: 56px;
+    padding: 0 8px 0 20px;
+  }
+  .dev .dnav .in {
+    display: none;
+  }
+  .dev .dnav .dbtn {
+    margin-left: auto;
+  }
+}

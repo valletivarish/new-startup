@@ -5,7 +5,6 @@ import { MessageCircle } from 'lucide-react';
 import { cn } from '../ui/cn';
 import { openChat } from '../../lib/support-chat-ui';
 import { readChatToken } from './support-chat';
-import { siteButton } from './kit';
 
 /*
   The footer's way to reach the team: one card, one button. It opens the "Ask anything" panel
@@ -19,20 +18,24 @@ export function SupportCard({ className }: { className?: string }) {
       id="contact-support"
       aria-labelledby="contact-support-h"
       className={cn(
-        'flex max-w-[40rem] scroll-mt-24 flex-wrap items-center gap-x-6 gap-y-4 rounded-[20px] border border-white/[0.12] bg-white/[0.05] p-5 backdrop-blur-xl sm:p-6',
+        'flex max-w-[40rem] scroll-mt-24 flex-wrap items-center gap-x-6 gap-y-4 rounded-[20px] border border-site-line bg-site-raised p-5 backdrop-blur-xl sm:p-6',
         className,
       )}
     >
       <div className="grid min-w-0 flex-1 basis-60 gap-1.5">
-        <h2 id="contact-support-h" className="m-0 text-[1.0625rem] font-medium tracking-[-0.01em] text-white">
+        <h2 id="contact-support-h" className="m-0 text-[1.0625rem] font-medium tracking-[-0.01em] text-site-fg">
           Questions? Talk to the team
         </h2>
         <p className="m-0 text-[0.9375rem] leading-relaxed text-site-fg-2">
-          A person reads every message and replies here and by email. For quick answers about calls, price or setup, the helper in the corner replies
-          instantly.
+          A person reads every message and replies here and by email. For quick answers about calls, price or setup, the
+          helper in the corner replies instantly.
         </p>
       </div>
-      <button type="button" className={siteButton('paper', 'md')} onClick={() => openChat('person')}>
+      <button
+        type="button"
+        className="dbtn s gap-2 !h-11 !px-5 !text-[0.9375rem] [&_svg]:size-4"
+        onClick={() => openChat('person')}
+      >
         <MessageCircle aria-hidden strokeWidth={1.75} />
         {returning ? 'Open your conversation' : 'Talk to a person'}
       </button>

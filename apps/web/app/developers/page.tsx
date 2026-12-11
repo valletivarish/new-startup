@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CodeBlock } from '../../components/site/code-block';
 import { SiteFooter } from '../../components/site/footer';
-import { CONTAINER, Italic, Tag, WORDMARK, siteButton } from '../../components/site/kit';
-import { LiquidNav } from '../../components/site/nav-liquid';
+import { Logo } from '../../components/landing/footer';
+import { CONTAINER, SIGN_IN_HREF, SIGNUP_HREF, WORDMARK } from '../../components/site/kit';
+import { SiteMenu } from '../../components/site/menu';
 import { FLAGS, withoutNoCode } from '../../components/site/tools';
 import { cn } from '../../components/ui/cn';
 import { SITE, publicPage } from '../../lib/seo';
@@ -20,6 +22,18 @@ import {
   type RefOperation,
   type RefShape,
 } from '../../lib/developers';
+import './developers.css';
+
+// General Sans, as on the home page (components/landing/landing.tsx).
+const generalSans = localFont({
+  src: [
+    { path: '../fonts/general-sans-400.woff2', weight: '400' },
+    { path: '../fonts/general-sans-500.woff2', weight: '500' },
+    { path: '../fonts/general-sans-600.woff2', weight: '600' },
+  ],
+  variable: '--font-general-sans',
+  display: 'swap',
+});
 
 /** The public API origin as a client sees it: the website proxies /backend to the API. */
 const API_BASE = `${SITE.replace(/\/$/, '')}/backend`;
@@ -38,7 +52,10 @@ export const revalidate = 3600;
 async function loadReference(): Promise<ApiReference | null> {
   try {
     const api = process.env.API_URL ?? 'http://localhost:3001';
-    const res = await fetch(`${api}/v1/openapi.json`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`${api}/v1/openapi.json`, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(5000),
+    });
     if (!res.ok) return null;
     const ref = referenceFromOpenApi(await res.json());
     return ref.groups.length ? ref : null;
@@ -247,14 +264,26 @@ const EMBED_SNIPPET = `<script src="${SITE.replace(/\/$/, '')}/embed.js" data-ke
 <div data-hrvoice-apply></div>`;
 
 const NO_CODE: [string, string, string][] = [
-  ['Zapier', 'Add a step, search for HRVoice and connect it with your API key.',
-    'Triggers: Call completed, Call failed. Actions: Add candidate, Start screening call, Raise support ticket, Create job. Search: Find candidate.'],
-  ['Make', 'Add the HRVoice app to a scenario and create a connection with your API key.',
-    'Watch call events (instant), Add a candidate, Start a screening call, Raise a support ticket, Create a job, Find a candidate.'],
-  ['n8n', 'In Settings → Community nodes, install n8n-nodes-hrvoice, then add an HRVoice API credential with your key.',
-    'HRVoice Trigger (call completed, call failed) and the HRVoice node: add candidate, start screening call, raise support ticket, create job, find candidate.'],
-  ['Power Automate', 'Add the HRVoice connector to a flow. When it asks for the API key, type Bearer, a space, then your key.',
-    'Trigger: When a screening call ends. Actions: Add candidate, Start screening call, Raise support ticket, Create job, Find candidates, Get call, Get results.'],
+  [
+    'Zapier',
+    'Add a step, search for HRVoice and connect it with your API key.',
+    'Triggers: Call completed, Call failed. Actions: Add candidate, Start screening call, Raise support ticket, Create job. Search: Find candidate.',
+  ],
+  [
+    'Make',
+    'Add the HRVoice app to a scenario and create a connection with your API key.',
+    'Watch call events (instant), Add a candidate, Start a screening call, Raise a support ticket, Create a job, Find a candidate.',
+  ],
+  [
+    'n8n',
+    'In Settings → Community nodes, install n8n-nodes-hrvoice, then add an HRVoice API credential with your key.',
+    'HRVoice Trigger (call completed, call failed) and the HRVoice node: add candidate, start screening call, raise support ticket, create job, find candidate.',
+  ],
+  [
+    'Power Automate',
+    'Add the HRVoice connector to a flow. When it asks for the API key, type Bearer, a space, then your key.',
+    'Trigger: When a screening call ends. Actions: Add candidate, Start screening call, Raise support ticket, Create job, Find candidates, Get call, Get results.',
+  ],
 ];
 
 /* ------------------------------------------------------------------------------------------ */
@@ -262,30 +291,49 @@ const NO_CODE: [string, string, string][] = [
 export default async function DevelopersPage() {
   const reference = await loadReference();
   return (
-    <div className="site relative">
+    <div className={`site dev relative ${generalSans.variable}`}>
       <a
         href="#main-content"
-        className="fixed left-3 top-3 z-[60] inline-flex h-11 -translate-y-[200%] items-center rounded-[10px] bg-white px-4 text-[0.875rem] font-medium text-site-black focus:translate-y-0"
+        className="fixed left-3 top-3 z-[60] inline-flex h-11 -translate-y-[200%] items-center rounded-full bg-[#6b3bff] px-4 text-[0.875rem] font-medium text-site-fg focus:translate-y-0"
       >
         Skip to content
       </a>
-      <LiquidNav sections={NAV} />
+      <nav className="dnav" aria-label="Main">
+        <div className="bar">
+          <Link className="logo" href="/" aria-label={`${WORDMARK} home`}>
+            <Logo />
+            {WORDMARK}
+          </Link>
+          <ul role="list">
+            {NAV.map((l) => (
+              <li key={l.href}>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+          <Link className="in" href={SIGN_IN_HREF}>
+            Sign in
+          </Link>
+          <Link className="dbtn p" href={SIGNUP_HREF}>
+            Create account
+          </Link>
+          <SiteMenu links={NAV} className="menu" />
+        </div>
+      </nav>
       <main id="main-content">
-        <header id="top" className="border-b border-site-line pb-14 pt-32 md:pb-20 md:pt-44">
+        <header id="top" className="dev-air border-b border-site-line pb-14 pt-32 md:pb-20 md:pt-44">
           <div className={CONTAINER}>
-            <Tag>Developers</Tag>
-            <h1 className="site-display m-0 mt-6 max-w-[16ch] text-white">
-              Phone screens <Italic>from your own system</Italic>
-            </h1>
+            <p className="m-0 text-[0.9375rem] font-medium text-site-fg-3">Developers</p>
+            <h1 className="dev-h1 m-0 mt-5 max-w-[16ch] text-site-fg">Phone screens from your own system</h1>
             <p className="m-0 mt-6 max-w-[60ch] text-[1.125rem] leading-relaxed text-site-fg-2">
-              Send jobs and candidates from your careers site or hiring tool, start calls, and get the answers,
-              summary and transcript back by webhook. Results are facts, never a score: your team decides.
+              Send jobs and candidates from your careers site or hiring tool, start calls, and get the answers, summary
+              and transcript back by webhook. Results are facts, never a score: your team decides.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={KEYS_HREF} className={siteButton('paper')}>
+              <Link href={KEYS_HREF} className="dbtn p">
                 Get an API key
               </Link>
-              <a href={OPENAPI_URL} className={siteButton('frost')}>
+              <a href={OPENAPI_URL} className="dbtn s">
                 OpenAPI file
               </a>
             </div>
@@ -298,7 +346,10 @@ export default async function DevelopersPage() {
             <ul role="list" className="m-0 mt-2 grid list-none grid-cols-2 p-0 lg:grid-cols-1">
               {withoutNoCode(CONTENTS, FLAGS).map((c) => (
                 <li key={c.href}>
-                  <a href={c.href} className="inline-flex min-h-11 items-center text-[0.9375rem] text-site-fg-2 no-underline hover:text-white">
+                  <a
+                    href={c.href}
+                    className="inline-flex min-h-11 items-center text-[0.9375rem] text-site-fg-2 no-underline transition-colors duration-200 hover:text-site-fg"
+                  >
                     {c.label}
                   </a>
                 </li>
@@ -308,11 +359,19 @@ export default async function DevelopersPage() {
 
           <article className="min-w-0 lg:col-span-9">
             <Section id="quick-start" title="Quick start">
-              <P>Five steps from nothing to a finished screen. Use a test key: calls go to a simulated phone line and cost nothing.</P>
+              <P>
+                Five steps from nothing to a finished screen. Use a test key: calls go to a simulated phone line and
+                cost nothing.
+              </P>
               <Step n={1} title="Create a key">
                 <P>
-                  In <Link href={KEYS_HREF} className={LINK}>Settings → Developers</Link>, choose <b className="font-medium text-white">Create key</b>,
-                  pick <b className="font-medium text-white">Test</b> and the scopes you need. Copy the key; you see it once.
+                  In{' '}
+                  <Link href={KEYS_HREF} className={LINK}>
+                    Settings → Developers
+                  </Link>
+                  , choose <b className="font-medium text-site-fg">Create key</b>, pick{' '}
+                  <b className="font-medium text-site-fg">Test</b> and the scopes you need. Copy the key; you see it
+                  once.
                 </P>
                 <CodeBlock label="Shell" code={`export HRVOICE_API_KEY=hrv_test_...`} />
               </Step>
@@ -322,9 +381,9 @@ export default async function DevelopersPage() {
               </Step>
               <Step n={3} title="Add candidates, with their consent">
                 <P>
-                  Send <Code>{`"consent": true`}</Code> only when the candidate has agreed to a screening call. Sending the
-                  same <Code>externalId</Code> again updates that candidate instead of adding a second one. Send up to 100 at
-                  once as <Code>{`{"candidates": [...]}`}</Code>.
+                  Send <Code>{`"consent": true`}</Code> only when the candidate has agreed to a screening call. Sending
+                  the same <Code>externalId</Code> again updates that candidate instead of adding a second one. Send up
+                  to 100 at once as <Code>{`{"candidates": [...]}`}</Code>.
                 </P>
                 <CodeBlock label="curl" code={QS_CANDIDATE} />
               </Step>
@@ -337,16 +396,16 @@ export default async function DevelopersPage() {
               </Step>
               <Step n={5} title="Receive call.completed">
                 <P>
-                  Add a webhook endpoint in Settings → Developers, or with <Code>POST /v1/webhook-endpoints</Code>. When the
-                  call ends we POST the result to it. You can also poll <Code>GET /v1/calls/{'{id}'}</Code>.
+                  Add a webhook endpoint in Settings → Developers, or with <Code>POST /v1/webhook-endpoints</Code>. When
+                  the call ends we POST the result to it. You can also poll <Code>GET /v1/calls/{'{id}'}</Code>.
                 </P>
               </Step>
             </Section>
 
             <Section id="authentication" title="Authentication">
               <P>
-                Send your key as a Bearer token on every request: <Code>Authorization: Bearer hrv_live_…</Code>. Keys belong
-                to your company, not to one person’s login, and stop working the moment they are revoked.
+                Send your key as a Bearer token on every request: <Code>Authorization: Bearer hrv_live_…</Code>. Keys
+                belong to your company, not to one person’s login, and stop working the moment they are revoked.
               </P>
               <P>
                 A key can do only what its scopes allow, and never more than the person who created it. If that person
@@ -355,7 +414,7 @@ export default async function DevelopersPage() {
               <dl className="m-0 mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
                 {API_SCOPES.map((s) => (
                   <div key={s} className="contents">
-                    <dt className="font-mono text-[0.875rem] text-white">{s}</dt>
+                    <dt className="font-mono text-[0.875rem] text-site-fg">{s}</dt>
                     <dd className="m-0 text-site-fg-2">{SCOPE_INFO[s].description}</dd>
                   </div>
                 ))}
@@ -365,72 +424,73 @@ export default async function DevelopersPage() {
 
             <Section id="idempotency" title="Idempotency">
               <P>
-                Every write accepts an <Code>Idempotency-Key</Code> header (up to 255 characters). If you send the same key,
-                method and path again within 24 hours, you get the first answer back and nothing happens twice: no second
-                candidate, no second call. Use something stable from your side, like your applicant id. The SDKs send one
-                for you and reuse it when they retry.
+                Every write accepts an <Code>Idempotency-Key</Code> header (up to 255 characters). If you send the same
+                key, method and path again within 24 hours, you get the first answer back and nothing happens twice: no
+                second candidate, no second call. Use something stable from your side, like your applicant id. The SDKs
+                send one for you and reuse it when they retry.
               </P>
               <P>
-                If the first request is still running you get <Code>409 idempotency_in_progress</Code>; retry after a moment.
+                If the first request is still running you get <Code>409 idempotency_in_progress</Code>; retry after a
+                moment.
               </P>
             </Section>
 
             <Section id="limits" title="Rate limits and call limits">
               <ul role="list" className="m-0 mt-4 grid list-none gap-3 p-0">
                 <Li>
-                  <b className="font-medium text-white">Requests:</b> 600 a minute per key. Over that you get{' '}
+                  <b className="font-medium text-site-fg">Requests:</b> 600 a minute per key. Over that you get{' '}
                   <Code>429 rate_limited</Code>.
                 </Li>
                 <Li>
-                  <b className="font-medium text-white">Calling hours:</b> calls are placed between 9:00 and 20:00 India
-                  time (IST). A call requested outside those hours waits until 9:00.
+                  <b className="font-medium text-site-fg">Calling hours:</b> calls are placed between 9:00 and 20:00
+                  India time (IST). A call requested outside those hours waits until 9:00.
                 </Li>
                 <Li>
-                  <b className="font-medium text-white">Consent:</b> every candidate needs <Code>{`"consent": true`}</Code>.
-                  Without it you get <Code>422 consent_required</Code>, and nobody is called.
+                  <b className="font-medium text-site-fg">Consent:</b> every candidate needs{' '}
+                  <Code>{`"consent": true`}</Code>. Without it you get <Code>422 consent_required</Code>, and nobody is
+                  called.
                 </Li>
                 <Li>
-                  <b className="font-medium text-white">Do Not Disturb:</b> once our phone carrier’s DND lookup is
+                  <b className="font-medium text-site-fg">Do Not Disturb:</b> once our phone carrier’s DND lookup is
                   connected, numbers on India’s Do Not Disturb register are skipped: the call ends as{' '}
                   <Code>skipped</Code> with reason <Code>dnd</Code>, and you get <Code>call.failed</Code>. Until then,
                   consent is your check.
                 </Li>
                 <Li>
-                  <b className="font-medium text-white">Call limits:</b> each company has a limit on calls a day (50 to
-                  start), calls at the same time (3) and, if agreed, a monthly cap. Over a limit you get{' '}
-                  <Code>429 call_limit_reached</Code> with <Code>details.resetsAt</Code>, and no call is placed. Ask us to
-                  raise them.
+                  <b className="font-medium text-site-fg">Call limits:</b> each company has a limit on calls a day (50
+                  to start), calls at the same time (3) and, if agreed, a monthly cap. Over a limit you get{' '}
+                  <Code>429 call_limit_reached</Code> with <Code>details.resetsAt</Code>, and no call is placed. Ask us
+                  to raise them.
                 </Li>
               </ul>
             </Section>
 
             <Section id="webhooks" title="Webhooks">
               <P>
-                We POST a JSON event to each of your endpoints that subscribed to it. Answer with any 2xx within 10 seconds.
-                If you don’t, we retry with growing gaps for up to 24 hours. Every attempt is in the delivery log in Settings
-                → Developers, where you can send any finished one again. Redirects are not followed.
+                We POST a JSON event to each of your endpoints that subscribed to it. Answer with any 2xx within 10
+                seconds. If you don’t, we retry with growing gaps for up to 24 hours. Every attempt is in the delivery
+                log in Settings → Developers, where you can send any finished one again. Redirects are not followed.
               </P>
               <dl className="m-0 mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
                 {WEBHOOK_EVENTS.map((e) => (
                   <div key={e} className="contents">
-                    <dt className="font-mono text-[0.875rem] text-white">{e}</dt>
+                    <dt className="font-mono text-[0.875rem] text-site-fg">{e}</dt>
                     <dd className="m-0 text-site-fg-2">{EVENT_INFO[e]}</dd>
                   </div>
                 ))}
               </dl>
               <H3>Payload</H3>
               <P>
-                Headers: <Code>HRVoice-Signature</Code>, <Code>HRVoice-Event</Code> and <Code>HRVoice-Delivery</Code> (the
-                delivery id; the same on a resend, so you can ignore repeats). Events carry ids and facts, never hiring
-                advice.
+                Headers: <Code>HRVoice-Signature</Code>, <Code>HRVoice-Event</Code> and <Code>HRVoice-Delivery</Code>{' '}
+                (the delivery id; the same on a resend, so you can ignore repeats). Events carry ids and facts, never
+                hiring advice.
               </P>
               <CodeBlock label="call.completed" code={PAYLOAD} />
               <H3>Check the signature</H3>
               <P>
-                <Code>HRVoice-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</Code>, where the hex is
-                HMAC-SHA256 of <Code>{'"<t>.<raw body>"'}</Code> keyed with your endpoint’s signing secret (
-                <Code>whsec_…</Code>, shown once when you add it). Check it against the raw body before you parse it, and
-                refuse old timestamps.
+                <Code>HRVoice-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</Code>, where the hex is HMAC-SHA256 of{' '}
+                <Code>{'"<t>.<raw body>"'}</Code> keyed with your endpoint’s signing secret (<Code>whsec_…</Code>, shown
+                once when you add it). Check it against the raw body before you parse it, and refuse old timestamps.
               </P>
               <CodeBlock label="TypeScript · @hrvoice/sdk" code={VERIFY_JS} />
               <CodeBlock label="Python · hrvoice" code={VERIFY_PY} />
@@ -439,18 +499,19 @@ export default async function DevelopersPage() {
 
             <Section id="test-mode" title="Test mode">
               <P>
-                Keys that start with <Code>hrv_test_</Code> work exactly like live keys, but every call goes to a simulated
-                phone line: a pretend candidate answers through the real voice agent, so you get real answers, a summary
-                and a transcript. Test calls are free, never count towards your usage, and everything they create is
-                marked as test (<Code>isTest: true</Code> in events). The test line takes up to 100 calls a day, 3 at once.
+                Keys that start with <Code>hrv_test_</Code> work exactly like live keys, but every call goes to a
+                simulated phone line: a pretend candidate answers through the real voice agent, so you get real answers,
+                a summary and a transcript. Test calls are free, never count towards your usage, and everything they
+                create is marked as test (<Code>isTest: true</Code> in events). The test line takes up to 100 calls a
+                day, 3 at once.
               </P>
               <P>Switch to a live key when you are ready. Nothing else in your code changes.</P>
             </Section>
 
             <Section id="sdks" title="SDKs">
               <P>
-                Both SDKs are typed from the OpenAPI file, send idempotency keys, retry rate limits and server errors, and
-                include the webhook check.
+                Both SDKs are typed from the OpenAPI file, send idempotency keys, retry rate limits and server errors,
+                and include the webhook check.
               </P>
               <H3>TypeScript and JavaScript</H3>
               <P>Node 20+, Deno, Bun and edge workers. No dependencies.</P>
@@ -463,8 +524,8 @@ export default async function DevelopersPage() {
 
             <Section id="mcp" title="MCP">
               <P>
-                Let an AI assistant run screens for you: “add these three people to the Warehouse Supervisor job and call
-                them”. The HRVoice MCP server runs on your computer with your API key. Start with a test key.
+                Let an AI assistant run screens for you: “add these three people to the Warehouse Supervisor job and
+                call them”. The HRVoice MCP server runs on your computer with your API key. Start with a test key.
               </P>
               <H3>Claude Desktop</H3>
               <P>
@@ -479,7 +540,7 @@ export default async function DevelopersPage() {
               <dl className="m-0 mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
                 {MCP_TOOLS.map(([name, what]) => (
                   <div key={name} className="contents">
-                    <dt className="font-mono text-[0.875rem] text-white">{name}</dt>
+                    <dt className="font-mono text-[0.875rem] text-site-fg">{name}</dt>
                     <dd className="m-0 text-site-fg-2">{what}</dd>
                   </div>
                 ))}
@@ -489,15 +550,16 @@ export default async function DevelopersPage() {
             <Section id="careers-page" title="Careers page form">
               <P>
                 No developer needed. Open a job in HRVoice, find <em>Put this job on your careers page</em>, type the
-                website your careers page is on, and paste the line it gives you into the page. Applicants see an
-                “Apply with a quick call” form: name, Indian mobile number, optional email, and a consent box for an
-                automated screening call. Each one becomes a candidate on that job, and the call follows.
+                website your careers page is on, and paste the line it gives you into the page. Applicants see an “Apply
+                with a quick call” form: name, Indian mobile number, optional email, and a consent box for an automated
+                screening call. Each one becomes a candidate on that job, and the call follows.
               </P>
               <CodeBlock label="HTML" code={EMBED_SNIPPET} />
               <ul role="list" className="m-0 mt-6 grid list-none gap-3 p-0">
                 <Li>
-                  The <Code>hrv_pub_</Code> key is safe to publish. It belongs to one job and can only add an applicant to
-                  that job and ask for their call. It can’t read candidates, results or anything else, and it isn’t an API key.
+                  The <Code>hrv_pub_</Code> key is safe to publish. It belongs to one job and can only add an applicant
+                  to that job and ask for their call. It can’t read candidates, results or anything else, and it isn’t
+                  an API key.
                 </Li>
                 <Li>
                   It works only on the websites you list (exact addresses, such as <Code>https://acme.in</Code> and{' '}
@@ -522,36 +584,48 @@ export default async function DevelopersPage() {
             </Section>
 
             {FLAGS.noCodeLive ? (
-            <Section id="no-code" title="No-code tools">
-              <P>
-                Connect HRVoice to the tools your team already uses, without writing code. Each one works through this
-                same API: create a key in <Link href={KEYS_HREF} className={LINK}>Settings → Developers</Link> with the
-                jobs, candidates, calls, results, webhooks and support scopes, and paste it in when the tool asks.
-              </P>
-              <ul role="list" className="m-0 mt-6 grid list-none gap-3 p-0">
-                <Li>Adding a candidate has a yes/no field for the candidate’s consent. HRVoice refuses the candidate without it.</Li>
-                <Li>Calls started from these tools are placed between 9:00 and 20:00 India time. Outside those hours they wait until 9:00.</Li>
-                <Li>The call-ended trigger brings the answers, summary and transcript, never a score.</Li>
-              </ul>
-              <dl className="m-0 mt-8 grid gap-6">
-                {NO_CODE.map(([tool, connect, steps]) => (
-                  <div key={tool}>
-                    <dt className="text-[1.0625rem] text-white">{tool}</dt>
-                    <dd className="m-0 mt-1 max-w-[68ch] leading-relaxed text-site-fg-2">
-                      {connect} {steps}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <P>
-                If a tool does not list HRVoice in its app directory yet, ask us through Get help in your dashboard and we
-                will send an invite link or the connector file. Start with a test key: test calls are free.
-              </P>
-            </Section>
+              <Section id="no-code" title="No-code tools">
+                <P>
+                  Connect HRVoice to the tools your team already uses, without writing code. Each one works through this
+                  same API: create a key in{' '}
+                  <Link href={KEYS_HREF} className={LINK}>
+                    Settings → Developers
+                  </Link>{' '}
+                  with the jobs, candidates, calls, results, webhooks and support scopes, and paste it in when the tool
+                  asks.
+                </P>
+                <ul role="list" className="m-0 mt-6 grid list-none gap-3 p-0">
+                  <Li>
+                    Adding a candidate has a yes/no field for the candidate’s consent. HRVoice refuses the candidate
+                    without it.
+                  </Li>
+                  <Li>
+                    Calls started from these tools are placed between 9:00 and 20:00 India time. Outside those hours
+                    they wait until 9:00.
+                  </Li>
+                  <Li>The call-ended trigger brings the answers, summary and transcript, never a score.</Li>
+                </ul>
+                <dl className="m-0 mt-8 grid gap-6">
+                  {NO_CODE.map(([tool, connect, steps]) => (
+                    <div key={tool}>
+                      <dt className="text-[1.0625rem] text-site-fg">{tool}</dt>
+                      <dd className="m-0 mt-1 max-w-[68ch] leading-relaxed text-site-fg-2">
+                        {connect} {steps}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <P>
+                  If a tool does not list HRVoice in its app directory yet, ask us through Get help in your dashboard
+                  and we will send an invite link or the connector file. Start with a test key: test calls are free.
+                </P>
+              </Section>
             ) : null}
 
             <Section id="errors" title="Errors">
-              <P>Every error has the same shape. Quote <Code>request_id</Code> if you contact us.</P>
+              <P>
+                Every error has the same shape. Quote <Code>request_id</Code> if you contact us.
+              </P>
               <CodeBlock
                 label="JSON"
                 code={`{
@@ -565,15 +639,21 @@ export default async function DevelopersPage() {
                 <table className="mt-5 w-full min-w-[36rem] border-collapse text-left text-[0.9375rem]">
                   <thead>
                     <tr className="border-b border-site-line text-[0.8125rem] text-site-fg-3">
-                      <th scope="col" className="py-2 pr-4 font-medium">Code</th>
-                      <th scope="col" className="py-2 pr-4 font-medium">HTTP</th>
-                      <th scope="col" className="py-2 font-medium">What it means</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Code
+                      </th>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        HTTP
+                      </th>
+                      <th scope="col" className="py-2 font-medium">
+                        What it means
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {(reference?.errorCodes.length ? reference.errorCodes : Object.keys(ERROR_INFO)).map((code) => (
                       <tr key={code} className="border-b border-site-line align-top">
-                        <td className="py-2.5 pr-4 font-mono text-[0.8125rem] text-white">{code}</td>
+                        <td className="py-2.5 pr-4 font-mono text-[0.8125rem] text-site-fg">{code}</td>
                         <td className="py-2.5 pr-4 tabular-nums text-site-fg-2">{ERROR_INFO[code]?.status ?? ''}</td>
                         <td className="py-2.5 text-site-fg-2">{ERROR_INFO[code]?.meaning ?? ''}</td>
                       </tr>
@@ -585,8 +665,12 @@ export default async function DevelopersPage() {
 
             <Section id="reference" title="API reference">
               <P>
-                Every route, read from the <a href={OPENAPI_URL} className={LINK}>OpenAPI file</a>. Paths are relative
-                to <Code>{API_BASE}</Code>. Writes marked <i>idempotent</i> take an <Code>Idempotency-Key</Code>.
+                Every route, read from the{' '}
+                <a href={OPENAPI_URL} className={LINK}>
+                  OpenAPI file
+                </a>
+                . Paths are relative to <Code>{API_BASE}</Code>. Writes marked <i>idempotent</i> take an{' '}
+                <Code>Idempotency-Key</Code>.
               </P>
               {reference ? (
                 reference.groups.map((g) => (
@@ -601,7 +685,10 @@ export default async function DevelopersPage() {
                 ))
               ) : (
                 <p className="m-0 mt-5 rounded-[14px] border border-site-line p-5 text-site-fg-2">
-                  The reference couldn’t be loaded just now. The <a href={OPENAPI_URL} className={LINK}>OpenAPI file</a>{' '}
+                  The reference couldn’t be loaded just now. The{' '}
+                  <a href={OPENAPI_URL} className={LINK}>
+                    OpenAPI file
+                  </a>{' '}
                   describes every route.
                 </p>
               )}
@@ -616,12 +703,16 @@ export default async function DevelopersPage() {
 
 /* ------------------------------------------------------------------------------------------ */
 
-const LINK = 'text-white underline decoration-white/40 underline-offset-4 hover:decoration-white';
+const LINK = 'text-site-fg underline decoration-[#f4efe6]/40 underline-offset-4 hover:decoration-[#f4efe6]';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-28 border-b border-site-line pb-14 pt-2 [&+&]:pt-14">
-      <h2 id={`${id}-title`} className="m-0 text-[1.875rem] font-normal leading-tight tracking-[-0.03em] text-white md:text-[2.25rem]">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-28 border-b border-site-line pb-14 pt-2 [&+&]:pt-14"
+    >
+      <h2 id={`${id}-title`} className="dev-h2 m-0 text-site-fg">
         {title}
       </h2>
       {children}
@@ -630,7 +721,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 function H3({ children }: { children: ReactNode }) {
-  return <h3 className="m-0 mt-10 text-[1.25rem] font-normal tracking-[-0.015em] text-white">{children}</h3>;
+  return <h3 className="m-0 mt-10 text-[1.25rem] font-semibold tracking-[-0.02em] text-site-fg">{children}</h3>;
 }
 
 function P({ children }: { children: ReactNode }) {
@@ -647,12 +738,16 @@ function Li({ children }: { children: ReactNode }) {
 }
 
 function Code({ children }: { children: ReactNode }) {
-  return <code className="rounded-[6px] bg-white/10 px-1.5 py-0.5 font-mono text-[0.875em] text-white [overflow-wrap:anywhere]">{children}</code>;
+  return (
+    <code className="rounded-[6px] bg-[#f4efe6]/10 px-1.5 py-0.5 font-mono text-[0.875em] text-site-fg [overflow-wrap:anywhere]">
+      {children}
+    </code>
+  );
 }
 
 function Scroll({ children }: { children: ReactNode }) {
   return (
-    <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto focus-visible:outline-white">
+    <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto">
       {children}
     </div>
   );
@@ -661,11 +756,14 @@ function Scroll({ children }: { children: ReactNode }) {
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <div className="mt-10 grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-4">
-      <span aria-hidden className="grid size-9 place-items-center rounded-full border border-site-lime/60 text-[0.875rem] text-white">
+      <span
+        aria-hidden
+        className="grid size-9 place-items-center rounded-full border border-site-lime/60 text-[0.875rem] text-site-fg"
+      >
         {n}
       </span>
       <div className="min-w-0">
-        <h3 className="m-0 pt-1 text-[1.25rem] font-normal tracking-[-0.015em] text-white">
+        <h3 className="m-0 pt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-site-fg">
           <span className="sr-only">Step {n}: </span>
           {title}
         </h3>
@@ -686,10 +784,15 @@ function Operation({ op }: { op: RefOperation }) {
   return (
     <details id={op.id} className="group scroll-mt-28 border-b border-site-line">
       <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-3 [&::-webkit-details-marker]:hidden">
-        <span className={cn('inline-flex h-6 min-w-[3.75rem] items-center justify-center rounded-[6px] border px-1.5 font-mono text-[0.75rem] font-medium', METHOD_TONE[op.method])}>
+        <span
+          className={cn(
+            'inline-flex h-6 min-w-[3.75rem] items-center justify-center rounded-[6px] border px-1.5 font-mono text-[0.75rem] font-medium',
+            METHOD_TONE[op.method],
+          )}
+        >
           {op.method}
         </span>
-        <code className="font-mono text-[0.875rem] text-white [overflow-wrap:anywhere]">{op.path}</code>
+        <code className="font-mono text-[0.875rem] text-site-fg [overflow-wrap:anywhere]">{op.path}</code>
         <span className="basis-full text-[0.9375rem] text-site-fg-2 sm:basis-auto">{op.summary}</span>
         <span className="ml-auto flex gap-2 text-[0.75rem] text-site-fg-3">
           {op.idempotent ? <span>idempotent</span> : null}
@@ -709,35 +812,46 @@ function Operation({ op }: { op: RefOperation }) {
 }
 
 function ShapeView({ title, shape }: { title: string; shape?: RefShape }) {
-  if (!shape) return <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-white">{title}</h4>;
+  if (!shape) return <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-site-fg">{title}</h4>;
   if (shape.variants?.length) {
     return (
       <>
-        <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-white">{title}: one of</h4>
+        <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-site-fg">{title}: one of</h4>
         {shape.variants.map((v, i) => (
           <ShapeView key={v.name ?? i} title={v.name ?? v.type} shape={v} />
         ))}
       </>
     );
   }
-  const label = shape.name && shape.name !== title ? `${title} · ${shape.name}` : shape.fields.length ? title : `${title} · ${shape.type}`;
-  return shape.fields.length ? <Fields title={label} fields={shape.fields} /> : <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-white">{label}</h4>;
+  const label =
+    shape.name && shape.name !== title
+      ? `${title} · ${shape.name}`
+      : shape.fields.length
+        ? title
+        : `${title} · ${shape.type}`;
+  return shape.fields.length ? (
+    <Fields title={label} fields={shape.fields} />
+  ) : (
+    <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-site-fg">{label}</h4>
+  );
 }
 
 function Fields({ title, fields }: { title: string; fields: RefField[] }) {
   return (
     <>
-      <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-white">{title}</h4>
+      <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-site-fg">{title}</h4>
       <Scroll>
         <table className="mt-2 w-full min-w-[32rem] border-collapse text-left text-[0.875rem]">
           <tbody>
             {fields.map((f) => (
               <tr key={f.name} className="border-t border-site-line align-top">
-                <th scope="row" className="py-2 pr-4 font-mono text-[0.8125rem] font-normal text-white">
+                <th scope="row" className="py-2 pr-4 font-mono text-[0.8125rem] font-normal text-site-fg">
                   {f.name}
                   {f.required ? <span className="ml-1.5 font-sans text-[0.75rem] text-site-fg-3">required</span> : null}
                 </th>
-                <td className="py-2 pr-4 font-mono text-[0.8125rem] text-site-fg-2 [overflow-wrap:anywhere]">{f.type}</td>
+                <td className="py-2 pr-4 font-mono text-[0.8125rem] text-site-fg-2 [overflow-wrap:anywhere]">
+                  {f.type}
+                </td>
                 <td className="py-2 text-site-fg-2">{f.description ?? ''}</td>
               </tr>
             ))}

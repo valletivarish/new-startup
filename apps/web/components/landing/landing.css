@@ -654,10 +654,24 @@
 .lp .cols5 > li + li {
   border-left: 1px solid var(--line);
 }
-.lp .cols5 svg {
-  width: 44px;
-  height: 44px;
-  color: var(--ink);
+.lp .cols5 .frag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(244 239 230 / 0.06);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font:
+    500 0.8125rem/1 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  color: #cbbcff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .lp .cols5 h3 {
   margin: 24px 0 0;
@@ -1448,19 +1462,16 @@
   .lp .cols5 > li,
   .lp .cols5 > li + li,
   .lp .cols5 > li:nth-child(4) {
-    display: grid;
-    grid-template-columns: 32px 1fr;
-    column-gap: 16px;
-    align-items: start;
-    padding: 18px 0;
+    display: block;
+    padding: 20px 0;
     border-left: 0;
     border-bottom: 1px solid var(--line);
     text-align: left;
   }
-  .lp .cols5 svg {
-    grid-row: 1 / 3;
-    width: 28px;
-    height: 28px;
+  .lp .cols5 .frag {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-bottom: 12px;
   }
   .lp .cols5 h3 {
     margin: 0;

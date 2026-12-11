@@ -1,6 +1,6 @@
 import localFont from 'next/font/local';
 import Link from 'next/link';
-import { AppWindow, Check, Code, FileSpreadsheet, Layers, MessageSquareMore, Pause, Play } from 'lucide-react';
+import { Check, Pause, Play } from 'lucide-react';
 import { OpenChatButton } from '../site/chat';
 import { FAQ } from '../site/faq';
 import { HEADER_LINKS, SIGN_IN_HREF, SIGNUP_HREF, WORDMARK } from '../site/kit';
@@ -39,27 +39,11 @@ function HearSample() {
 }
 
 const SOURCES = [
-  {
-    icon: FileSpreadsheet,
-    title: 'Spreadsheet or resumes',
-    text: 'Upload a CSV or a folder of PDFs',
-  },
-  {
-    icon: AppWindow,
-    title: 'Your careers page',
-    text: 'One line of code adds an Apply form',
-  },
-  { icon: Code, title: 'API', text: 'Libraries for TypeScript and Python' },
-  {
-    icon: Layers,
-    title: 'Results to your systems',
-    text: 'Answers sent to your own tools after each call',
-  },
-  {
-    icon: MessageSquareMore,
-    title: 'AI assistants (MCP)',
-    text: 'Add jobs and read results from an AI assistant',
-  },
+  { frag: 'candidates.csv', title: 'Spreadsheet or resumes', text: 'Upload a CSV or a folder of PDFs' },
+  { frag: '<script src="…/embed.js">', title: 'Your careers page', text: 'One line of code adds an Apply form' },
+  { frag: 'npm i @hrvoice/sdk', title: 'API', text: 'Libraries for TypeScript and Python' },
+  { frag: 'call.completed', title: 'Results to your systems', text: 'Answers sent to your own tools after each call' },
+  { frag: '@hrvoice/mcp', title: 'AI assistants (MCP)', text: 'Add jobs and read results from an AI assistant' },
 ] as const;
 
 const PEOPLE = [
@@ -228,9 +212,11 @@ export function Landing() {
                 Add people by hand, upload a spreadsheet or resumes, or connect your own systems.
               </p>
               <ul className="cols5">
-                {SOURCES.map(({ icon: Icon, title, text }) => (
+                {SOURCES.map(({ frag, title, text }) => (
                   <li key={title} data-pop>
-                    <Icon aria-hidden strokeWidth={1.5} />
+                    <code className="frag" aria-hidden>
+                      {frag}
+                    </code>
                     <h3>{title}</h3>
                     <p>{text}</p>
                   </li>

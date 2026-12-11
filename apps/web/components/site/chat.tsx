@@ -483,7 +483,7 @@ export function SiteChat() {
     observer.observe(band);
     return () => observer.disconnect();
   }, []);
-  // Past the first screen, the phone launcher shrinks to the mascot alone, so it covers less of the page.
+  // Past the first screen the launcher shrinks to the mascot alone, so it covers less of the page.
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const onScroll = () => setCompact(window.scrollY > window.innerHeight * 0.6);
@@ -753,7 +753,7 @@ export function SiteChat() {
           'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 inline-flex h-14 items-center gap-2.5 rounded-full border border-white/15 bg-[rgb(23_20_18/0.86)] pl-2.5 pr-4 text-[#f4efe6] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-white/30 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-[scale,opacity,transform,visibility] duration-200 motion-safe:active:[scale:0.97] sm:right-6 sm:pr-5',
           open && 'max-sm:hidden',
           aside && !open && 'invisible translate-y-4 opacity-0',
-          compact && !open && 'max-sm:pr-2.5',
+          compact && !open && 'h-12 pl-1.5 pr-1.5 sm:pr-1.5',
         )}
       >
         {/* Listening pose while hands-free is on: the microphone is live. */}
@@ -763,14 +763,16 @@ export function SiteChat() {
           state={open ? 'idle' : agent !== 'idle' ? agent : listening ? 'listening' : 'idle'}
           hoverable
         />
-        <span className="hidden text-[0.9375rem] font-medium sm:inline">
+        <span className={cn('hidden text-[0.9375rem] font-medium sm:inline', compact && !open && 'sm:hidden')}>
           {open ? 'Close chat' : listening ? `Say “${WAKE_PHRASE}”` : 'Ask anything'}
         </span>
         {/* On a phone a short label still says what the button does. */}
         <span className={cn('pr-1 text-[0.9375rem] font-medium sm:hidden', compact && 'hidden')} aria-hidden>
           Ask
         </span>
-        <span className="sr-only sm:hidden">{open ? 'Close chat' : 'Ask anything'}</span>
+        <span className={cn('sr-only', !(compact && !open) && 'sm:hidden')}>
+          {open ? 'Close chat' : 'Ask anything'}
+        </span>
       </button>
 
       {open ? (

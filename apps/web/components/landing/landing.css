@@ -34,7 +34,13 @@
 }
 .lp :focus-visible {
   outline: 2px solid #8b6bff;
-  outline-offset: 3px;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.lp .btn:focus-visible,
+.lp .tc:focus-visible,
+.lp .pb:focus-visible {
+  border-radius: 999px;
 }
 
 /* Grounds: dark (night or ink) and paper. Each sets the text and line colours for what sits on it. */
@@ -197,7 +203,7 @@
   }
   .lp .btn.s:hover {
     background: var(--ink);
-    color: var(--bg);
+    color: var(--on);
     box-shadow: inset 0 0 0 1px var(--ink);
   }
   .lp .btn.s:hover .muted {
@@ -838,7 +844,7 @@
 @media (hover: hover) and (pointer: fine) {
   .lp .tc:hover {
     background: var(--ink);
-    color: var(--bg);
+    color: var(--on);
     box-shadow: inset 0 0 0 1px var(--ink);
   }
 }
@@ -1110,10 +1116,13 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .lp .faqgrid .link {
-    transition: color 180ms ease;
+    transition:
+      color 180ms ease,
+      background-size 220ms var(--ease-out);
   }
   .lp .faqgrid .link:hover {
     color: #b39dff;
+    background-size: 100% 3px;
   }
 }
 @keyframes lp-wipe {
@@ -1224,11 +1233,19 @@
   list-style: none;
 }
 .lp .foot li > a,
+.lp .foot li > button,
+.lp .legal a {
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 6px) / 0 1px no-repeat;
+  transition:
+    color 180ms ease,
+    background-size 260ms var(--ease-out);
+}
+.lp .foot li > a,
 .lp .foot li > button {
   display: block;
   padding: 8px 0;
   border: 0;
-  background: none;
+  background-color: transparent;
   font-size: 0.9375rem;
   color: var(--ink2);
   text-align: left;
@@ -1270,6 +1287,7 @@
   .lp .foot li > button:hover,
   .lp .legal a:hover {
     color: var(--ink);
+    background-size: 100% 1px;
   }
 }
 
@@ -1422,21 +1440,38 @@
     --pad: 88px;
   }
   .lp .cols5 {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 0;
-    margin-top: 56px;
+    grid-template-columns: 1fr;
+    row-gap: 0;
+    margin-top: 40px;
+    border-top: 1px solid var(--line);
   }
-  .lp .cols5 > li {
-    padding: 8px 12px;
-  }
-  .lp .cols5 > li:nth-child(odd) {
-    border-left: 0;
-  }
+  .lp .cols5 > li,
+  .lp .cols5 > li + li,
   .lp .cols5 > li:nth-child(4) {
-    border-left: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    column-gap: 16px;
+    align-items: start;
+    padding: 18px 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
   }
-  .lp .cols5 > li:last-child {
-    grid-column: 1 / -1;
+  .lp .cols5 svg {
+    grid-row: 1 / 3;
+    width: 28px;
+    height: 28px;
+  }
+  .lp .cols5 h3 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  .lp .cols5 h3 br {
+    display: none;
+  }
+  .lp .cols5 p {
+    max-width: none;
+    margin: 4px 0 0;
   }
   .lp .record {
     grid-template-columns: 1fr;

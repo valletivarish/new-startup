@@ -18,7 +18,7 @@ export const FAQ = [
   {
     question: 'Which languages does it speak?',
     answer:
-      'Calls run in English and ten Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and Punjabi. You pick the language for each job. English is the best tested, and Urdu is weaker on numbers, so hear a test call in your language before you go live.',
+      'Calls run in English and ten Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and Punjabi. You pick the language for each job. English is the most tested, so hear a test call in your language before you go live.',
   },
   {
     question: 'Do I need a calling number to start?',

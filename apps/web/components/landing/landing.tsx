@@ -210,8 +210,14 @@ export function Landing() {
             className="story wrap dk"
             data-sec
             data-ground="hero"
-            aria-label="A sample screening call"
+            aria-labelledby="product-h"
           >
+            <h2 id="product-h" className="h2 center" data-words>
+              Hear a sample screening call
+            </h2>
+            <p className="lede center" style={{ maxWidth: '40rem' }}>
+              How HRVoice sounds on the phone with a candidate.
+            </p>
             <CallDemo />
           </section>
 

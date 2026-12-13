@@ -1503,3 +1503,8 @@
     margin: 0 20px 0 0;
   }
 }
+
+/* The sample call has its own heading now: land below the fixed nav when the Product link jumps here. */
+.lp #product {
+  scroll-margin-top: 96px;
+}

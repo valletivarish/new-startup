@@ -34,12 +34,12 @@ export function HowItWorks() {
           <li className="step" data-pop>
             <span className="n">2</span>
             <h3>Add people</h3>
-            <p>Type them in, upload a CSV or resumes, or add one line to your careers page.</p>
+            <p>Add them one by one, upload a spreadsheet or resumes, or let them apply on your website.</p>
             <div className="mini">
               {[
                 ['Kavya Menon', 'From resume'],
-                ['Rohan Das', 'From CSV'],
-                ['Arjun Nair', 'Careers page'],
+                ['Rohan Das', 'From spreadsheet'],
+                ['Arjun Nair', 'Applied on website'],
               ].map(([name, from]) => (
                 <div className="r" key={name}>
                   <User aria-hidden strokeWidth={1.5} />
@@ -52,7 +52,7 @@ export function HowItWorks() {
           <li className="step" data-pop>
             <span className="n">3</span>
             <h3>Hear a test call</h3>
-            <p>Play the candidate in your browser and hear the call as they will. No calling number needed.</p>
+            <p>Take the call yourself in your browser, answering as a candidate would. No calling number needed.</p>
             <div className="mini mic">
               <Mic aria-hidden strokeWidth={1.5} />
               <span className="lv" aria-hidden>
@@ -73,11 +73,11 @@ export function HowItWorks() {
             <div className="mini">
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />
-                Kavya Menon<span className="tag">Ready</span>
+                Kavya Menon<span className="tag">Waiting</span>
               </div>
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />
-                Priya R.<span className="tag on">On the call</span>
+                Priya Raghunathan<span className="tag on">On the call</span>
               </div>
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />

@@ -42,9 +42,10 @@ App UX and copy:
 - [x] Look into the ~24 "422" responses seen while loading the sample job's tabs (not reproduced on a fresh sign-up: no 4xx at all)
 Landing (goes with Phase 3):
 - [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)
-- [ ] Languages FAQ says only what's true today
-- [ ] Sample-call card gets a visible heading; a slice of it shows above the fold
-- [ ] How it works step 2 reuses the Bring candidates words; "Take the call yourself in your browser"
+- [x] Languages FAQ: the 11 languages are real (own call engine); dropped the "Urdu is weaker" line. Note: the copy standard still says "English calls today", which is out of date
+- [x] Sample-call card gets a visible heading ("Hear a sample screening call") and lands below the nav
+- [ ] A slice of the call card shows above the fold
+- [x] How it works step 2 reuses the Bring candidates words; "Take the call yourself in your browser"; Waiting tag; Priya's full name
 - [ ] Section order and the 2x2 Bring candidates grid; Products: coming-soon names smaller
 - [ ] Pricing number doesn't look like a text box; result rows not dimmed; scroll line stops before the closing buttons
 - [ ] Phone: chat button hides while scrolling down; shorter How it works; footer Developers link in the right group

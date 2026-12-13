@@ -136,7 +136,7 @@ const SheetContent = React.forwardRef<
             className={cn(
               'm-0',
               blocked && tried
-                ? 'absolute right-4 top-16 z-10 max-w-[16rem] rounded-input bg-primary px-3 py-2 text-meta font-medium text-primary-foreground shadow-float'
+                ? 'absolute right-4 top-16 z-10 max-w-[16rem] rounded-input bg-text px-3 py-2 text-meta font-medium text-canvas shadow-float'
                 : 'sr-only',
             )}
           >

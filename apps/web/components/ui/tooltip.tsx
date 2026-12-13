@@ -45,7 +45,7 @@ function Tooltip({ content, children, side = 'top', align = 'center', className 
           collisionPadding={8}
           className={cn(
             // Fades in after the delay; an instant-open (moving between tooltips) skips the fade.
-            'z-50 max-w-[18rem] rounded-input bg-primary px-2.5 py-1 text-meta font-medium text-primary-foreground data-[state=closed]:animate-fade-out data-[state=delayed-open]:animate-fade-in',
+            'z-50 max-w-[18rem] rounded-input bg-text px-2.5 py-1 text-meta font-medium text-canvas data-[state=closed]:animate-fade-out data-[state=delayed-open]:animate-fade-in',
             className,
           )}
         >

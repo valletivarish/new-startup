@@ -167,7 +167,8 @@
 
 /*
   The signed-in app: light and neutral for all-day work. Plain zinc greys, dark ink, hairlines,
-  ink buttons, and one calm blue for links, focus and the series in focus. Any page that
+  and the website's violet for buttons, links, focus and the series in focus, so the app and the
+  website read as one product. Any page that
   draws [data-app-theme] (the app frame, the no-workspace screen, /design-system) re-points the
   tokens above on <html>, so dialogs, sheets, menus and toasts portalled into <body> follow too.
   Public pages never draw it and keep the website's night look. General Sans replaces Geist here.
@@ -187,19 +188,19 @@
   --text-2: #52525b;
   --text-3: #6b6b74;
 
-  --primary: #18181b; /* ink buttons: 17.6:1 with white text */
-  --primary-hover: #3f3f46;
+  --primary: #6b3bff; /* the website's violet: buttons, checks, progress. 5.7:1 with white text */
+  --primary-hover: #5b2ee6;
   --primary-foreground: #ffffff;
-  --accent: #2563eb; /* links, focus and the series in focus: 5.2:1 on canvas */
-  --accent-soft: #eff4ff;
+  --accent: #6b3bff; /* links, focus and the series in focus: 5.7:1 on canvas */
+  --accent-soft: #f3efff;
   --accent-foreground: #ffffff;
-  --sky-from: #1d4ed8;
-  --sky-to: #2563eb;
-  --focus-ring: #2563eb;
+  --sky-from: #5b2ee6;
+  --sky-to: #6b3bff;
+  --focus-ring: #6b3bff;
 
-  --chart-series: #60a5fa;
-  --chart-series-active: #1d4ed8;
-  --chart-stage-1: #2563eb; /* No decision yet */
+  --chart-series: #b4a2ff;
+  --chart-series-active: #5b2ee6;
+  --chart-stage-1: #6b3bff; /* No decision yet */
   --chart-stage-2: #d99a00; /* On hold */
   --chart-stage-3: #16a06e; /* Moved forward */
   --chart-stage-4: #8a8a93; /* Not moving forward: neutral */
@@ -226,7 +227,7 @@
 }
 
 :root:has([data-app-theme]) ::selection {
-  background-color: rgb(37 99 235 / 0.18);
+  background-color: rgb(107 59 255 / 0.18);
 }
 
 @layer base {

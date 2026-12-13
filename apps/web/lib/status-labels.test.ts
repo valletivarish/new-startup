@@ -153,7 +153,7 @@ describe('one vocabulary (redesign slice 1)', () => {
   it('jobs read Active, with the test-only case a banner rather than a word', () => {
     expect(STATE_MAP.job.open!.label).toBe('Active');
     expect(STATE_MAP.job.open_test_only!.label).toBe('Active');
-    expect(TEST_ONLY_BANNER).toBe('Browser test calls only until your calling number is set up');
+    expect(TEST_ONLY_BANNER).toBe('Until your calling number is set up, calls can only be tried in your browser');
     expect(JOB_ACTION_LABEL).toEqual({
       open: 'Make active',
       reopen: 'Make active again',

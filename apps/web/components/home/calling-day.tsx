@@ -35,7 +35,7 @@ export function callingDay(now: Date): CallingDay {
   const h = Math.floor(left / 60);
   const m = left % 60;
   const time = [h ? `${h} h` : null, m ? `${m} min` : null].filter(Boolean).join(' ');
-  return { state: 'open', progress, status: 'Calling now', note: `${time} left, until 8 pm India time.` };
+  return { state: 'open', progress, status: 'Calling is open', note: `${time} left, until 8 pm India time.` };
 }
 
 // Ticks the minute; the server and the first client render draw no time, so they always match.

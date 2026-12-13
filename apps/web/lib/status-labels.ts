@@ -4,7 +4,7 @@
  */
 
 /** Shown on an Active job that has no calling number yet. A banner, not a state. */
-export const TEST_ONLY_BANNER = 'Browser test calls only until your calling number is set up';
+export const TEST_ONLY_BANNER = 'Until your calling number is set up, calls can only be tried in your browser';
 
 /** Buttons that change a job's status; the stored values stay open/draft/closed. */
 export const JOB_ACTION_LABEL = {

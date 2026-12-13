@@ -17,7 +17,7 @@ import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { useTelephony } from '../../features/telephony/use-telephony';
 import { AppShell } from '@/components/AppShell';
-import { AddPeople, sourceTag, WhereTheyCameFrom } from '@/features/sources';
+import { AddPeople, WhereTheyCameFrom } from '@/features/sources';
 import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
 import { getZohoStatus } from '@/lib/connected-systems';
 import { CandidateDetailSheet, type CandidateSheetTab } from '@/components/candidates/CandidateDetailSheet';
@@ -710,6 +710,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const filtered =
     Boolean(peopleQuery.trim()) || callFilter !== defaultCall || pipelineFilter !== defaultStage || fitFilter !== 'all';
   const hasRequirements = requirementLines(job.requirements).length > 0;
+  // The Fit column appears once someone on this page has answers to judge; before that it's an empty column.
+  const showFit = hasRequirements && pagedAssignments.some((r) => r.fit);
   // Phones and tablets: the call status and the fit lanes share one select, so no extra row.
   const callOrFit = fitFilter !== 'all' ? `fit:${fitFilter}` : callFilter;
   const fitOptions = [
@@ -764,8 +766,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   // On People the Next line can be done right here; on Review it is the page itself.
   const nextHere =
     mode === 'people' && canScreen && canReadCandidates && !listError && next?.href === `/jobs/${jobPublicId}/people`
-      ? next.label === 'Start calling'
-        ? { label: 'Start calling', onClick: () => openFirstWhoNeedCalling('not_called') }
+      ? next.label === 'Start calling' || next.label === 'Hear a test call'
+        ? { label: next.label, onClick: () => openFirstWhoNeedCalling('not_called') }
         : next.label.startsWith('Retry')
           ? { label: 'Retry calls', onClick: () => openFirstWhoNeedCalling('failed') }
           : undefined
@@ -1047,7 +1049,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         </span>
                       ) : null}
                       <span>Name</span>
-                      {hasRequirements ? <span>Fit</span> : null}
+                      {showFit ? <span>Fit</span> : null}
                       {pii ? <span>Mobile</span> : null}
                       <span>Status</span>
                     </>
@@ -1071,11 +1073,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                       <ListRowPrimary
                         avatar={<UserInitials name={row.candidate.fullName} />}
                         title={row.candidate.fullName}
-                        tag={sourceTag(row.candidate.source)}
-                        tagHiddenMidWidth
                         onOpen={() => openCandidate(row.candidateId)}
                       />
-                      {hasRequirements ? (
+                      {showFit ? (
                         <ListCell>
                           {/* No fit yet means no chip: nothing to say until there are answers. */}
                           {row.fit ? <FitChips fit={row.fit} /> : null}
@@ -1101,13 +1101,6 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
 
             {!listError && pagedAssignments.length > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShortcutsOpen(true)}
-                  className="hidden rounded-xs text-meta text-text-3 underline underline-offset-4 hover:text-text md:inline [@media(pointer:coarse)]:hidden"
-                >
-                  Keyboard shortcuts
-                </button>
                 {peoplePage > 0 || nextPeopleCursor ? (
                   <div className="ml-auto flex items-center gap-3">
                     <p className="m-0 text-meta tabular-nums text-text-3">

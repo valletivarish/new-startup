@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 
 /*
@@ -16,6 +16,8 @@ interface Step {
   target?: string;
   title: string;
   body: string;
+  /** The last step's main button: follows the lit link instead of just closing. */
+  action?: string;
 }
 
 const STEPS: Step[] = [
@@ -32,11 +34,6 @@ const STEPS: Step[] = [
     target: 'create-job',
     title: 'Create a job',
     body: 'Add a new job here. You enter the job title first, then the job description and the questions every candidate has to answer.',
-  },
-  {
-    target: 'next-step',
-    title: 'The sample job',
-    body: 'We added a sample job so you can try HRVoice before you set up your own. Choose Hear a test call to hear how HRVoice talks to a candidate. The call plays in your browser and is free.',
   },
   {
     target: 'calling-hours',
@@ -56,12 +53,18 @@ const STEPS: Step[] = [
   {
     target: 'nav-settings',
     title: 'Settings',
-    body: 'Your company details, the phone number HRVoice calls from, the voice HRVoice speaks in, your teammates and the documents HRVoice uses to answer candidates’ questions.',
+    body: 'Your company details, your teammates, calling and the documents HRVoice uses to answer candidates’ questions.',
   },
   {
     target: 'help',
     title: 'Get help',
     body: 'Message the HRVoice team from here. You can also start this tour again from here.',
+  },
+  {
+    target: 'next-step',
+    title: 'Try it on the sample job',
+    body: 'We added a sample job so you can try HRVoice before you set up your own. A test call plays in your browser, so you hear how HRVoice talks to a candidate. It’s free.',
+    action: 'Hear a test call',
   },
 ];
 
@@ -87,6 +90,7 @@ const CARD_W = 340;
 
 export function ProductTour({ userId }: { userId: string | null }) {
   const pathname = usePathname();
+  const router = useRouter();
   // The steps are picked when the tour starts, from what's on the page then.
   const opener = useRef<Element | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -242,11 +246,11 @@ export function ProductTour({ userId }: { userId: string | null }) {
           {step.body}
         </p>
         <div className="mt-5 flex items-center justify-between gap-2">
-          {last ? (
+          {last && !step.action ? (
             <span />
           ) : (
             <Button variant="tertiary" size="sm" onClick={finish}>
-              Skip the tour
+              {last ? 'Not now' : 'Skip the tour'}
             </Button>
           )}
           <div className="flex gap-2">
@@ -255,8 +259,17 @@ export function ProductTour({ userId }: { userId: string | null }) {
                 Back
               </Button>
             ) : null}
-            <Button ref={nextRef} size="sm" onClick={() => (last ? finish() : setIndex(index + 1))}>
-              {last ? 'Done' : index === 0 ? 'Show me around' : 'Next'}
+            <Button
+              ref={nextRef}
+              size="sm"
+              onClick={() => {
+                if (!last) return setIndex(index + 1);
+                const href = step.action && document.querySelector(`[data-tour="${step.target}"]`)?.getAttribute('href');
+                finish();
+                if (href) router.push(href);
+              }}
+            >
+              {last ? (step.action ?? 'Done') : index === 0 ? 'Show me around' : 'Next'}
             </Button>
           </div>
         </div>

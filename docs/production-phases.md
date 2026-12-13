@@ -34,12 +34,17 @@ App UX and copy:
 - [x] New sign-ups see the setup checklist even with the sample job; one Create button
 - [x] Calling-hours strip only once a calling number is connected
 - [x] Activity log, access levels, Add people menu, questions fallback, Reports note and requirement labels in plain words
-- [ ] Tour: end on hearing a test call; consider fewer steps
+- [x] Tour: ends on the sample job with a Hear a test call button (and Not now); steps whose part isn't on screen are left out, so a new sign-up sees 7
 - [x] Person panel: when calls are test-only, the test call comes before the disabled phone card; the leftover glass face on the test-call card is now a plain icon
 - [x] "Before you call" box: says how many steps are left; status isn't a fake step; says calls work in any status and Closed stops careers-page applicants (checked in the API)
 - [x] Careers form button says what it gives you; spreadsheet upload has a downloadable example, "Preview rows" and "Cancel" (the careers form was already its own card)
 - [x] One definition of a completed call everywhere, matching the billing code (answered, spoke, 20 seconds or more)
 - [x] Look into the ~24 "422" responses seen while loading the sample job's tabs (not reproduced on a fresh sign-up: no 4xx at all)
+Accessibility (13 Dec review, all fixed):
+- [x] Settings cards stay one column until wide screens (they squeezed at 768–1100 beside the new side menu)
+- [x] Nothing overflows at 320px (Job Set up grids, Activity dates and filter, long names wrap)
+- [x] Tour: the rest of the app is inert while it's open, keys only act inside it, focus returns on close, no live region on the overlay
+- [x] Step numbers read as "Step n"; the account menu has a name
 Landing (goes with Phase 3):
 - [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)
 - [x] Languages FAQ: the 11 languages are real (own call engine); dropped the "Urdu is weaker" line. Note: the copy standard still says "English calls today", which is out of date

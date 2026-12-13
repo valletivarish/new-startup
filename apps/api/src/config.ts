@@ -276,7 +276,7 @@ const EnvSchema = z.object({
    * Optional — empty disables assist; HR can still type and save a JD.
    */
   /** Which model vendor answers (see src/llm/registry.ts). */
-  LLM_PROVIDER: z.string().default('gemini'),
+  LLM_PROVIDER: z.enum(['gemini']).default('gemini'),
   GEMINI_API_KEY: z.string().default(''),
 
   /**

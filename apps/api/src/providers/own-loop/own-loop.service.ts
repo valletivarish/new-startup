@@ -80,7 +80,8 @@ export interface OwnLoopService {
   saveCallResult(callId: string, result: CallResult): Promise<void>;
   /** The call's audio, uploaded by apps/voice after its result. Ignored while recording is off. */
   saveRecording(callId: string, audio: { body: Buffer; contentType: string }): Promise<void>;
-  refreshCarrier(callId: string): Promise<void>;
+  /** True once the carrier reports the call final (or there is nothing to refresh). */
+  refreshCarrier(callId: string): Promise<boolean>;
   /**
    * A carrier that only learns its own call id on answer (Plivo): move the
    * session from the dial id to that call id. True when `dialId` is a live
@@ -312,9 +313,9 @@ export function createOwnLoopService(
 
     async refreshCarrier(callId) {
       const row = await lookup(callId);
-      if (!row || !carrier) return;
+      if (!row || !carrier) return true;
       const outcome = await carrier.getCallOutcome(callId, phoneProvider(row));
-      if (!outcome.final) return;
+      if (!outcome.final) return false;
       if (outcome.failureReason && ['pending', 'active'].includes(row.status)) {
         await asOrg(row.organization_id, (tx) =>
           tx.execute(sql`
@@ -331,6 +332,7 @@ export function createOwnLoopService(
       await costs.recordCallCost(row.organization_id, row.id, {
         telephonyBilledInr: outcome.priceInr,
       });
+      return true;
     },
   };
 }

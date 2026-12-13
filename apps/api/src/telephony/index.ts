@@ -30,5 +30,9 @@ export type { CallOutcome, PhoneProvider, PhoneProviderId, PlacedCall } from './
 
 /** The provider whose live-call lookups the answer webhook uses (built even when unconfigured, so the route can refuse). */
 export function liveCallProvider(providers: readonly PhoneProvider[], env: Env): PlivoProvider {
-  return providers.find((p): p is PlivoProvider => p instanceof PlivoProvider) ?? new PlivoProvider(env);
+  // Not in TELEPHONY_PROVIDERS: an unconfigured stand-in, so the answer route hangs up.
+  return (
+    providers.find((p): p is PlivoProvider => p instanceof PlivoProvider) ??
+    new PlivoProvider({ ...env, PLIVO_AUTH_ID: '', PLIVO_AUTH_TOKEN: '' })
+  );
 }

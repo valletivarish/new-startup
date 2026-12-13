@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Env } from '../src/config.js';
 import { signCallReference, verifyCallReference } from '../src/telephony/call-reference.js';
-import { NumberPool, Telephony, TransientDialError, type PhoneProvider } from '../src/telephony/phone-provider.js';
+import { dialFailure, NumberPool, Telephony, TransientDialError, type PhoneProvider } from '../src/telephony/phone-provider.js';
 import { PlivoProvider, plivoFailureReason } from '../src/telephony/plivo.js';
 import { PlivoWebhookController } from '../src/telephony/plivo-webhook.controller.js';
 
@@ -25,14 +25,14 @@ function fakeProvider(id: 'exotel' | 'plivo', results: Array<Error | string>, nu
 
 describe('Telephony router', () => {
   it('retries a transient failure once on the same provider', async () => {
-    const a = fakeProvider('plivo', [new TransientDialError('503'), 'call-1']);
+    const a = fakeProvider('plivo', [new TransientDialError('429'), 'call-1']);
     const t = new Telephony([a.provider], 1, 1);
     await expect(t.placeCall('+919000000000', 60, 'vs')).resolves.toMatchObject({ callId: 'call-1', provider: 'plivo' });
     expect(a.dials).toHaveLength(2);
   });
 
   it('fails over at once on a permanent refusal', async () => {
-    const a = fakeProvider('plivo', [new Error('invalid number')]);
+    const a = fakeProvider('plivo', [dialFailure('Plivo', 400, 'invalid number')]);
     const b = fakeProvider('exotel', ['call-2']);
     const t = new Telephony([a.provider, b.provider], 1, 1);
     await expect(t.placeCall('+919000000000', 60, 'vs')).resolves.toMatchObject({ callId: 'call-2', provider: 'exotel' });
@@ -40,9 +40,24 @@ describe('Telephony router', () => {
   });
 
   it('throws the last error when every provider refuses', async () => {
-    const a = fakeProvider('plivo', [new Error('first')]);
-    const b = fakeProvider('exotel', [new Error('second')]);
+    const a = fakeProvider('plivo', [dialFailure('Plivo', 400, 'first')]);
+    const b = fakeProvider('exotel', [dialFailure('Exotel', 403, 'second')]);
     await expect(new Telephony([a.provider, b.provider], 0, 1).placeCall('+91', 60, 'vs')).rejects.toThrow('second');
+  });
+
+  it('does not redial after a timeout, which the carrier may have accepted', async () => {
+    const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    const a = fakeProvider('plivo', [timeout]);
+    const b = fakeProvider('exotel', ['call-2']);
+    await expect(new Telephony([a.provider, b.provider], 1, 1).placeCall('+91', 60, 'vs')).rejects.toThrow('timed out');
+    expect(b.dials).toHaveLength(0);
+  });
+
+  it('asks the next carrier when one does not know the call', async () => {
+    const a = fakeProvider('plivo', []);
+    a.provider.getCallOutcome = async () => ({ final: false, failureReason: null, durationSeconds: null, priceInr: null });
+    const b = fakeProvider('exotel', []);
+    await expect(new Telephony([a.provider, b.provider]).getCallOutcome('CA1', null)).resolves.toMatchObject({ final: true });
   });
 
   it('skips providers without numbers', () => {
@@ -104,14 +119,15 @@ describe('Plivo', () => {
     ).rejects.toBeInstanceOf(TransientDialError);
   });
 
-  function controller(opts: { live?: { direction: string; from: string } | null; rekey?: boolean[] }) {
+  function controller(opts: { live?: { direction: string; from: string } | null; rekey?: boolean[]; configured?: boolean }) {
     const rekeys = [...(opts.rekey ?? [true])];
     const calls: string[] = [];
     const ownLoop = {
       rekeyCall: async () => rekeys.shift() ?? false,
-      refreshCarrier: async (id: string) => void calls.push(id),
+      refreshCarrier: async (id: string) => (calls.push(id), true),
     };
     const plivo = {
+      isConfigured: () => opts.configured ?? true,
       numbers: () => ['+918000000001'],
       getLiveCall: async () => (opts.live === undefined ? { direction: 'outbound', from: '918000000001' } : opts.live),
     };
@@ -134,6 +150,12 @@ describe('Plivo', () => {
     const t = controller({ rekey: [false, true] });
     await t.c.answer(ref, body, t.reply);
     expect(t.out()).toContain('<Stream');
+  });
+
+  it('hangs up when the line is switched off', async () => {
+    const t = controller({ configured: false });
+    await t.c.answer(ref, body, t.reply);
+    expect(t.out()).toContain('<Hangup/>');
   });
 
   it('hangs up on a bad ref, a call that is not ours, or an unknown session', async () => {

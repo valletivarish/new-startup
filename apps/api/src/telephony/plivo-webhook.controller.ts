@@ -26,6 +26,8 @@ import type { PlivoProvider } from './plivo.js';
 const ID = /^[A-Za-z0-9_-]{6,128}$/;
 const ANSWER_TIMEOUT_MS = 3_000;
 const REKEY_RETRY_MS = 500;
+/** Plivo writes the call record a little after hangup: look again after these waits. */
+const OUTCOME_RETRY_MS = [2_000, 5_000, 15_000, 60_000];
 const HANGUP = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
 
 function field(body: unknown, name: string): string {
@@ -53,7 +55,9 @@ export class PlivoWebhookController {
     const voiceSessionId = verifyCallReference(this.env.VOICE_INTERNAL_TOKEN, ref ?? '');
     const requestUuid = field(body, 'RequestUUID');
     const callUuid = field(body, 'CallUUID');
-    if (!voiceSessionId || !ID.test(requestUuid) || !ID.test(callUuid)) return reply.send(HANGUP);
+    if (!this.plivo.isConfigured() || !voiceSessionId || !ID.test(requestUuid) || !ID.test(callUuid)) {
+      return reply.send(HANGUP);
+    }
 
     try {
       // The body is unsigned: trust only a call Plivo itself reports as live, outbound, from one of our numbers.
@@ -95,7 +99,11 @@ export class PlivoWebhookController {
         if (voiceSessionId && ID.test(requestUuid)) {
           await this.ownLoop.rekeyCall(requestUuid, voiceSessionId, callUuid);
         }
-        await this.ownLoop.refreshCarrier(callUuid);
+        // ponytail: in-process retries; a restart in the minute after hangup loses them (add a sweep if that bites).
+        for (const wait of [0, ...OUTCOME_RETRY_MS]) {
+          if (wait) await new Promise((r) => setTimeout(r, wait));
+          if (await this.ownLoop.refreshCarrier(callUuid).catch(() => false)) return;
+        }
       })().catch(() => {
         /* the result post or a later lookup catches up */
       });

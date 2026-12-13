@@ -50,21 +50,32 @@ export interface PhoneProvider {
   getCallOutcome(callId: string): Promise<CallOutcome>;
 }
 
-/** A dial the carrier may accept if asked again shortly: timeout, rate limit, carrier-side 5xx. */
+/** A dial the carrier certainly did not accept and may accept if asked again: rate limited, or never reached. */
 export class TransientDialError extends Error {
   readonly transient = true;
 }
 
-/** Throw for a non-2xx dial response: 429 and 5xx are worth one quick retry, anything else is not. */
+/** The carrier answered and refused this dial (bad number, no balance): another carrier may take it. */
+export class DialRefusedError extends Error {}
+
+/**
+ * Throw for a non-2xx dial response. Only 429 is retried: after a 5xx or a
+ * timeout the carrier may have queued the call, and asking again would ring the
+ * candidate twice.
+ */
 export function dialFailure(carrier: string, status: number, message: string): Error {
   const text = `${carrier} could not place the call: ${message}`;
-  return status === 429 || status >= 500 ? new TransientDialError(text) : new Error(text);
+  if (status === 429) return new TransientDialError(text);
+  return status < 500 ? new DialRefusedError(text) : new Error(text);
 }
+
+/** Errors where the dial request never reached the carrier. */
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
 
 export function isTransient(err: unknown): boolean {
   if (err instanceof TransientDialError) return true;
-  const name = err instanceof Error ? err.name : '';
-  return name === 'TimeoutError' || name === 'AbortError' || (err instanceof TypeError && /fetch/i.test(err.message));
+  const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return err instanceof TypeError && typeof code === 'string' && NEVER_SENT.has(code);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -139,6 +150,8 @@ export class Telephony {
           return { callId, provider: provider.id, from };
         } catch (err) {
           lastError = err;
+          // Timeout, 5xx, anything unclear: the call may be ringing, so neither retry nor fail over.
+          if (!isTransient(err) && !(err instanceof DialRefusedError)) throw err;
           if (!isTransient(err) || attempt === this.retries) break;
           await sleep(this.retryDelayMs * (1 + Math.random()));
         }
@@ -151,14 +164,19 @@ export class Telephony {
   async getCallOutcome(callId: string, provider?: string | null): Promise<CallOutcome> {
     const owner = this.providers.find((p) => p.id === provider && p.isConfigured());
     if (owner) return owner.getCallOutcome(callId);
+    // A carrier that does not know the call reports it as not final: ask the next one.
     let lastError: unknown = new Error('No phone line is set up on this deployment.');
+    let pending: CallOutcome | null = null;
     for (const p of this.active()) {
       try {
-        return await p.getCallOutcome(callId);
+        const outcome = await p.getCallOutcome(callId);
+        if (outcome.final) return outcome;
+        pending = outcome;
       } catch (err) {
         lastError = err;
       }
     }
+    if (pending) return pending;
     throw lastError;
   }
 }

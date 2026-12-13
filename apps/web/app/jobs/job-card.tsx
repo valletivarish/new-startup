@@ -52,7 +52,7 @@ export function JobCard({
           <Link
             data-next=""
             href={nextLine.href}
-            className="relative inline-flex min-h-9 items-center whitespace-nowrap font-medium text-accent underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:decoration-current"
+            className="relative inline-flex min-h-9 items-center whitespace-nowrap font-medium [@media(pointer:coarse)]:min-h-11 text-accent underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:decoration-current"
           >
             {nextLine.label}
           </Link>

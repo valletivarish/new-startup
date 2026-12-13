@@ -31,7 +31,7 @@ export function DeleteSampleJob({ jobId }: { jobId: string }) {
           remove.reset();
           setOpen(true);
         }}
-        className="relative inline-flex min-h-8 items-center whitespace-nowrap text-meta text-text-2 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:text-text hover:decoration-current"
+        className="relative inline-flex min-h-8 items-center whitespace-nowrap text-meta [@media(pointer:coarse)]:min-h-11 text-text-2 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:text-text hover:decoration-current"
       >
         {DELETE_SAMPLE_LABEL}
       </button>

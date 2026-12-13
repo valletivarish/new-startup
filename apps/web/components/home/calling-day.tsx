@@ -26,16 +26,16 @@ export function callingDay(now: Date): CallingDay {
   const span = (CLOSE_H - OPEN_H) * 60;
   const progress = Math.min(1, Math.max(0, (minutes - OPEN_H * 60) / span));
   if (minutes < OPEN_H * 60) {
-    return { state: 'before', progress, status: 'Opens at 9 am', note: 'Calls you start now are made from 9 am.' };
+    return { state: 'before', progress, status: 'Calling opens at 9 am', note: 'Calls you start now are made then.' };
   }
   if (minutes >= CLOSE_H * 60) {
-    return { state: 'after', progress, status: 'Closed for today', note: 'Calls you start now are made from 9 am tomorrow.' };
+    return { state: 'after', progress, status: 'Calling closed until 9 am tomorrow', note: 'Calls you start now are made then.' };
   }
   const left = CLOSE_H * 60 - minutes;
   const h = Math.floor(left / 60);
   const m = left % 60;
   const time = [h ? `${h} h` : null, m ? `${m} min` : null].filter(Boolean).join(' ');
-  return { state: 'open', progress, status: 'Open until 8 pm', note: `${time} of calling left today.` };
+  return { state: 'open', progress, status: 'Calling now', note: `${time} left, until 8 pm India time.` };
 }
 
 // Ticks the minute; the server and the first client render draw no time, so they always match.
@@ -58,9 +58,8 @@ export function CallingDayStrip() {
         aria-hidden
         className={cn('size-2 shrink-0 rounded-pill', day?.state === 'open' ? 'bg-status-success-text' : 'bg-text-3')}
       />
-      <span className="font-medium text-text">{day ? `Calling ${day.status.charAt(0).toLowerCase()}${day.status.slice(1)}` : 'Calling hours'}</span>
-      {day ? <span>{day.note}</span> : null}
-      <span className="text-text-3">Calls are made 9 am to 8 pm, India time.</span>
+      <span className="font-medium text-text">{day?.status ?? 'Calling hours'}</span>
+      <span>{day?.note ?? '9 am to 8 pm, India time.'}</span>
     </p>
   );
 }

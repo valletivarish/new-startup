@@ -145,7 +145,8 @@ function JobsPageInner() {
             {/* The jobs come first: they're what people open this page for. The numbers follow. */}
             <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
             <div className="mt-10">
-              {activity.data ? (
+              {/* No calls yet: nothing here. The tour explains the page; Reports shows a labelled example. */}
+              {activity.data && hasActivity(activity.data) ? (
                 <ActivityDashboard activity={activity.data} />
               ) : activity.isPending && activity.fetchStatus !== 'idle' ? (
                 <ActivityDashboardPlaceholder />

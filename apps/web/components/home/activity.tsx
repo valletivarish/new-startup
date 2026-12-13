@@ -353,8 +353,8 @@ export function ActivityDashboard({ activity }: { activity: HiringActivity }) {
       <div className="grid grid-cols-2 divide-border overflow-hidden rounded-card border border-border bg-canvas lg:grid-cols-4 lg:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l [&>*:nth-child(2n)]:border-border lg:[&>*]:border-l-0">
         <Stat label="Calls today" value={today.callsPlaced} />
         <Stat label="Waiting for your decision" value={today.awaitingReview} />
-        <Stat label="Of those, meet every requirement" value={today.meetsAll} />
-        <Stat label="Held until calling hours or a free slot" value={today.scheduled} />
+        <Stat label="Meet every requirement" value={today.meetsAll} />
+        <Stat label="Waiting to be called" value={today.scheduled} />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <CallsOverTime daily={activity.daily} />

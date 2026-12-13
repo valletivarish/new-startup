@@ -10,14 +10,12 @@
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { CircleCheck, Lock, PhoneMissed, Plus } from 'lucide-react';
+import { ChartColumn, CircleCheck, Lock, PhoneMissed, Plus } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DayChart, ShareBars, StageBars, type StageCounts } from '@/components/analytics/charts';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
-import { ExamplePreview } from '@/components/ui/example-preview';
-import { exampleAnalytics } from './example';
 import { ErrorState } from '@/components/ui/error-state';
 import { Select } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
@@ -277,14 +275,11 @@ function Report({
   period,
   month,
   job,
-  example = false,
 }: {
   data: AnalyticsData;
   period: ReturnType<typeof monthPeriod>;
   month: string;
   job: Job | null;
-  /** Rendering example data inside ExamplePreview: no notices, no live source counts. */
-  example?: boolean;
 }) {
   const { labels, stages } = useUseCase();
   const contacts = labels.contact.many.toLowerCase();
@@ -310,11 +305,12 @@ function Report({
   const showOutcomes = Boolean(sessions) && outcomes.total > 0;
   const showStages = Boolean(jobs?.length);
 
-  if (!example && (jobs?.length ?? 0) === 0 && (sessions?.length ?? 0) === 0) {
+  if ((jobs?.length ?? 0) === 0 && (sessions?.length ?? 0) === 0) {
     return (
-      <ExamplePreview
-        title="Your report after the first calls"
-        description={`Once HRVoice calls your ${contacts}, this page shows calls per day, how they ended, where each ${labels.contact.one.toLowerCase()} stands and the minutes used. The numbers behind this card are an example.`}
+      <EmptyState
+        icon={<ChartColumn />}
+        title="No calls yet"
+        description={`Once HRVoice calls your ${contacts}, this page shows calls per day, how each call ended, where each ${labels.contact.one.toLowerCase()} stands and the minutes used.`}
         action={
           jobs ? (
             <Button asChild>
@@ -325,17 +321,14 @@ function Report({
             </Button>
           ) : null
         }
-      >
-        <div className="space-y-4">
-          <Report data={exampleAnalytics(period)} period={period} month={month} job={null} example />
-        </div>
-      </ExamplePreview>
+        className="rounded-card border border-border"
+      />
     );
   }
 
   return (
     <>
-      {!example && partial && !noneLoaded ? (
+      {partial && !noneLoaded ? (
         <Alert kind="info" title={`Only the latest ${SESSION_LIST_LIMIT} calls are counted`}>
           Calls before {since} aren’t loaded, so {month}’s numbers may be higher.
         </Alert>
@@ -432,7 +425,7 @@ function Report({
         </div>
       ) : null}
 
-      {example ? null : <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />}
+      <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />
 
       {jobs && (jobs.length > 0 || (!job && usage.unassigned.screens > 0)) ? (
         <ByJob

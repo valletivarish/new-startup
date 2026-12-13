@@ -1,7 +1,9 @@
 import 'reflect-metadata';
+import { installCrashHandlers } from './crash-handlers.js';
 import { buildApp } from './server.js';
 
 const built = await buildApp();
+installCrashHandlers(built.logger);
 
 await built.app.listen({ port: built.env.API_PORT, host: '0.0.0.0' });
 built.logger.info(

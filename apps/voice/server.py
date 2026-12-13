@@ -41,6 +41,10 @@ async def _flush_forever():
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Last resort for background tasks nobody awaits: log it, keep serving live calls.
+    asyncio.get_running_loop().set_exception_handler(
+        lambda _loop, ctx: logger.error(f"unhandled: {ctx.get('message')} {ctx.get('exception')!r}")
+    )
     task = asyncio.create_task(_flush_forever())
     yield
     task.cancel()

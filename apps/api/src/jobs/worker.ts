@@ -24,6 +24,7 @@ import { handleWebhookJob, sweepExpiredDeliveries } from '../integrations/delive
 import { createNotificationTransport } from '../notifications/create-notification-transport.js';
 import { createObjectStorage } from '../knowledge/create-object-storage.js';
 import { startTelemetry } from '../observability/telemetry.js';
+import { installCrashHandlers } from '../crash-handlers.js';
 import { createDocumentProcessor } from '../knowledge/processor.js';
 import { createChunker } from '../knowledge/chunker.js';
 import { createAuditService } from '../audit/audit.service.js';
@@ -38,6 +39,7 @@ const logger = pino({
   },
   base: { service: 'platform-worker' },
 });
+installCrashHandlers(logger);
 
 const telemetry = startTelemetry(env, logger);
 const database = createDatabase({

@@ -51,7 +51,8 @@ Landing (goes with Phase 3):
 - [x] Pricing number doesn't look like a text box; result rows only lightly dimmed before the line reaches them
 - [ ] Scroll line stops before the closing buttons
 - [x] Phone: chat button hides while scrolling down, back on scroll up
-- [ ] Phone: shorter How it works; footer Developers link (Account column is hidden on phones, so not just a move)
+- [x] Phone: shorter How it works (number beside the title, first two previews hidden)
+- [ ] Phone: footer Developers link (Account column is hidden on phones, so not just a move)
 
 ## Phase 2: Every core flow works end to end
 Sign up, sign in, reset password, accept an invite, create a job, add candidates, start calls, hear a test call,

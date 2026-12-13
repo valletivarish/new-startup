@@ -15,12 +15,12 @@ export function JobList({ jobs, funnels }: { jobs: Job[]; funnels: Record<string
   return (
     <ListRows
       aria-label={labels.workItem.many}
-      columns="minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,0.9fr) auto"
+      columns="minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.3fr) auto"
       header={
         <>
           <span>{labels.workItem.one}</span>
           <span>{labels.contact.many}</span>
-          <span>Next</span>
+          <span>Next step</span>
           <span>Status</span>
         </>
       }

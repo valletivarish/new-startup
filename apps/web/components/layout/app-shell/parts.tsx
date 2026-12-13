@@ -1,5 +1,5 @@
 import { Building2 } from 'lucide-react';
-import { initials, initialsTone } from '@/components/shared/user-initials';
+import { initials } from '@/components/shared/user-initials';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,14 +37,21 @@ export const PLACEHOLDER = {
   onCanvas: 'block bg-muted motion-safe:animate-pulse',
 } as const;
 
-/** A workspace's initials on a soft tile, tinted from its name so workspaces tell apart. Decorative. */
+// Deep, calm fills that all carry white text at 4.5:1 or more. No red or amber (they read as warnings).
+const ORG_FILLS = ['#1d4ed8', '#0f766e', '#334155', '#4d7c0f', '#0e7490', '#9f1239'] as const;
+
+/** A workspace's initials on a solid tile, its colour fixed by its name so workspaces tell apart. Decorative. */
 export function OrgAvatar({ name, className }: { name: string; className?: string }) {
+  let hash = 0;
+  for (const char of name.trim().toLocaleLowerCase()) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  const fill = name.trim() ? ORG_FILLS[hash % ORG_FILLS.length] : undefined;
   return (
     <span
       aria-hidden
+      style={fill ? { backgroundColor: fill } : undefined}
       className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-[8px] border text-caption font-medium',
-        initialsTone(name),
+        'grid size-7 shrink-0 place-items-center rounded-[8px] text-caption font-medium',
+        fill ? 'text-white' : 'bg-muted text-text-2',
         className,
       )}
     >

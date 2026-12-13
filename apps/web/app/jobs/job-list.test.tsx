@@ -40,8 +40,8 @@ describe('JobList', () => {
     expect(one.keys).toEqual([]);
   });
 
-  it('every open job shows a Next line', () => {
+  it('every open job shows a next step', () => {
     const { html, open } = render(30);
-    expect(html.split('Next: ').length - 1).toBe(open);
+    expect(html.split('data-next').length - 1).toBe(open);
   });
 });

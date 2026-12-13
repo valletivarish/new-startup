@@ -322,7 +322,7 @@ const STEPS = [
   },
   {
     title: "HRVoice calls them",
-    body: "Answers, a summary and the recording land here for you to decide.",
+    body: "You get each person’s answers, a summary and the recording, then decide who moves forward.",
   },
 ];
 
@@ -337,8 +337,8 @@ function ActivityEmpty() {
           Your dashboard fills in after the first calls
         </h2>
         <p className="mb-0 mt-1 text-label text-text-2">
-          Calls per day, who’s waiting for your decision, and where each job
-          stands will show here.
+          Once calls start, you’ll see calls per day, who’s waiting for your
+          decision and where each job stands.
         </p>
       </div>
       <ol className="m-0 mt-6 grid list-none gap-3 p-0 sm:grid-cols-3">

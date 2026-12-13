@@ -88,7 +88,12 @@ function railTip(rail: boolean, name: string, trigger: ReactElement) {
   );
 }
 
-const PILL = 'flex h-11 w-full items-center gap-2.5 rounded-input border border-border bg-canvas px-2 text-left text-label shadow-xs';
+// In the rail the tile stands alone: no pill around it.
+const PILL = cn(
+  'flex h-11 w-full items-center gap-2.5 rounded-input border border-border bg-canvas px-2 text-left text-label shadow-xs',
+  'group-data-[rail=on]/side:border-transparent group-data-[rail=on]/side:bg-transparent group-data-[rail=on]/side:shadow-none',
+  'max-lg:group-data-[rail=auto]/side:border-transparent max-lg:group-data-[rail=auto]/side:bg-transparent max-lg:group-data-[rail=auto]/side:shadow-none',
+);
 
 /** Sidebar pill with the active workspace's real name; a menu to switch when there is another. */
 export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: Me | null; rail: boolean; failed?: boolean }) {

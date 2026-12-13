@@ -32,7 +32,7 @@ describe('JobCard', () => {
       { ...base, setupNext: { label: 'Add the job description', href: '/jobs/{job}/setup' } },
       { total: 0, notCalled: 0, notConnected: 0, toReview: 0 },
     );
-    expect(html).toContain('Next:');
+    expect(html).toContain('data-next');
     expect(html).toContain('Add the job description');
     expect(html).toContain(`href="/jobs/${id}/setup"`);
   });
@@ -59,12 +59,11 @@ describe('JobCard', () => {
         <JobCard job={sample} funnel={undefined} next={null} contact={contact} />
       </QueryClientProvider>,
     );
-    expect(html).toContain('>Sample<');
-    expect(html).toContain('Next:');
+    expect(html).toContain('data-next');
     expect(html).toContain('Hear a test call');
     expect(html).toContain(`href="/jobs/${id}/people"`);
     expect(html).toContain('Delete the sample job');
-    expect(html).toContain('One sample person');
+    expect(html).toMatch(/1 sample \w+/);
   });
 
   it('a real job has no Sample tag and no delete', () => {
@@ -75,6 +74,6 @@ describe('JobCard', () => {
 
   it('shows no Next line for a closed job', () => {
     const html = renderToStaticMarkup(<JobCard job={base} funnel={undefined} next={null} contact={contact} />);
-    expect(html).not.toContain('Next:');
+    expect(html).not.toContain('data-next');
   });
 });

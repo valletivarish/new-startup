@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ListCell, ListRow, ListRowPrimary } from '../../components/ui/strip';
-import { StatusBadge, StatusTag } from '../../components/ui/state-tag';
+import { StatusTag } from '../../components/ui/state-tag';
 import { DeleteSampleJob } from '../../features/sample/delete-sample-job';
 import { sampleNextAction } from '../../features/sample/sample-job';
 import type { NextAction } from '../../features/readiness/next-action';
@@ -15,7 +15,7 @@ interface Noun {
   many: string;
 }
 
-/** One job: who is on it, its status, and the single Next: line. The title opens the job's opening tab. */
+/** One job: who is on it, its status, and the next step. The title opens the job's opening tab. */
 export function JobCard({
   job,
   funnel,
@@ -44,25 +44,22 @@ export function JobCard({
       <ListRowPrimary title={job.title} meta={meta || undefined} href={openingPath(toPublicId(job.id), job.status, {})} />
       {/* Unknown people (no access) stay empty, never "No people yet". */}
       <ListCell className="max-md:hidden">
-        {sample ? 'One sample person' : formatJobPeopleSummary(funnel, contact)}
+        {sample ? `1 sample ${contact.one}` : formatJobPeopleSummary(funnel, contact)}
       </ListCell>
-      <ListCell className={sample ? 'flex flex-wrap items-center gap-x-4 text-text' : 'text-text'}>
+      <ListCell className="flex flex-col items-start text-text">
         {nextLine ? (
-          <span className="inline-flex flex-wrap items-center gap-x-1">
-            <span className="text-text-2">Next: </span>
-            {/* relative: above the title link's row-wide overlay, so this link takes its own taps. */}
-            <Link
-              href={nextLine.href}
-              className="relative font-medium text-accent underline underline-offset-4 inline-flex min-h-11 items-center"
-            >
-              {nextLine.label}
-            </Link>
-          </span>
+          // relative: above the title link's row-wide overlay, so this link takes its own taps.
+          <Link
+            data-next=""
+            href={nextLine.href}
+            className="relative inline-flex min-h-9 items-center whitespace-nowrap font-medium text-accent underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:decoration-current"
+          >
+            {nextLine.label}
+          </Link>
         ) : null}
         {sample ? <DeleteSampleJob jobId={job.id} /> : null}
       </ListCell>
       <ListCell kind="tag" className="flex-wrap items-center gap-1.5">
-        {sample ? <StatusBadge tone="neutral">Sample</StatusBadge> : null}
         <StatusTag domain="job" value={job.status} />
       </ListCell>
     </ListRow>

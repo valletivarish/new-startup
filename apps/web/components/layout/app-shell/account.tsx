@@ -126,7 +126,7 @@ export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: 
   const name = ws.active ? orgName(ws.active) : ws.canSwitch ? 'Choose a workspace' : 'No workspace yet';
   const content = (
     <>
-      <OrgAvatar name={ws.active ? name : ''} className={ws.active ? undefined : 'bg-muted text-text-2'} />
+      <OrgAvatar name={ws.active ? name : ''} />
       <span className={cn('min-w-0 flex-1 truncate font-medium', ws.active ? 'text-text' : 'text-text-2', RAIL.srOnly)}>
         {ws.switching ? 'Switching…' : name}
       </span>

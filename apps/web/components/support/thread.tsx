@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/input';
 import { formatWhen } from '@/lib/format';
 import type { SupportMessage } from '@/lib/support';
 
@@ -94,7 +93,7 @@ export function Composer({
   }
   return (
     <form
-      className="grid gap-2"
+      className="rounded-input border border-input bg-canvas transition-[border-color,box-shadow] hover:border-text-3 focus-within:border-accent focus-within:[box-shadow:0_0_0_1px_var(--accent),0_0_0_4px_var(--accent-soft)]"
       onSubmit={(e) => {
         e.preventDefault();
         void send();
@@ -103,7 +102,7 @@ export function Composer({
       <label className="sr-only" htmlFor={id}>
         {label}
       </label>
-      <Textarea
+      <textarea
         id={id}
         ref={ref}
         rows={3}
@@ -116,11 +115,10 @@ export function Composer({
             void send();
           }
         }}
-        className="min-h-20"
+        className="block min-h-20 w-full resize-none bg-transparent px-3.5 pt-3 text-body text-text placeholder:text-text-3 focus-visible:shadow-none focus-visible:outline-none [@media(pointer:coarse)]:text-md"
       />
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-caption text-text-3">Ctrl + Enter to send</span>
-        <Button type="submit" loading={sending}>
+      <div className="flex justify-end px-2 pb-2">
+        <Button type="submit" size="sm" loading={sending}>
           Send
         </Button>
       </div>

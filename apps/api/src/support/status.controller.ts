@@ -34,7 +34,7 @@ const NOTES: Record<StatusComponent['id'], Record<ComponentState, string>> = {
   },
   calls: {
     operational: 'Calls are being placed.',
-    degraded: 'Some calls may fail or be delayed. Retry, or use the browser screen.',
+    degraded: 'Some calls may fail or start late.',
     down: 'Calls cannot be placed right now. Queued calls will go out when this clears.',
   },
   webhooks: {

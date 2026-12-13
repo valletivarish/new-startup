@@ -1,5 +1,5 @@
 import { Building2 } from 'lucide-react';
-import { initials } from '@/components/shared/user-initials';
+import { initials, initialsTone } from '@/components/shared/user-initials';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,13 +37,14 @@ export const PLACEHOLDER = {
   onCanvas: 'block bg-muted motion-safe:animate-pulse',
 } as const;
 
-/** A workspace's initials on a small ink tile. Decorative. */
+/** A workspace's initials on a soft tile, tinted from its name so workspaces tell apart. Decorative. */
 export function OrgAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-xs bg-primary text-caption font-semibold text-primary-foreground',
+        'grid size-7 shrink-0 place-items-center rounded-[8px] border text-caption font-medium',
+        initialsTone(name),
         className,
       )}
     >

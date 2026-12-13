@@ -209,16 +209,10 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
                 onClick={() => openCommandMenu()}
                 aria-haspopup="dialog"
                 aria-keyshortcuts={apple ? 'Meta+K' : 'Control+K'}
-                className="flex h-10 w-[22rem] min-w-[11rem] shrink items-center gap-2.5 rounded-input bg-subtle pl-4 pr-1.5 text-left text-label text-text-3 transition-colors hover:bg-muted hover:text-text-2 [@media(pointer:coarse)]:h-11"
+                className="flex h-10 w-[22rem] min-w-[11rem] shrink items-center gap-2.5 rounded-input bg-subtle px-4 text-left text-label text-text-3 transition-colors hover:bg-muted hover:text-text-2 [@media(pointer:coarse)]:h-11"
               >
                 <Search aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{searchTitle(labels)}</span>
-                <kbd
-                  aria-hidden
-                  className="hidden h-7 items-center rounded-xs bg-canvas px-2.5 font-sans text-caption font-medium text-text-2 shadow-xs lg:inline-flex"
-                >
-                  {apple ? '⌘K' : 'Ctrl K'}
-                </kbd>
               </button>
               {permissions === undefined ? (
                 // Holds the help button's place until permissions arrive, so the search pill doesn't slide left.

@@ -1,5 +1,6 @@
 'use client';
 
+import { ActivityDashboard, ActivityDashboardPlaceholder, hasActivity, useHiringActivity } from '@/components/home/activity';
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -75,6 +76,7 @@ function JobsPageInner() {
   const canCreate = permissions.includes('jobs.create');
   const jobs = useJobsOverview(canRead);
   const home = useHomeSnapshot(me.data);
+  const activity = useHiringActivity(canRead);
   const can = (permission: string) => permissions.includes(permission);
   // Pending stays true while the query waits on permission; only a fetch in flight is loading.
   const loading = useHeldLoading(mePending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
@@ -132,8 +134,13 @@ function JobsPageInner() {
           />
         ) : (
           <>
+            {activity.data ? (
+              <ActivityDashboard activity={activity.data} />
+            ) : activity.isPending && activity.fetchStatus !== 'idle' ? (
+              <ActivityDashboardPlaceholder />
+            ) : null}
             <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
-            {home.data ? (
+            {activity.data && !hasActivity(activity.data) ? null : home.data ? (
               <NeedsYou snapshot={home.data} can={can} />
             ) : home.isPending && home.fetchStatus !== 'idle' ? (
               <NeedsYouPlaceholder />

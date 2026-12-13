@@ -38,7 +38,7 @@ export type StateGlyph =
   | 'Voicemail'
   | 'TriangleAlert'
   | 'PenLine'
-  | 'Radio'
+  | 'CirclePlay'
   | 'Archive'
   | 'Mail'
   | 'UserCheck'
@@ -121,15 +121,15 @@ export const STATE_MAP: Record<StateDomain, Record<string, StateMeta>> = {
   voice,
   job: {
     draft: s('Draft', 'decided', 'PenLine'),
-    open: s('Active', 'live', 'Radio'),
+    open: s('Active', 'live', 'CirclePlay'),
     // Active, but no calling number yet: only browser test calls run. The banner says so; the word stays Active.
-    open_test_only: s('Active', 'live', 'Radio'),
+    open_test_only: s('Active', 'live', 'CirclePlay'),
     closed: s('Closed', 'decided', 'Archive'),
     archived: s('Archived', 'decided', 'Archive'),
   },
   agent: {
     draft: s('Draft', 'decided', 'PenLine'),
-    published: s('Live', 'live', 'Radio'),
+    published: s('Live', 'live', 'CirclePlay'),
     paused: s('Paused', 'review', 'CirclePause'),
     archived: s('Archived', 'decided', 'Archive'),
   },

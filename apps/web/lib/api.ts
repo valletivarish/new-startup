@@ -1423,3 +1423,26 @@ export const updateCandidate = (
   });
 
 
+
+/** GET /hiring/activity: the home dashboard (apps/api hiring/activity.ts). */
+export interface HiringActivity {
+  today: { callsPlaced: number; awaitingReview: number; meetsAll: number; scheduled: number };
+  daily: { day: string; answered: number; noAnswer: number; busy: number; notConnected: number }[];
+  pipeline: {
+    jobId: string;
+    jobTitle: string;
+    people: number;
+    called: number;
+    meetsAll: number;
+    check: number;
+    doesntMeet: number;
+  }[];
+  usage: {
+    minutesThisMonth: number;
+    liveCalls: number;
+    liveCallLimit: number;
+    callsToday: number;
+    dailyCallLimit: number;
+  } | null;
+}
+export const getHiringActivity = () => call<HiringActivity>('/backend/hiring/activity');

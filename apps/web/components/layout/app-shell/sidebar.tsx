@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Pin, PanelLeftClose, PanelLeftOpen, Sparkle, X } from 'lucide-react';
+import { Pin, PanelLeftClose, PanelLeftOpen, UserPlus, X } from 'lucide-react';
 import { members as fetchMembers, type Me } from '@/lib/api';
 import { teamKeys } from '@/components/settings/access';
 import { cn } from '@/lib/utils';
@@ -173,7 +173,7 @@ function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: st
         <X aria-hidden strokeWidth={1.5} />
       </IconButton>
       <span aria-hidden className="grid size-8 place-items-center rounded-xs bg-primary text-primary-foreground">
-        <Sparkle fill="currentColor" strokeWidth={1.5} className="size-4" />
+        <UserPlus strokeWidth={1.5} className="size-4" />
       </span>
       <p className="mb-0 mt-3 text-label font-semibold text-text">Invite your team</p>
       <p className="mb-0 mt-1 text-meta text-text-2">Bring in the people who review {contactLabel} with you.</p>

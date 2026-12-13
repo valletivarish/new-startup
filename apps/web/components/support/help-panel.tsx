@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, LifeBuoy, MessageSquareText } from 'lucide-react';
+import { ArrowLeft, CircleHelp, MessageSquareText } from 'lucide-react';
 import { toast } from 'sonner';
 import { IconButton } from '@/components/ui/icon-button';
 import { Button } from '@/components/ui/button';
@@ -35,7 +35,7 @@ export function HelpButton() {
           setOpen(true);
         }}
       >
-        <LifeBuoy strokeWidth={1.5} />
+        <CircleHelp strokeWidth={1.5} />
       </IconButton>
       <SheetContent aria-describedby={undefined}>{open ? <HelpPanel related={related} /> : null}</SheetContent>
     </Sheet>

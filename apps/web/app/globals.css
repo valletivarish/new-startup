@@ -166,63 +166,48 @@
 }
 
 /*
-  The signed-in app in the website's colours (components/landing/landing.css): night ground,
-  a raised canvas, cream ink, hairlines, one violet. Any page that draws [data-app-theme] (the
-  app frame, the no-workspace screen, /design-system) re-points the tokens above on <html>, so
-  dialogs, sheets, menus and toasts portalled into <body> follow too. Public pages never draw it
-  and keep their own styling. General Sans replaces Geist here (the variable comes from
-  app/layout.tsx). Status colours keep their meaning, toned like the landing's chips.
+  The signed-in app: light and neutral for all-day work. Plain zinc greys, dark ink, hairlines,
+  ink buttons, and one calm blue for links, focus and the series in focus. Any page that
+  draws [data-app-theme] (the app frame, the no-workspace screen, /design-system) re-points the
+  tokens above on <html>, so dialogs, sheets, menus and toasts portalled into <body> follow too.
+  Public pages never draw it and keep the website's night look. General Sans replaces Geist here.
 */
 :root:has([data-app-theme]) {
   --font-geist: var(--font-general-sans);
 
-  --ground: #141210;
-  --canvas: #1d1a17;
-  --subtle: #24201c;
-  --muted: #2b2622;
-  --border: rgb(244 239 230 / 0.12);
-  /* A step above the hairline, so a field still reads as a field (WCAG 1.4.11). */
-  --border-input: rgb(244 239 230 / 0.3);
+  --ground: #f4f4f5;
+  --canvas: #ffffff;
+  --subtle: #fafafa;
+  --muted: #f1f1f3;
+  --border: #e4e4e7;
+  --border-input: #8a8a93; /* 3.4:1 on canvas (WCAG 1.4.11) */
 
-  --text: #f4efe6;
-  --text-2: rgb(244 239 230 / 0.76);
-  --text-3: rgb(244 239 230 / 0.6);
+  /* 17.6, 7.6 and 4.8 to 1 on canvas */
+  --text: #18181b;
+  --text-2: #52525b;
+  --text-3: #6b6b74;
 
-  --primary: #6b3bff;
-  --primary-hover: #7d55ff;
+  --primary: #18181b; /* ink buttons: 17.6:1 with white text */
+  --primary-hover: #3f3f46;
   --primary-foreground: #ffffff;
-  --accent: #b39dff; /* links and highlights on dark */
-  --accent-soft: rgb(139 107 255 / 0.16);
-  --accent-foreground: #141210;
-  --sky-from: #6b3bff;
-  --sky-to: #8b6bff;
-  --focus-ring: #8b6bff;
+  --accent: #2563eb; /* links, focus and the series in focus: 5.2:1 on canvas */
+  --accent-soft: #eff4ff;
+  --accent-foreground: #ffffff;
+  --sky-from: #1d4ed8;
+  --sky-to: #2563eb;
+  --focus-ring: #2563eb;
 
-  --chart-series: #8b6bff;
-  --chart-series-active: #b39dff;
-  --chart-stage-1: #8b6bff; /* No decision yet */
-  --chart-stage-2: #e0a93b; /* On hold */
-  --chart-stage-3: #4cc27a; /* Moved forward */
-  --chart-stage-4: #7a746c; /* Not moving forward: neutral */
-  --destructive: #c4412f;
-  --destructive-hover: #d4513f;
-  --scrim: rgb(8 7 6 / 0.66);
+  --chart-series: #60a5fa;
+  --chart-series-active: #1d4ed8;
+  --chart-stage-1: #2563eb; /* No decision yet */
+  --chart-stage-2: #d99a00; /* On hold */
+  --chart-stage-3: #16a06e; /* Moved forward */
+  --chart-stage-4: #8a8a93; /* Not moving forward: neutral */
+  --destructive: #b42318;
+  --destructive-hover: #912018;
+  --scrim: rgb(24 24 27 / 0.4);
 
-  --status-neutral-text: rgb(244 239 230 / 0.8);
-  --status-neutral-bg: rgb(244 239 230 / 0.06);
-  --status-neutral-border: rgb(244 239 230 / 0.14);
-  --status-info-text: #c4b3ff;
-  --status-info-bg: rgb(139 107 255 / 0.12);
-  --status-info-border: rgb(139 107 255 / 0.34);
-  --status-success-text: #8fdcab;
-  --status-success-bg: rgb(76 194 122 / 0.12);
-  --status-success-border: rgb(76 194 122 / 0.34);
-  --status-warning-text: #f2c67a;
-  --status-warning-bg: rgb(224 169 59 / 0.12);
-  --status-warning-border: rgb(224 169 59 / 0.34);
-  --status-danger-text: #ffaa9c;
-  --status-danger-bg: rgb(240 102 80 / 0.12);
-  --status-danger-border: rgb(240 102 80 / 0.36);
+  /* Status pills keep the base light palette (defined on :root above). */
 
   /* Controls 10, inner cards 12, cards 16, the canvas, dialogs and sheets 20. */
   --radius-input: 10px;
@@ -230,20 +215,18 @@
   --radius-card: 16px;
   --radius-canvas: 20px;
 
-  /* Depth on dark is mostly the hairline; shadows only lift what floats. */
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.24);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
-  --shadow-float: 0 24px 48px -16px rgb(0 0 0 / 0.6);
+  --shadow-xs: 0 1px 2px rgb(24 24 27 / 0.05);
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 4px 12px -6px rgb(24 24 27 / 0.08);
+  --shadow-float: 0 24px 48px -16px rgb(24 24 27 / 0.2);
 
-  /* The legacy hover tint sat under ink text: a violet wash keeps cream text readable. */
   --signal: var(--accent-soft);
-  --rail-muted: rgb(244 239 230 / 0.6);
+  --rail-muted: #6b6b74;
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 :root:has([data-app-theme]) ::selection {
-  background-color: rgb(139 107 255 / 0.4);
+  background-color: rgb(37 99 235 / 0.18);
 }
 
 @layer base {

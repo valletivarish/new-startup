@@ -44,7 +44,7 @@ export interface HiringSummaryResult {
  * are the web's `homeQueueOf` (apps/web/lib/hiring-people.ts): decided people and calls in
  * progress sit in none. Call status is derived exactly as the job candidate list does.
  */
-const CLASSIFIED = (organizationId: string) => sql`
+export const CLASSIFIED = (organizationId: string) => sql`
   select c.id, c.job_id, c.full_name, c.screening_status as st, c.created_at,
          vs.failure_reason, vs.called_at, vf.fit,
          case when c.screening_status in ('reviewed', 'declined') then null

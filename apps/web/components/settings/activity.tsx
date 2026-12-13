@@ -322,13 +322,13 @@ export function ActivityLog() {
         description="What changed in this workspace and who did it. Use Download to save a copy for your records."
       />
       <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-4">
-        <Segmented label="Show" options={FILTERS} value={filter} onValueChange={setFilter} className="max-sm:w-full" />
+        <Segmented label="Show" options={FILTERS} value={filter} onValueChange={setFilter} collapseBelow="sm" className="max-sm:w-full" />
         <div className="flex gap-3 max-sm:w-full">
-          <Field label="From" className="w-40 max-sm:flex-1">
-            <Input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
+          <Field label="From" className="w-40 min-w-0 max-sm:flex-1">
+            <Input type="date" className="min-w-0" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
           </Field>
-          <Field label="To" className="w-40 max-sm:flex-1">
-            <Input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
+          <Field label="To" className="w-40 min-w-0 max-sm:flex-1">
+            <Input type="date" className="min-w-0" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
           </Field>
         </div>
         <Menu.Root>

@@ -88,7 +88,10 @@ const CARD_W = 340;
 export function ProductTour({ userId }: { userId: string | null }) {
   const pathname = usePathname();
   // The steps are picked when the tour starts, from what's on the page then.
+  const opener = useRef<Element | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const start = useCallback(() => {
+    opener.current = document.activeElement;
     setSteps(STEPS.filter((s) => !s.target || document.querySelector(`[data-tour="${s.target}"]`)));
     setIndex(0);
   }, []);
@@ -154,16 +157,26 @@ export function ProductTour({ userId }: { userId: string | null }) {
     if (step) nextRef.current?.focus();
   }, [step]);
 
+  // While the tour is open, the rest of the app can't be reached by keyboard or screen reader.
+  const open = index !== null;
   useEffect(() => {
-    if (index === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') finish();
-      if (e.key === 'ArrowRight') setIndex((i) => (i !== null && i < steps.length - 1 ? i + 1 : i));
-      if (e.key === 'ArrowLeft') setIndex((i) => (i ? i - 1 : i));
+    const root = rootRef.current;
+    if (!open || !root?.parentElement) return;
+    const others = [...root.parentElement.children].filter((el): el is HTMLElement => el !== root && el instanceof HTMLElement && !el.inert);
+    others.forEach((el) => (el.inert = true));
+    return () => {
+      others.forEach((el) => (el.inert = false));
+      // Back to where the person was, once the app can take focus again.
+      const back = opener.current instanceof HTMLElement && opener.current !== document.body && opener.current.isConnected ? opener.current : document.getElementById('main-content');
+      back?.focus();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [index, finish, steps.length]);
+  }, [open]);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') finish();
+    if (e.key === 'ArrowRight') setIndex((i) => (i !== null && i < steps.length - 1 ? i + 1 : i));
+    if (e.key === 'ArrowLeft') setIndex((i) => (i ? i - 1 : i));
+  };
 
   if (index === null || !step) return null;
   const last = index === steps.length - 1;
@@ -193,7 +206,7 @@ export function ProductTour({ userId }: { userId: string | null }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60]" aria-live="polite">
+    <div ref={rootRef} className="fixed inset-0 z-[60]" onKeyDown={onKey}>
       {/* The dim layer, with a hole over the target. Clicking outside the card skips nothing. */}
       {rect ? (
         <div

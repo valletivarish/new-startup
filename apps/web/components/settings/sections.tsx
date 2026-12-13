@@ -81,7 +81,7 @@ export function SettingsCard({
   const id = useId();
   const body = (
     <>
-      <div className="grid gap-x-10 gap-y-5 p-5 sm:p-6 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+      <div className="grid gap-x-10 gap-y-5 p-5 sm:p-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <div>
           <h2 id={id} className="m-0 text-title font-semibold text-text">
             {title}

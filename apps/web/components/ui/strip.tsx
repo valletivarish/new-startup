@@ -124,7 +124,7 @@ export interface ListRowTitleProps {
 /** The row's name. With href or onOpen it is the one control that opens the row. */
 export function ListRowTitle({ href, onOpen, className, children }: ListRowTitleProps) {
   const { selected } = useContext(RowContext);
-  const base = 'block max-w-full truncate text-left font-medium text-text';
+  const base = 'block max-w-full line-clamp-2 break-words text-left font-medium text-text';
   const current = selected ? 'true' : undefined;
   // A name cut off by the row's width shows in full on hover.
   const full = typeof children === 'string' ? children : undefined;

@@ -475,7 +475,7 @@ function JobSetup({ publicId }: { publicId: string }) {
           </Alert>
         ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="min-w-0 space-y-6">
             <SetupCard
               id="job-description"
@@ -874,7 +874,14 @@ function SetupCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id={`${id}-title`} className="m-0 text-title font-semibold text-text">
-          {step ? <span className="mr-2 tabular-nums text-text-3">{step}</span> : null}
+          {step ? (
+            <>
+              <span aria-hidden className="mr-2 tabular-nums text-text-3">
+                {step}
+              </span>
+              <span className="sr-only">Step {step}: </span>
+            </>
+          ) : null}
           {title}
         </h2>
         {badge}
@@ -1139,7 +1146,7 @@ function ReadyPanel({
 function SetupSkeleton() {
   return (
     <SkeletonRecord>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">
           {['h-[26rem]', 'h-72'].map((h) => (
             <div key={h} className={cn('rounded-card border border-border p-6', h)}>

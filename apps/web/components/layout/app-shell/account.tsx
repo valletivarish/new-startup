@@ -307,6 +307,7 @@ export function UserMenu({
           align={variant === 'avatar' || rail ? 'end' : 'start'}
           sideOffset={8}
           collisionPadding={12}
+          aria-label="Account menu"
           className={MENU.panel}
         >
           <Menu.Label className={MENU.label}>

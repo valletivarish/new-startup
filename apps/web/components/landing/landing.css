@@ -612,6 +612,10 @@
 .lp .prods .soon .does {
   color: var(--ink3);
 }
+/* Coming soon names are smaller than HRVoice, the one people can buy today. */
+.lp .prods .soon b {
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+}
 @media (max-width: 860px) {
   .lp .prods li {
     grid-template-columns: 1fr;
@@ -1046,14 +1050,10 @@
   letter-spacing: -0.02em;
 }
 .lp .calc output {
-  display: flex;
-  align-items: center;
-  height: 64px;
-  margin-top: 24px;
-  padding: 0 28px;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--line);
-  font-size: 1.625rem;
+  /* A number, not a box: a bordered box read as a field people tried to type into. */
+  display: block;
+  margin-top: 16px;
+  font-size: 2.25rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

@@ -394,7 +394,8 @@ html.lp-show-loader .lp-intro:not(.is-done) {
   transition: opacity 0.5s ease-out;
 }
 .lp.lp-anim .lrow:not(.is-lit) {
-  opacity: 0.4;
+  /* A light touch: at 0.4 the rows read as disabled while you scroll past them. */
+  opacity: 0.8;
 }
 .lp.lp-anim .record .answers > div {
   opacity: 0;

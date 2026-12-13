@@ -17,8 +17,8 @@ export function Products() {
           HRVoice is ready. Three more are on the way
         </h2>
         <p className="lede" style={{ maxWidth: '46rem' }}>
-          Each one takes the first phone call a team has to make. HRVoice screens job applicants today. Calls for
-          support, sales and reception aren’t open yet.
+          Only HRVoice is open for sign-up today. The others will take the first call for support, sales and
+          reception.
         </p>
         <ul className="prods">
           {PRODUCTS.map((p) => (

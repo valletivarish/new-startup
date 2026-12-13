@@ -46,8 +46,10 @@ Landing (goes with Phase 3):
 - [x] Sample-call card gets a visible heading ("Hear a sample screening call") and lands below the nav
 - [ ] A slice of the call card shows above the fold
 - [x] How it works step 2 reuses the Bring candidates words; "Take the call yourself in your browser"; Waiting tag; Priya's full name
-- [ ] Section order and the 2x2 Bring candidates grid; Products: coming-soon names smaller
-- [ ] Pricing number doesn't look like a text box; result rows not dimmed; scroll line stops before the closing buttons
+- [x] Products: coming-soon names smaller, lede says only HRVoice is open today
+- [ ] Section order and the 2x2 Bring candidates grid
+- [x] Pricing number doesn't look like a text box; result rows only lightly dimmed before the line reaches them
+- [ ] Scroll line stops before the closing buttons
 - [ ] Phone: chat button hides while scrolling down; shorter How it works; footer Developers link in the right group
 
 ## Phase 2: Every core flow works end to end

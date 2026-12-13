@@ -16,6 +16,8 @@ import { DayChart, ShareBars, StageBars, type StageCounts } from '@/components/a
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ExamplePreview } from '@/components/ui/example-preview';
+import { exampleAnalytics } from './example';
 import { ErrorState } from '@/components/ui/error-state';
 import { Select } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
@@ -275,11 +277,14 @@ function Report({
   period,
   month,
   job,
+  example = false,
 }: {
   data: AnalyticsData;
   period: ReturnType<typeof monthPeriod>;
   month: string;
   job: Job | null;
+  /** Rendering example data inside ExamplePreview: no notices, no live source counts. */
+  example?: boolean;
 }) {
   const { labels, stages } = useUseCase();
   const contacts = labels.contact.many.toLowerCase();
@@ -305,12 +310,11 @@ function Report({
   const showOutcomes = Boolean(sessions) && outcomes.total > 0;
   const showStages = Boolean(jobs?.length);
 
-  if ((jobs?.length ?? 0) === 0 && (sessions?.length ?? 0) === 0) {
+  if (!example && (jobs?.length ?? 0) === 0 && (sessions?.length ?? 0) === 0) {
     return (
-      <EmptyState
-        agent="idle"
-        title="Nothing to count yet"
-        description={`Create a ${labels.workItem.one.toLowerCase()}, add ${contacts} and have HRVoice call them. Reports fill in from those calls.`}
+      <ExamplePreview
+        title="Your report after the first calls"
+        description={`Once HRVoice calls your ${contacts}, this page shows calls per day, how they ended, where each ${labels.contact.one.toLowerCase()} stands and the minutes used. The numbers behind this card are an example.`}
         action={
           jobs ? (
             <Button asChild>
@@ -321,14 +325,17 @@ function Report({
             </Button>
           ) : null
         }
-        className="rounded-card border border-border bg-canvas py-16"
-      />
+      >
+        <div className="space-y-4">
+          <Report data={exampleAnalytics(period)} period={period} month={month} job={null} example />
+        </div>
+      </ExamplePreview>
     );
   }
 
   return (
     <>
-      {partial && !noneLoaded ? (
+      {!example && partial && !noneLoaded ? (
         <Alert kind="info" title={`Only the latest ${SESSION_LIST_LIMIT} calls are counted`}>
           Calls before {since} aren’t loaded, so {month}’s numbers may be higher.
         </Alert>
@@ -425,7 +432,7 @@ function Report({
         </div>
       ) : null}
 
-      <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />
+      {example ? null : <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />}
 
       {jobs && (jobs.length > 0 || (!job && usage.unassigned.screens > 0)) ? (
         <ByJob

@@ -152,6 +152,22 @@ function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: st
   const team = useQuery({ queryKey: teamKeys.members, queryFn: fetchMembers });
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => setDismissed(readDismissed(userId)), [userId]);
+  const alone = (team.data?.members.length ?? 2) <= 1;
+  // Hidden card: a quiet row stays, so inviting is never more than a click away.
+  if (alone && dismissed === true) {
+    return (
+      <Link
+        href="/settings/team?invite=1"
+        className={cn(
+          'flex min-h-10 items-center gap-3 rounded-input px-3 text-label text-text-2 transition-colors hover:bg-[color-mix(in_srgb,var(--canvas)_72%,transparent)] hover:text-text [@media(pointer:coarse)]:min-h-11',
+          RAIL.hidden,
+        )}
+      >
+        <UserPlus aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
+        Invite a teammate
+      </Link>
+    );
+  }
   if (!showInviteCard({ memberCount: team.data?.members.length, dismissed })) return null;
   return (
     <div

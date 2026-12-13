@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { BriefcaseBusiness, Lock, Plus } from 'lucide-react';
@@ -38,6 +38,8 @@ import { NeedsYou, NeedsYouPlaceholder } from './needs-you';
   A new workspace sees the getting-started steps instead.
 */
 
+const noSubscribe = () => () => {};
+
 export default function JobsPage() {
   return (
     // useSearchParams (?create=1 from Home) needs a Suspense boundary.
@@ -65,17 +67,20 @@ function JobsPageInner() {
     if (searchParams.get('create') === '1') setCreating(true);
   }, [searchParams]);
 
-  const permissions = me.data?.activeOrganization?.permissions ?? [];
+  // The list hydrates after the account may already have loaded: render the server's pending view first.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const mePending = !hydrated || me.isPending;
+  const permissions = (hydrated ? me.data?.activeOrganization?.permissions : undefined) ?? [];
   const canRead = permissions.includes('jobs.read');
   const canCreate = permissions.includes('jobs.create');
   const jobs = useJobsOverview(canRead);
   const home = useHomeSnapshot(me.data);
   const can = (permission: string) => permissions.includes(permission);
   // Pending stays true while the query waits on permission; only a fetch in flight is loading.
-  const loading = useHeldLoading(me.isPending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
+  const loading = useHeldLoading(mePending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
 
   // Drawn at once, disabled while permissions load, so the header doesn't change when they arrive.
-  const createButton = canCreate || me.isPending ? (
+  const createButton = canCreate || mePending ? (
     <Button type="button" disabled={!canCreate} onClick={() => setCreating(true)}>
       <Plus aria-hidden strokeWidth={1.5} />
       Create {labels.workItem.one.toLowerCase()}

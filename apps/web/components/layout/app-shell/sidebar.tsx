@@ -142,6 +142,9 @@ const LABEL = cn(
 
 /** How long the rail takes to fold back; matches the panel's duration-[240ms] below. */
 const CLOSE_MS = 240;
+/** Hover intent: a mouse passing over the rail on its way elsewhere neither opens nor folds it. */
+const HOVER_OPEN_MS = 150;
+const HOVER_CLOSE_MS = 200;
 
 /** D2's bottom card. Leaves short screens (under 800px tall) to the nav, and the rail. */
 function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: string }) {
@@ -211,6 +214,16 @@ export function Sidebar({
   // 'closing' while it folds back (labels stay laid out so they can fade), then 'closed'.
   const [peek, setPeek] = useState<'closed' | 'open' | 'closing'>('closed');
   const closeTimer = useRef<number | undefined>(undefined);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  /** Run `fn` after `ms` unless the mouse changes its mind first. */
+  const afterHover = (fn: () => void, ms: number) => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = undefined;
+      fn();
+    }, ms);
+  };
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
   const panel = useRef<HTMLDivElement>(null);
   const [ripple, setRipple] = useState(0);
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
@@ -237,16 +250,20 @@ export function Sidebar({
   useEffect(() => {
     if (peek !== 'open') return;
     const onMove = (event: globalThis.PointerEvent) => {
-      if (event.pointerType === 'mouse' && !panel.current?.contains(event.target as Node)) close(true);
+      if (event.pointerType === 'mouse' && !panel.current?.contains(event.target as Node) && !hoverTimer.current) {
+        afterHover(() => close(true), HOVER_CLOSE_MS);
+      }
     };
     document.addEventListener('pointermove', onMove);
     return () => document.removeEventListener('pointermove', onMove);
   });
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') open();
+    if (event.pointerType !== 'mouse') return;
+    afterHover(open, HOVER_OPEN_MS);
   };
   const onPointerLeave = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') close(true);
+    if (event.pointerType !== 'mouse') return;
+    afterHover(() => close(true), HOVER_CLOSE_MS);
   };
   const onFocus = (event: FocusEvent) => {
     if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) open();

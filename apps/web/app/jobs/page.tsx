@@ -84,7 +84,7 @@ function JobsPageInner() {
 
   // Drawn at once, disabled while permissions load, so the header doesn't change when they arrive.
   const createButton = canCreate || mePending ? (
-    <Button type="button" disabled={!canCreate} onClick={() => setCreating(true)}>
+    <Button type="button" data-tour="create-job" disabled={!canCreate} onClick={() => setCreating(true)}>
       <Plus aria-hidden strokeWidth={1.5} />
       Create {labels.workItem.one.toLowerCase()}
     </Button>

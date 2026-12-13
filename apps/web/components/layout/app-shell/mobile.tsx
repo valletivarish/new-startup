@@ -80,7 +80,7 @@ export function MobileTabBar({
                   <span className={cn(PLACEHOLDER.onCanvas, 'h-2.5 w-10 rounded-pill')} />
                 </span>
               ) : (
-                <Link href={item.href} aria-current={active ? 'page' : undefined} className={tab(active)}>
+                <Link href={item.href} data-tour={`nav${item.href.replace('/', '-')}`} aria-current={active ? 'page' : undefined} className={tab(active)}>
                   <TabIcon icon={item.icon} active={active} />
                   <span className="max-w-full truncate">{item.label}</span>
                 </Link>

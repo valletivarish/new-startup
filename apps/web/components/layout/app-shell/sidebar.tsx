@@ -84,6 +84,7 @@ function NavRow({ item, active, index, ripple }: { item: NavItem; active: boolea
     <li>
       <Link
         href={item.href}
+        data-tour={`nav${item.href.replace('/', '-')}`}
         aria-current={active ? 'page' : undefined}
         onPointerEnter={play}
         onFocus={(event) => event.currentTarget.matches(':focus-visible') && play()}

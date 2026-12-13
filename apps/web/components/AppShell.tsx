@@ -26,6 +26,7 @@ import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile
 import { buildNav, isActive, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
+import { ProductTour } from '@/components/tour/product-tour';
 import { NoWorkspace } from '@/components/layout/no-workspace';
 
 const noSubscribe = () => () => {};
@@ -238,6 +239,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
         </div>
 
         <MobileTabBar nav={nav} permissions={permissions} pathname={pathname} />
+        <ProductTour userId={profile?.user.id ?? null} />
       </div>
     </HeaderSlot.Provider>
   );

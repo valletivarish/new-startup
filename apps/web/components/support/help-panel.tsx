@@ -15,6 +15,7 @@ import { CUSTOMER_STATUS, POLL_MS, relatedFromLocation, type Ticket } from '@/li
 import { closeTicket, createTicket, getTicket, listMyTickets, replyTicket } from '@/lib/support-api';
 import { StatusNotice } from './status-notice';
 import { Composer, Thread } from './thread';
+import { startTour } from '@/components/tour/product-tour';
 
 const ticketsKey = ['support', 'mine'] as const;
 
@@ -30,6 +31,7 @@ export function HelpButton() {
     <Sheet open={open} onOpenChange={setOpen}>
       <IconButton
         label="Get help"
+        data-tour="help"
         onClick={() => {
           setRelated(relatedFromLocation(window.location.pathname, window.location.search));
           setOpen(true);
@@ -37,21 +39,35 @@ export function HelpButton() {
       >
         <CircleHelp strokeWidth={1.5} />
       </IconButton>
-      <SheetContent aria-describedby={undefined}>{open ? <HelpPanel related={related} /> : null}</SheetContent>
+      <SheetContent aria-describedby={undefined}>{open ? <HelpPanel
+            related={related}
+            onTour={() => {
+              setOpen(false);
+              window.setTimeout(startTour, 250);
+            }}
+          /> : null}</SheetContent>
     </Sheet>
   );
 }
 
-function HelpPanel({ related }: { related: { jobId?: string; candidateId?: string } }) {
+function HelpPanel({ related, onTour }: { related: { jobId?: string; candidateId?: string }; onTour: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   return openId ? (
     <TicketView id={openId} onBack={() => setOpenId(null)} />
   ) : (
-    <Home related={related} onOpen={setOpenId} />
+    <Home related={related} onOpen={setOpenId} onTour={onTour} />
   );
 }
 
-function Home({ related, onOpen }: { related: { jobId?: string; candidateId?: string }; onOpen: (id: string) => void }) {
+function Home({
+  related,
+  onOpen,
+  onTour,
+}: {
+  related: { jobId?: string; candidateId?: string };
+  onOpen: (id: string) => void;
+  onTour: () => void;
+}) {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ticketsKey, queryFn: listMyTickets });
   const start = useMutation({
@@ -114,6 +130,18 @@ function Home({ related, onOpen }: { related: { jobId?: string; candidateId?: st
               ))}
             </ul>
           )}
+        </section>
+
+        <section aria-labelledby="help-tour" className="grid gap-1">
+          <h2 id="help-tour" className="m-0 text-title font-medium text-text">
+            New to HRVoice?
+          </h2>
+          <p className="m-0 text-body text-text-2">
+            A one-minute tour of the main parts of the app.{' '}
+            <Button variant="link" className="h-auto p-0" onClick={onTour}>
+              Take the tour
+            </Button>
+          </p>
         </section>
       </SheetBody>
     </>

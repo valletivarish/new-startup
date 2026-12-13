@@ -5,7 +5,7 @@ import { cn } from '@/components/ui/cn';
 
 /*
   The top of the Jobs page: today's calling window (9 am to 8 pm India time, when HRVoice
-  places calls), where now sits in it, and when a call queued now goes out.
+  places calls), where now sits in it, and when a call started now is made.
 */
 
 const OPEN_H = 9;
@@ -26,10 +26,10 @@ export function callingDay(now: Date): CallingDay {
   const span = (CLOSE_H - OPEN_H) * 60;
   const progress = Math.min(1, Math.max(0, (minutes - OPEN_H * 60) / span));
   if (minutes < OPEN_H * 60) {
-    return { state: 'before', progress, status: 'Opens at 9 am', note: 'Calls you queue now go out from 9 am.' };
+    return { state: 'before', progress, status: 'Opens at 9 am', note: 'Calls you start now are made from 9 am.' };
   }
   if (minutes >= CLOSE_H * 60) {
-    return { state: 'after', progress, status: 'Closed for today', note: 'Calls you queue now go out from 9 am tomorrow.' };
+    return { state: 'after', progress, status: 'Closed for today', note: 'Calls you start now are made from 9 am tomorrow.' };
   }
   const left = CLOSE_H * 60 - minutes;
   const h = Math.floor(left / 60);
@@ -60,6 +60,7 @@ export function CallingDayStrip() {
   return (
     <section
       aria-label="Calling hours today"
+      data-tour="calling-hours"
       className="mb-6 grid gap-x-8 gap-y-3 rounded-card border border-border bg-canvas px-5 py-4 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-center sm:px-6"
     >
       <div className="min-h-10">

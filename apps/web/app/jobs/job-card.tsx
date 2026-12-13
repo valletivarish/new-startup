@@ -46,7 +46,7 @@ export function JobCard({
       <ListCell className="max-md:hidden">
         {sample ? `1 sample ${contact.one}` : formatJobPeopleSummary(funnel, contact)}
       </ListCell>
-      <ListCell className="flex flex-col items-start text-text">
+      <ListCell className="text-text">
         {nextLine ? (
           // relative: above the title link's row-wide overlay, so this link takes its own taps.
           <Link
@@ -57,10 +57,10 @@ export function JobCard({
             {nextLine.label}
           </Link>
         ) : null}
-        {sample ? <DeleteSampleJob jobId={job.id} /> : null}
       </ListCell>
-      <ListCell kind="tag" className="flex-wrap items-center gap-1.5">
+      <ListCell kind="tag" className="items-center gap-2">
         <StatusTag domain="job" value={job.status} />
+        {sample ? <DeleteSampleJob jobId={job.id} /> : null}
       </ListCell>
     </ListRow>
   );

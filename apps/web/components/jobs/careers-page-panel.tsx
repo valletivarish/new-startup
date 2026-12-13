@@ -158,7 +158,7 @@ export function CareersPagePanel({
                 </Field>
                 <div className="flex flex-wrap gap-3">
                   <Button type="button" loading={busy && !turningOff} onClick={() => void save()}>
-                    {key ? 'Save websites' : 'Make the form'}
+                    {key ? 'Save websites' : 'Get the code for your website'}
                   </Button>
                   {key && can('integrations.delete') ? (
                     <Button type="button" variant="destructive-secondary" onClick={() => setTurningOff(true)}>

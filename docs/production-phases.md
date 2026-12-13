@@ -37,7 +37,7 @@ App UX and copy:
 - [ ] Tour: end on hearing a test call; consider fewer steps
 - [x] Person panel: when calls are test-only, the test call comes before the disabled phone card; the leftover glass face on the test-call card is now a plain icon
 - [x] "Before you call" box: says how many steps are left; status isn't a fake step; says calls work in any status and Closed stops careers-page applicants (checked in the API)
-- [ ] Careers-page form gets its own Set up section; CSV import gets an example file and "Preview rows"
+- [x] Careers form button says what it gives you; spreadsheet upload has a downloadable example, "Preview rows" and "Cancel" (the careers form was already its own card)
 - [x] One definition of a completed call everywhere, matching the billing code (answered, spoke, 20 seconds or more)
 - [x] Look into the ~24 "422" responses seen while loading the sample job's tabs (not reproduced on a fresh sign-up: no 4xx at all)
 Landing (goes with Phase 3):

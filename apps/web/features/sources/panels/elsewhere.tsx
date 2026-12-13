@@ -49,7 +49,7 @@ export function CareersPanel({ open, onOpenChange, jobPublicId, jobTitle }: Pane
     <GoTo
       open={open}
       onOpenChange={onOpenChange}
-      title="Careers page form"
+      title="From your careers page"
       body={`Paste one line on your website and applicants fill in a short form for ${jobTitle}. They land here with the “Careers page” tag. You set the form up on this job’s Set up tab.`}
       href={`/jobs/${jobPublicId}/setup`}
       action="Open Set up"

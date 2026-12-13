@@ -123,7 +123,7 @@ test('careers page: make the form, change the websites, turn it off', async ({ p
   const sites = () => panel().getByRole('textbox', { name: 'Your careers page website' });
   await expect(panel().getByText('Off', { exact: true })).toBeVisible();
   await sites().fill('acme-careers.test');
-  await panel().getByRole('button', { name: 'Make the form' }).click();
+  await panel().getByRole('button', { name: 'Get the code for your website' }).click();
   await expect(panel().getByText('On your site', { exact: true })).toBeVisible();
   await expect(panel().getByText(/data-key="hrv_/)).toBeVisible();
 
@@ -136,7 +136,7 @@ test('careers page: make the form, change the websites, turn it off', async ({ p
   await panel().getByRole('button', { name: 'Turn off the form' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
   await expect(panel().getByText('Off', { exact: true })).toBeVisible();
-  await expect(panel().getByRole('button', { name: 'Make the form' })).toBeVisible();
+  await expect(panel().getByRole('button', { name: 'Get the code for your website' })).toBeVisible();
 });
 
 test('careers page: a website that is not a website is refused in plain words', async ({ page, allow }) => {
@@ -145,7 +145,7 @@ test('careers page: a website that is not a website is refused in plain words', 
   await gotoJobTab(page, account().jobPath!, 'setup');
   const panel = page.getByRole('region', { name: 'Put this job on your careers page' });
   await panel.getByRole('textbox', { name: 'Your careers page website' }).fill('not a site !!');
-  await panel.getByRole('button', { name: 'Make the form' }).click();
+  await panel.getByRole('button', { name: 'Get the code for your website' }).click();
   await expect(panel.getByText('Off', { exact: true })).toBeVisible();
   await expect(panel.getByRole('textbox', { name: 'Your careers page website' })).toHaveAttribute('aria-invalid', 'true');
 });

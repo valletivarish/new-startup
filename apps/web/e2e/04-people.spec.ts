@@ -52,11 +52,11 @@ test('add two more people one by one', async ({ page }) => {
 test('CSV upload: paste rows, check them (a bad row is flagged), add the good ones', async ({ page }) => {
   await gotoJobTab(page, account().jobPath!, 'people');
   await page.getByRole('button', { name: 'Add people' }).first().click();
-  await page.getByRole('menuitem', { name: /Upload a CSV/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Upload a CSV' });
+  await page.getByRole('menuitem', { name: /Upload a spreadsheet/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload a spreadsheet' });
   const csv = ['Full name,Country code,Phone,Email', ...csvRows('Csv Person', 8, 100), 'Broken Row,+91,12,broken@example.test'].join('\n');
   await dialog.getByRole('textbox', { name: 'Or paste rows' }).fill(csv);
-  await dialog.getByRole('button', { name: 'Check rows' }).click();
+  await dialog.getByRole('button', { name: 'Preview rows' }).click();
   await expect(dialog.getByText(/8/).first()).toBeVisible();
   await expect(dialog.getByText(/Broken Row|skipped|can.t be added|not a valid|invalid/i).first()).toBeVisible();
   await dialog.getByRole('button', { name: 'Add candidates' }).click();
@@ -72,14 +72,14 @@ test('CSV upload: paste rows, check them (a bad row is flagged), add the good on
 test('CSV upload: a file chosen from disk works the same way', async ({ page }) => {
   await gotoJobTab(page, account().jobPath!, 'people');
   await page.getByRole('button', { name: 'Add people' }).first().click();
-  await page.getByRole('menuitem', { name: /Upload a CSV/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Upload a CSV' });
+  await page.getByRole('menuitem', { name: /Upload a spreadsheet/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload a spreadsheet' });
   await dialog.locator('input[type=file]').setInputFiles({
     name: 'people.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(['Full name,Country code,Phone', ...csvRows('File Person', 2, 500).map((r) => r.split(',').slice(0, 3).join(','))].join('\n')),
   });
-  await dialog.getByRole('button', { name: 'Check rows' }).click();
+  await dialog.getByRole('button', { name: 'Preview rows' }).click();
   await dialog.getByRole('button', { name: 'Add candidates' }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'File Person A' })).toBeVisible();

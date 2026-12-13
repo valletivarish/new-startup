@@ -28,6 +28,11 @@ import type { PanelProps } from '../contract';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 type Message = { kind: AlertKind; title: string; body?: string };
+/** A file that already has the right columns, to fill in and upload. */
+const EXAMPLE_CSV = `data:text/csv;charset=utf-8,${encodeURIComponent(
+  'Full name,Country code,Phone,Email\nAsha Rao,+91,9000000001,asha@example.com\nRahul Mehta,+91,9000000002,\n',
+)}`;
+
 type EditableField = 'fullName' | 'countryCode' | 'phone' | 'email';
 
 const COLUMNS: { key: EditableField; label: string; width: string; issue: (row: CandidateImportRow) => boolean }[] = [
@@ -190,14 +195,28 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
     >
       <DialogContent className="w-[min(52rem,calc(100vw-2rem))]">
         <DialogHeader>
-          <DialogTitle>Upload a CSV</DialogTitle>
+          <DialogTitle>Upload a spreadsheet</DialogTitle>
           <DialogDescription>
             Add many candidates to {jobTitle} at once: one person per row, with their full name, country code and
             phone. Columns named Name, Mobile or Dial code work too.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          <Field label="CSV file" hint="Working in Excel? Use Save As and choose CSV.">
+          <Field
+            label="Spreadsheet saved as CSV"
+            hint={
+              <>
+                In Excel or Google Sheets, save or download it as CSV.{' '}
+                <a
+                  href={EXAMPLE_CSV}
+                  download="hrvoice-candidates-example.csv"
+                  className="font-medium text-text underline underline-offset-4"
+                >
+                  Download an example
+                </a>
+              </>
+            }
+          >
             <FileInput
               accept=".csv,text/csv,text/plain"
               variant="dropzone"
@@ -325,7 +344,7 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
         <DialogFooter className="sticky -bottom-6 -mb-6 bg-canvas pb-6 pt-3">
           <DialogClose asChild>
             <Button type="button" variant="secondary" disabled={busy !== null}>
-              Close
+              Cancel
             </Button>
           </DialogClose>
           <Button
@@ -335,7 +354,7 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
             disabled={!text.trim() || busy === 'add'}
             onClick={() => void check()}
           >
-            Check rows
+            Preview rows
           </Button>
           <Button
             type="button"

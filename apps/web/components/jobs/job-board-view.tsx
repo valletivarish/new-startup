@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CircleAlert, CircleCheck, Lock, SearchX, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, Lock, MessageSquareText, SearchX, UsersRound, type LucideIcon } from 'lucide-react';
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
 import { useTelephony } from '../../features/telephony/use-telephony';
@@ -819,7 +819,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         ) : mode === 'review' && !listError && noAnswersYet(counts) ? (
           <div className="rounded-card border border-border bg-canvas">
             <EmptyState
-              agent="idle"
+              icon={<MessageSquareText />}
               title="No answers yet"
               description="People show up here after their screening call."
               action={
@@ -833,11 +833,11 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         ) : nobodyYet && !listError ? (
           <div className="rounded-card border border-border bg-canvas">
             <EmptyState
-              agent="idle"
+              icon={<UsersRound />}
               title={`No ${contactMany} on this job yet`}
               description={
                 canCreate
-                  ? 'Use Add people to add them one at a time, from a resume, or from a CSV. Each one then gets a call that asks your questions.'
+                  ? 'Use Add people to add them one at a time, from resumes or from a spreadsheet. HRVoice then calls each one and asks your questions.'
                   : 'People added to this job show up here.'
               }
               className="py-16"

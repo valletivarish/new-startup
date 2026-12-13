@@ -56,10 +56,12 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     const nav = tabsRef.current;
     const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !tab) return;
+    // Just far enough to show it, not centred: centring cut the first tab in half on a phone.
     const n = nav.getBoundingClientRect();
     const t = tab.getBoundingClientRect();
-    nav.scrollLeft += t.left - n.left - (n.width - t.width) / 2;
-  }, [current, hasTabs]);
+    if (t.left < n.left) nav.scrollLeft -= n.left - t.left + 16;
+    else if (t.right > n.right) nav.scrollLeft += t.right - n.right + 16;
+  }, [current, hasTabs, sections.length]);
   // Wait for the status before judging /settings/sources, so a deep link doesn't flash "no access".
   const waitingOnSources = current === 'sources' && hasOrg && can('integrations.read') && zoho.isPending;
 

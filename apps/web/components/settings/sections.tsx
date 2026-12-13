@@ -48,7 +48,7 @@ export function SectionHead({
         {/* Focusable from script: focus lands here when the row that had it goes away. */}
         <h2 id={id} tabIndex={-1} className="m-0 flex items-center gap-2.5 text-section text-text">
           {title}
-          {count != null ? (
+          {count ? (
             <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-subtle px-2 text-caption font-medium tabular-nums text-text-2">
               {count}
             </span>
@@ -88,13 +88,12 @@ export function SettingsCard({
           </h2>
           {description ? <p className="mb-0 mt-1 text-text-2">{description}</p> : null}
         </div>
-        <div className="min-w-0 max-w-lg space-y-4">{children}</div>
-      </div>
-      {footer ? (
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-3 sm:px-6">
-          {footer}
+        <div className="min-w-0 max-w-lg space-y-4">
+          {children}
+          {/* The card's one action sits under its field, not in a band of its own. */}
+          {footer ? <div className="flex flex-wrap items-center gap-3">{footer}</div> : null}
         </div>
-      ) : null}
+      </div>
     </>
   );
   const card = 'rounded-card border border-border bg-canvas';
@@ -188,10 +187,7 @@ export function AutoAdvance({ canEdit }: { canEdit: boolean }) {
       <>
         <div className="flex min-h-11 items-center justify-between gap-4">
           <span id={labelId} className="text-label font-medium text-text">
-            Move candidates forward automatically when they meet all requirements
-          </span>
-          <span className="ml-auto text-label text-text-2" aria-hidden>
-            {on ? 'On' : 'Off'}
+            Move forward candidates who meet every requirement
           </span>
           <button
             type="button"

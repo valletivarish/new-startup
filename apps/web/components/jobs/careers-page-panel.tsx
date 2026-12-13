@@ -102,7 +102,7 @@ export function CareersPagePanel({
       className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="careers-page-title" className="m-0 text-section text-text">
+        <h2 id="careers-page-title" className="m-0 text-title font-semibold text-text">
           Put this job on your careers page
         </h2>
         {key ? (

@@ -34,7 +34,7 @@ export function JobTabs({
                 className={cn(TAB_TRIGGER, 'whitespace-nowrap')}
               >
                 {tab.label}
-                {n != null ? (
+                {n ? (
                   <span className="ml-2 rounded-pill bg-muted px-1.5 text-meta tabular-nums text-text-2">{n}</span>
                 ) : null}
               </Link>

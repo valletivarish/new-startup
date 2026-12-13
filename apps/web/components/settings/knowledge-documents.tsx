@@ -324,7 +324,7 @@ export function KnowledgeDocuments() {
               id="knowledge-docs"
               ref={docsHeading}
               tabIndex={-1}
-              className="m-0 flex items-center gap-2.5 text-section text-text"
+              className="m-0 flex items-center gap-2.5 text-title font-semibold text-text"
             >
               Documents
               {companyDocs.length > 0 ? <span className={COUNT}>{companyDocs.length}</span> : null}
@@ -425,7 +425,7 @@ export function KnowledgeDocuments() {
 
           {can('knowledge.create') ? (
             <section aria-labelledby="knowledge-add" className={CARD}>
-              <h2 id="knowledge-add" className="m-0 text-section text-text">
+              <h2 id="knowledge-add" className="m-0 text-title font-semibold text-text">
                 {companyDocs.length === 0 ? 'Add your first document' : 'Add a document'}
               </h2>
               <p className="mb-0 mt-1 text-text-2">

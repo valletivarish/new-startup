@@ -63,14 +63,14 @@ test('Calling: the number, the call setups, and the move-forward-automatically s
   await page.goto('/settings/calling');
   await expect(page.getByRole('region', { name: 'Calling number' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Call setups' }).getByRole('listitem').first()).toBeVisible();
-  const toggle = page.getByRole('switch', { name: /Move candidates forward automatically/ });
+  const toggle = page.getByRole('switch', { name: /Move forward candidates who meet every requirement/ });
   const before = await toggle.getAttribute('aria-checked');
   await toggle.click();
   await expect(toggle).not.toHaveAttribute('aria-checked', before!);
   await page.reload();
-  await expect(page.getByRole('switch', { name: /Move candidates forward automatically/ })).not.toHaveAttribute('aria-checked', before!);
-  await page.getByRole('switch', { name: /Move candidates forward automatically/ }).click();
-  await expect(page.getByRole('switch', { name: /Move candidates forward automatically/ })).toHaveAttribute('aria-checked', before!);
+  await expect(page.getByRole('switch', { name: /Move forward candidates who meet every requirement/ })).not.toHaveAttribute('aria-checked', before!);
+  await page.getByRole('switch', { name: /Move forward candidates who meet every requirement/ }).click();
+  await expect(page.getByRole('switch', { name: /Move forward candidates who meet every requirement/ })).toHaveAttribute('aria-checked', before!);
 });
 
 // --- team ---------------------------------------------------------------------------------------

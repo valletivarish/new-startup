@@ -313,6 +313,7 @@ export function RequirementsEditor({
         </Button>
         <Button
           type="button"
+          size="sm"
           variant={dirty ? "primary" : "secondary"}
           className="sm:ml-auto"
           loading={saving}

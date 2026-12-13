@@ -184,7 +184,7 @@ function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: st
   return (
     <div
       className={cn(
-        'relative rounded-card-sm border border-border bg-canvas p-4 shadow-xs [@media(max-height:50rem)]:hidden',
+        'relative rounded-card-sm border border-border p-4 [@media(max-height:50rem)]:hidden',
         RAIL.hidden,
       )}
     >

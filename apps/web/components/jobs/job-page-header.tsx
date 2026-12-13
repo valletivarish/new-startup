@@ -52,7 +52,6 @@ export function JobPageHeader({
             <h1 className="m-0 min-w-0 text-page text-text [overflow-wrap:anywhere]">{title}</h1>
             <StatusTag domain="job" value={testOnly && status === 'open' ? 'open_test_only' : status} />
           </div>
-          {readiness ? <div className="mt-2 text-body text-text-2">{readiness}</div> : null}
           {/* Only a small muted line, never a banner; the Next step already says so when it is the number. */}
           {testOnly && !nextIsCalling && !readiness ? (
             <p className="m-0 mt-2 text-meta text-text-3">
@@ -64,7 +63,10 @@ export function JobPageHeader({
                 See your calling number
               </Link>
             </p>
-          ) : null}
+          ) : (
+            // Always the line's height, so the tabs below stay put when switching between tabs.
+            <div className="mt-2 min-h-6 text-body text-text-2">{readiness}</div>
+          )}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

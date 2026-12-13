@@ -37,7 +37,7 @@ import { PageMain } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
 import { toastUndo } from '@/components/ui/toaster';
 import { Skeleton, SkeletonRecord, useHeldLoading } from '@/components/ui/skeleton';
-import { StatusBadge, StatusTag } from '@/components/ui/state-tag';
+import { StatusBadge } from '@/components/ui/state-tag';
 import {
   ApiClientError,
   assistJobDescription,
@@ -738,9 +738,10 @@ function JobSetup({ publicId }: { publicId: string }) {
                       {questionsError}
                     </Alert>
                   ) : null}
-                  <div className="mt-5 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="mt-5 flex justify-end">
                     <Button
                       type="button"
+                      size="sm"
                       variant={questionsDirty ? 'primary' : 'secondary'}
                       loading={savingScreening}
                       onClick={() => void onSaveScreening()}
@@ -801,7 +802,7 @@ function JobSetup({ publicId }: { publicId: string }) {
             >
               {canEdit ? (
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <div className="grid content-start gap-1.5">
+                  <div className="grid content-start justify-items-start gap-1.5">
                     <span className="text-label font-medium text-text">Voice</span>
                     <Segmented
                       label="Voice"
@@ -871,26 +872,14 @@ function SetupCard({
       aria-labelledby={`${id}-title`}
       className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6"
     >
-      <div className="flex items-start gap-3">
-        {step ? (
-          // Home's first-run step marker.
-          <span
-            aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-pill border border-border bg-subtle text-label font-semibold tabular-nums text-text-2"
-          >
-            {step}
-          </span>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h2 id={`${id}-title`} className="m-0 text-section text-text">
-              {title}
-            </h2>
-            {badge}
-          </div>
-          <p className="mb-0 mt-1 max-w-[65ch] text-text-2">{description}</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id={`${id}-title`} className="m-0 text-title font-semibold text-text">
+          {step ? <span className="mr-2 tabular-nums text-text-3">{step}</span> : null}
+          {title}
+        </h2>
+        {badge}
       </div>
+      <p className="mb-0 mt-1 max-w-[65ch] text-text-2">{description}</p>
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -922,7 +911,7 @@ function EngineCard({ job, onChange }: { job: Job; onChange: (job: Job) => void 
   }
   return (
     <section aria-labelledby="engine-title" className="rounded-card border border-border bg-canvas p-5 sm:p-6">
-      <h2 id="engine-title" className="m-0 text-section text-text">
+      <h2 id="engine-title" className="m-0 text-title font-semibold text-text">
         Voice engine
       </h2>
       <p className="m-0 mt-1 text-meta text-text-3">Only platform admins see this. New calls use the engine picked here.</p>
@@ -1080,7 +1069,7 @@ function ReadyPanel({
       className="rounded-card border border-border bg-canvas p-5 sm:p-6 lg:sticky lg:top-6"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="ready-title" className="m-0 text-section text-text">
+        <h2 id="ready-title" className="m-0 text-title font-semibold text-text">
           Before you call
         </h2>
         <p className="m-0 text-label tabular-nums text-text-2">
@@ -1129,10 +1118,7 @@ function ReadyPanel({
       </div>
 
       <div id="job-status" className="mt-4 scroll-mt-6 border-t border-border pt-4">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="m-0 text-label font-medium text-text">Job status</h3>
-          <StatusTag domain="job" value={jobStatusLabel(r) ? 'open_test_only' : r.status} />
-        </div>
+        <h3 className="m-0 text-label font-medium text-text">Job status</h3>
         {canEdit ? (
           <div className="mt-3 flex flex-wrap gap-2">
             {others.map((s) => (

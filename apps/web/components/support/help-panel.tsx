@@ -31,6 +31,8 @@ export function HelpButton() {
     <Sheet open={open} onOpenChange={setOpen}>
       <IconButton
         label="Get help"
+        variant="quiet"
+        className="rounded-pill"
         data-tour="help"
         onClick={() => {
           setRelated(relatedFromLocation(window.location.pathname, window.location.search));

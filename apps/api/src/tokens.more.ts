@@ -52,3 +52,7 @@ export const ZOHO_SERVICE = Symbol('ZOHO_SERVICE');
 
 /** Careers-page embed: publishable keys and the public form routes. */
 export const CAREERS_EMBED_SERVICE = Symbol('CAREERS_EMBED_SERVICE');
+
+/** The own loop's phone line (telephony/Telephony) and the Plivo adapter its webhooks verify against. */
+export const TELEPHONY = Symbol('TELEPHONY');
+export const PLIVO_PROVIDER = Symbol('PLIVO_PROVIDER');

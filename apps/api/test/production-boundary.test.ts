@@ -43,7 +43,8 @@ const PRODUCTION_TREES = [
  */
 const VENDOR_ADAPTER_DIRS = [
   'apps/api/src/providers/elevenlabs',
-  'apps/api/src/providers/exotel',
+  // Phone carriers (Exotel, Plivo) behind the PhoneProvider interface.
+  'apps/api/src/telephony',
   'apps/api/src/providers/gemini',
   // Own voice loop: the plan names which STT apps/voice listens with (deepgram | google).
   'apps/api/src/providers/own-loop',
@@ -243,7 +244,7 @@ describe('the benchmark package cannot reach production', () => {
           if (!withoutEnv.includes(vendor)) return false;
 
           // Simple config/default string value (e.g. .default('elevenlabs') or provider: 'elevenlabs')
-          if (/\.(default|notNull)\(['"`][\w-]*['"`]\)/.test(rawLine)) return false;
+          if (/\.(default|notNull)\(['"`][\w,-]*['"`]\)/.test(rawLine)) return false;
           if (/\bdefault:\s*['"`][\w-]*['"`]/.test(rawLine)) return false;
           if (/:\s*text\([\w'"]+\).*\.default\(/.test(rawLine)) return false;
           if (new RegExp(`\\b${vendor}[A-Za-z0-9]*Controller\\b`, 'i').test(rawLine)) return false;

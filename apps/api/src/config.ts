@@ -260,6 +260,14 @@ const EnvSchema = z.object({
   /** Voicebot app whose stream URL points at wss://<api host>/voice/exotel. */
   EXOTEL_OWN_LOOP_APP_ID: z.string().default(''),
 
+  /** Plivo (own loop). Numbers are the caller-ID pool, comma-separated E.164. */
+  PLIVO_AUTH_ID: z.string().default(''),
+  PLIVO_AUTH_TOKEN: z.string().default(''),
+  PLIVO_PHONE_NUMBERS: z.string().default(''),
+
+  /** Providers to dial through, in order of preference; later ones are the fallback. */
+  TELEPHONY_PROVIDERS: z.string().default('plivo,exotel'),
+
   /** Maximum agents per organization until billing tables exist. */
   ORG_AGENT_LIMIT: z.coerce.number().int().min(1).max(1000).default(5),
 

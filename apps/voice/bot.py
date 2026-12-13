@@ -28,7 +28,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.audio.audio_buffer_processor import AudioBufferProcessor
 from pipecat.processors.frame_processor import FrameDirection
-from pipecat.serializers.exotel import ExotelFrameSerializer
+from lines import LINES
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.google.llm import GoogleLLMService
@@ -337,13 +337,13 @@ def transcript_of(context: LLMContext, user_starts: list[float] | None = None) -
     return turns
 
 
-async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dict) -> None:
+async def run_call(websocket: WebSocket, call_id: str, stream_id: str, plan: dict, line: str = "exotel") -> None:
     code = str(plan.get("language", "en"))[:2].lower()
     lang = code if code in LANGUAGE_NAMES else "en"
     meter = CallMeter()
     outcome = {"reason": "candidate_hung_up"}
 
-    serializer = ExotelFrameSerializer(stream_sid=stream_id, call_sid=call_id)
+    serializer = LINES[line].serializer(stream_id, call_id)
     transport = FastAPIWebsocketTransport(
         websocket=websocket,
         params=FastAPIWebsocketParams(

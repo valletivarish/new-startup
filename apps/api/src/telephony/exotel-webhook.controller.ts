@@ -6,9 +6,9 @@
  */
 
 import { Body, Controller, HttpCode, Inject, Post } from '@nestjs/common';
-import { Public } from '../../authz/decorators.js';
-import { OWN_LOOP_SERVICE } from '../../tokens.more.js';
-import type { OwnLoopService } from '../own-loop/own-loop.service.js';
+import { Public } from '../authz/decorators.js';
+import { OWN_LOOP_SERVICE } from '../tokens.more.js';
+import type { OwnLoopService } from '../providers/own-loop/own-loop.service.js';
 
 @Controller('webhooks')
 export class ExotelWebhookController {
@@ -21,11 +21,10 @@ export class ExotelWebhookController {
     const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
     const callId = String(b['CallSid'] ?? b['call_sid'] ?? b['CallSID'] ?? '').trim();
     if (/^[A-Za-z0-9_-]{6,128}$/.test(callId)) {
-      try {
-        await this.ownLoop.refreshCarrier(callId);
-      } catch {
+      // Acknowledge at once; the carrier lookup runs after the response.
+      this.ownLoop.refreshCarrier(callId).catch(() => {
         /* the next callback or the result post will catch up */
-      }
+      });
     }
     return { received: true };
   }

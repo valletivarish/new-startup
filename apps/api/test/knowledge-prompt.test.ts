@@ -16,7 +16,7 @@ import { createOwnLoopService } from '../src/providers/own-loop/own-loop.service
 import { createCallRequestsService } from '../src/integrations/call-requests.service.js';
 import { AUDIT_SERVICE } from '../src/tokens.js';
 import { COST_SERVICE, JOBS_SERVICE } from '../src/tokens.more.js';
-import type { ExotelClient } from '../src/providers/exotel/exotel.js';
+import type { Telephony } from '../src/telephony/index.js';
 import { loadPromptKnowledge } from '../src/knowledge/prompt-knowledge.js';
 
 const ENV: Record<string, string> = {
@@ -67,17 +67,14 @@ async function warnings() {
 function placeTestCall() {
   const app = api.built.app;
   const env = { ...api.built.env, ELEVENLABS_ENABLED: false, VOICE_OWN_LOOP_ENABLED: true };
-  const exotel: ExotelClient = {
+  const phone: Pick<Telephony, 'isConfigured' | 'placeCall'> = {
     isConfigured: () => true,
-    connectCall: async () => {
-      throw new Error('must not dial');
-    },
-    getCall: async () => {
+    placeCall: async () => {
       throw new Error('must not dial');
     },
   };
   const costs = app.get(COST_SERVICE);
-  const voice = createVoiceSessionService(api.built.database, env, app.get(AUDIT_SERVICE), createStubVoiceSessionAdapter(), costs, exotel);
+  const voice = createVoiceSessionService(api.built.database, env, app.get(AUDIT_SERVICE), createStubVoiceSessionAdapter(), costs, phone);
   const ownLoop = createOwnLoopService(api.built.database, env, costs, null, async () => {}, {
     voice,
     fetch: (async () => new Response(null, { status: 202 })) as typeof fetch,

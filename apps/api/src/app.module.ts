@@ -61,6 +61,8 @@ import {
   VOICE_SESSION_SERVICE,
   COST_SERVICE,
   OWN_LOOP_SERVICE,
+  TELEPHONY,
+  PLIVO_PROVIDER,
   JOBS_SERVICE,
   READINESS_SERVICE,
   CANDIDATES_SERVICE,
@@ -108,8 +110,9 @@ import { AdminCostsController } from './costs/costs.controller.js';
 import { createCostService } from './costs/costs.service.js';
 // Aliased at the composition root: the phone line is bound here by DI and
 // named for what it is, not for the carrier behind it.
-import { createExotelClient as createPhoneLineClient, exotelCarrier as phoneLineCarrier } from './providers/exotel/exotel.js';
-import { ExotelWebhookController } from './providers/exotel/exotel-webhook.controller.js';
+import { createPhoneProviders, liveCallProvider, Telephony } from './telephony/index.js';
+import { PlivoWebhookController } from './telephony/plivo-webhook.controller.js';
+import { ExotelWebhookController } from './telephony/exotel-webhook.controller.js';
 import { createOwnLoopService } from './providers/own-loop/own-loop.service.js';
 import { InternalVoiceController } from './providers/own-loop/internal-voice.controller.js';
 import { CandidatesController } from './hiring/candidates.controller.js';
@@ -186,6 +189,7 @@ export interface AppDeps {
 @Module({})
 export class AppModule {
   static forRoot(deps: AppDeps): DynamicModule {
+    const phoneProviders = createPhoneProviders(deps.env);
     const fitDeps = {
       database: deps.database,
       gemini: { apiKey: deps.env.GEMINI_API_KEY, baseUrl: deps.env.GEMINI_BASE_URL, model: deps.env.GEMINI_MODEL },
@@ -230,6 +234,7 @@ export class AppModule {
         AdminCostsController,
         InternalVoiceController,
         ExotelWebhookController,
+        PlivoWebhookController,
         ApiKeysController,
         V1PingController,
         OpenApiController,
@@ -413,19 +418,27 @@ export class AppModule {
             }),
         },
         {
+          provide: TELEPHONY,
+          useFactory: () => new Telephony(phoneProviders),
+        },
+        {
+          provide: PLIVO_PROVIDER,
+          useFactory: () => liveCallProvider(phoneProviders, deps.env),
+        },
+        {
           provide: OWN_LOOP_SERVICE,
-          inject: [COST_SERVICE, VOICE_SESSION_SERVICE, RECORDING_STORE],
+          inject: [COST_SERVICE, VOICE_SESSION_SERVICE, RECORDING_STORE, TELEPHONY],
           useFactory: (
             costs: ReturnType<typeof createCostService>,
             voice: ReturnType<typeof createVoiceSessionService>,
             recordings: ReturnType<typeof createRecordingStore>,
+            telephony: Telephony,
           ) => {
-            const phoneLine = createPhoneLineClient(deps.env);
             return createOwnLoopService(
               deps.database,
               deps.env,
               costs,
-              phoneLine.isConfigured() ? phoneLineCarrier(phoneLine) : null,
+              telephony.isConfigured() ? telephony : null,
               onCallEnded,
               { voice },
               recordings,
@@ -434,12 +447,13 @@ export class AppModule {
         },
         {
           provide: VOICE_SESSION_SERVICE,
-          inject: [AUDIT_SERVICE, VOICE_SESSION_ADAPTER, COST_SERVICE, RECORDING_STORE],
+          inject: [AUDIT_SERVICE, VOICE_SESSION_ADAPTER, COST_SERVICE, RECORDING_STORE, TELEPHONY],
           useFactory: (
             audit: ReturnType<typeof createAuditService>,
             adapter: ReturnType<typeof createVoiceSessionAdapter>,
             costs: ReturnType<typeof createCostService>,
             recordings: ReturnType<typeof createRecordingStore>,
+            telephony: Telephony,
           ) =>
             createVoiceSessionService(
               deps.database,
@@ -447,7 +461,7 @@ export class AppModule {
               audit,
               adapter,
               costs,
-              createPhoneLineClient(deps.env),
+              telephony,
               onCallEnded,
               recordings,
             ),

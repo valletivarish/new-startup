@@ -24,7 +24,7 @@ import { createCallRequestsService } from '../src/integrations/call-requests.ser
 import { createUsageService } from '../src/integrations/usage.service.js';
 import { AUDIT_SERVICE } from '../src/tokens.js';
 import { COST_SERVICE, JOBS_SERVICE, VOICE_SESSION_SERVICE } from '../src/tokens.more.js';
-import type { ExotelClient } from '../src/providers/exotel/exotel.js';
+import type { Telephony } from '../src/telephony/index.js';
 
 const ENV: Record<string, string> = {
   ELEVENLABS_ENABLED: 'true',
@@ -130,13 +130,10 @@ function testLine(opts: { voiceStatus?: number; now?: Date } = {}) {
   // Test calls need the own loop, not ElevenLabs.
   const env = { ...api.built.env, ELEVENLABS_ENABLED: false, VOICE_OWN_LOOP_ENABLED: true };
   const exotelCalls: unknown[] = [];
-  const exotel: ExotelClient = {
+  const exotel: Pick<Telephony, 'isConfigured' | 'placeCall'> = {
     isConfigured: () => true,
-    connectCall: async (input) => {
+    placeCall: async (...input) => {
       exotelCalls.push(input);
-      throw new Error('must not dial');
-    },
-    getCall: async () => {
       throw new Error('must not dial');
     },
   };

@@ -56,7 +56,7 @@ import { JOB_PURPOSE_BLOCKED_MESSAGE } from '../../hiring/job-purpose.js';
 import type { RecordingStore } from '../own-loop/recordings.js';
 import { buildVoiceProvisionSnapshot } from './provision-snapshot.js';
 import type { CostService } from '../../costs/costs.service.js';
-import type { ExotelClient } from '../exotel/exotel.js';
+import type { Telephony } from '../../telephony/index.js';
 import type { VoiceEngine } from '../../costs/pricing.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
 import { resolveVoice } from '../../hiring/voice.js';
@@ -314,7 +314,8 @@ export function createVoiceSessionService(
   audit: AuditService,
   adapter: VoiceSessionAdapter,
   costs?: Pick<CostService, 'recordCallCost'>,
-  exotel?: ExotelClient,
+  /** Own-loop phone line: dials through whichever carrier is set up. */
+  telephony?: Pick<Telephony, 'isConfigured' | 'placeCall'>,
   /** Call ended: emits the client webhook event. Must not throw. */
   onCallEnded: (organizationId: string, voiceSessionId: string) => Promise<void> = async () => {},
   /** Own-loop calls keep their audio here; the provider's calls are fetched from the provider. */
@@ -367,7 +368,7 @@ export function createVoiceSessionService(
   }
 
   function lineConnected(engine: VoiceEngine): boolean {
-    return engine !== 'elevenlabs_agent' ? Boolean(exotel?.isConfigured()) : adapter.isOutboundConfigured();
+    return engine !== 'elevenlabs_agent' ? Boolean(telephony?.isConfigured()) : adapter.isOutboundConfigured();
   }
 
   function guardEnabled(): void {
@@ -1443,16 +1444,15 @@ export function createVoiceSessionService(
       );
 
       let dial: { accepted: boolean; externalConversationId: string | null; message?: string };
+      /** Which carrier and caller ID an own-loop call went out on, kept on the session. */
+      let placed: { phoneProvider: string; callerNumber: string } | null = null;
       try {
         if (isTest) {
           dial = { accepted: true, externalConversationId: testCallId };
         } else if (ownLoop) {
-          const call = await exotel!.connectCall({
-            to: prepared.e164!,
-            statusCallbackUrl: `${env.API_URL.replace(/\/$/, '')}/webhooks/exotel`,
-            timeLimitSeconds: env.VOICE_MAX_CALL_SECONDS + 60,
-          });
-          dial = { accepted: true, externalConversationId: call.sid };
+          const call = await telephony!.placeCall(prepared.e164!, env.VOICE_MAX_CALL_SECONDS + 60, prepared.vs.id);
+          placed = { phoneProvider: call.provider, callerNumber: call.from };
+          dial = { accepted: true, externalConversationId: call.callId };
         } else {
           dial = await adapter.startOutboundPhoneCall({
             externalAgentId: externalAgentId!,
@@ -1513,7 +1513,10 @@ export function createVoiceSessionService(
           tx.execute(sql`
             update voice_sessions
             set status = 'active',
-                external_conversation_id = ${dial.externalConversationId}
+                external_conversation_id = ${dial.externalConversationId},
+                provision_snapshot = case when ${placed !== null}
+                  then coalesce(provision_snapshot, '{}'::jsonb) || ${JSON.stringify(placed ?? {})}::jsonb
+                  else provision_snapshot end
             where id = ${prepared.vs.id}
               and organization_id = ${actor.organizationId}
           `),

@@ -29,23 +29,17 @@ import { ApiError } from '../../errors.js';
 import type { CostService, LoopUsage } from '../../costs/costs.service.js';
 import { extractScreeningResult } from '../../hiring/screening-extract.js';
 import type { VoiceSessionService } from '../elevenlabs/voice-session.service.js';
+import type { CallOutcome } from '../../telephony/index.js';
 import type { RecordingStore } from './recordings.js';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 /** A stream must open within this long of the dial, or the call id is stale. */
 const PLAN_WINDOW_SECONDS = 600;
 
-/** Carrier view of one call, normalized by the carrier adapter. */
-export interface CarrierCallOutcome {
-  /** null while the call is still in progress. */
-  final: boolean;
-  failureReason: 'no_answer' | 'busy' | 'network' | null;
-  durationSeconds: number | null;
-  priceInr: number | null;
-}
-
+/** The phone line as the own loop sees it (telephony/Telephony implements it). */
 export interface CallCarrier {
-  getCallOutcome(callId: string): Promise<CarrierCallOutcome>;
+  /** `provider` is the carrier that placed the call (provision_snapshot.phoneProvider). */
+  getCallOutcome(callId: string, provider?: string | null): Promise<CallOutcome>;
 }
 
 export interface CallPlan {
@@ -86,6 +80,12 @@ export interface OwnLoopService {
   /** The call's audio, uploaded by apps/voice after its result. Ignored while recording is off. */
   saveRecording(callId: string, audio: { body: Buffer; contentType: string }): Promise<void>;
   refreshCarrier(callId: string): Promise<void>;
+  /**
+   * A carrier that only learns its own call id on answer (Plivo): move the
+   * session from the dial id to that call id. True when `dialId` is a live
+   * own-loop call of voice session `voiceSessionId`.
+   */
+  rekeyCall(dialId: string, voiceSessionId: string, carrierCallId: string): Promise<boolean>;
   placeTestCall(
     actor: { organizationId: string; userId: string },
     target: { jobId: string; candidateId: string },
@@ -133,13 +133,18 @@ export function createOwnLoopService(
     return row && row.provider === 'own_loop' ? row : null;
   }
 
+  const phoneProvider = (row: SessionRow) => {
+    const p = row.provision_snapshot?.['phoneProvider'];
+    return typeof p === 'string' ? p : null;
+  };
+
   const asOrg = <T>(organizationId: string, fn: Parameters<typeof withTenantContext<T>>[2]) =>
     withTenantContext(database.db, { organizationId, userId: SYSTEM_ACTOR_ID }, fn);
 
   async function priceWithCarrier(row: SessionRow, callId: string): Promise<void> {
     if (!carrier) return;
     try {
-      const outcome = await carrier.getCallOutcome(callId);
+      const outcome = await carrier.getCallOutcome(callId, phoneProvider(row));
       if (outcome.final && outcome.priceInr !== null) {
         await costs.recordCallCost(row.organization_id, row.id, {
           telephonyBilledInr: outcome.priceInr,
@@ -284,10 +289,30 @@ export function createOwnLoopService(
       return { voiceSessionId };
     },
 
+    async rekeyCall(dialId, voiceSessionId, carrierCallId) {
+      const row = await lookup(dialId);
+      if (
+        !row ||
+        row.id !== voiceSessionId ||
+        !['pending', 'active'].includes(row.status) ||
+        Number(row.age_seconds) > PLAN_WINDOW_SECONDS
+      ) {
+        return false;
+      }
+      await asOrg(row.organization_id, (tx) =>
+        tx.execute(sql`
+          update voice_sessions set external_conversation_id = ${carrierCallId}
+          where id = ${row.id} and organization_id = ${row.organization_id}
+            and external_conversation_id = ${dialId}
+        `),
+      );
+      return true;
+    },
+
     async refreshCarrier(callId) {
       const row = await lookup(callId);
       if (!row || !carrier) return;
-      const outcome = await carrier.getCallOutcome(callId);
+      const outcome = await carrier.getCallOutcome(callId, phoneProvider(row));
       if (!outcome.final) return;
       if (outcome.failureReason && ['pending', 'active'].includes(row.status)) {
         await asOrg(row.organization_id, (tx) =>

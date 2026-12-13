@@ -1,7 +1,8 @@
-"""apps/voice — our own voice loop. Exotel opens a media stream per answered call.
+"""apps/voice — our own voice loop. The carrier opens a media stream per answered call.
 
     GET /health          liveness
-    WS  /voice/exotel    Exotel Voicebot stream (Caddy routes /voice/* here)
+    WS  /voice/{line}    carrier media stream, one route per entry in lines.LINES
+                         (exotel, plivo; Caddy routes /voice/* here)
     POST /internal/test-call   Nest only (x-voice-token): ring the fake line for a test call
 """
 
@@ -17,6 +18,7 @@ from pipecat.runner.utils import parse_telephony_websocket
 from pydantic import BaseModel, Field
 
 from bot import run_call
+from lines import LINES
 from nest import TOKEN, fetch_plan, flush_spool
 from test_call import run_test_call
 
@@ -70,13 +72,16 @@ async def test_call(body: TestCall, x_voice_token: str = Header(default="")):
     return {"status": "started"}
 
 
-@app.websocket("/voice/exotel")
-async def exotel_stream(websocket: WebSocket):
+@app.websocket("/voice/{line}")
+async def phone_stream(websocket: WebSocket, line: str):
+    if line not in LINES:
+        await websocket.close()
+        return
     await websocket.accept()
     transport_type, call_data = await parse_telephony_websocket(websocket)
     call_id = str(call_data.get("call_id") or "")
     stream_id = str(call_data.get("stream_id") or "")
-    if transport_type != "exotel" or not call_id or not stream_id:
+    if transport_type != line or not call_id or not stream_id:
         logger.warning(f"rejected stream: type={transport_type}")
         await websocket.close()
         return
@@ -89,4 +94,4 @@ async def exotel_stream(websocket: WebSocket):
         return
 
     logger.info(f"call {call_id} engine={plan.get('engine')} lang={plan.get('language')}")
-    await run_call(websocket, call_id, stream_id, plan)
+    await run_call(websocket, call_id, stream_id, plan, line)

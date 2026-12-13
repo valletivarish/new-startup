@@ -1,5 +1,4 @@
 import { Building2 } from 'lucide-react';
-import { initials } from '@/components/shared/user-initials';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,25 +36,19 @@ export const PLACEHOLDER = {
   onCanvas: 'block bg-muted motion-safe:animate-pulse',
 } as const;
 
-// Deep, calm fills that all carry white text at 4.5:1 or more. No red or amber (they read as warnings).
-const ORG_FILLS = ['#1d4ed8', '#0f766e', '#334155', '#4d7c0f', '#0e7490', '#9f1239'] as const;
-
-/** A workspace's initials on a solid tile, its colour fixed by its name so workspaces tell apart. Decorative. */
+/** A workspace's first letter on the brand violet, like the Create job button. Decorative. */
 export function OrgAvatar({ name, className }: { name: string; className?: string }) {
-  let hash = 0;
-  for (const char of name.trim().toLocaleLowerCase()) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  const fill = name.trim() ? ORG_FILLS[hash % ORG_FILLS.length] : undefined;
+  const letter = name.trim().charAt(0).toLocaleUpperCase();
   return (
     <span
       aria-hidden
-      style={fill ? { backgroundColor: fill } : undefined}
       className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-[8px] text-caption font-medium',
-        fill ? 'text-white' : 'bg-muted text-text-2',
+        'grid size-7 shrink-0 place-items-center rounded-[8px] text-label font-semibold',
+        letter ? 'bg-primary text-primary-foreground' : 'bg-muted text-text-2',
         className,
       )}
     >
-      {initials(name) || <Building2 strokeWidth={1.5} className="size-4" />}
+      {letter || <Building2 strokeWidth={1.5} className="size-4" />}
     </span>
   );
 }

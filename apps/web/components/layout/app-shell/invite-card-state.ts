@@ -22,3 +22,11 @@ export function writeDismissed(userId: string) {
     // Private mode: it comes back next visit.
   }
 }
+
+export function clearDismissed(userId: string) {
+  try {
+    window.localStorage.removeItem(key(userId));
+  } catch {
+    // Nothing stored.
+  }
+}

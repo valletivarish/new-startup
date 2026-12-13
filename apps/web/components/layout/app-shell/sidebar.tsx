@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Pin, PanelLeftClose, PanelLeftOpen, UserPlus, X } from 'lucide-react';
+import { Eye, Pin, PanelLeftClose, PanelLeftOpen, UserPlus, X } from 'lucide-react';
 import { members as fetchMembers, type Me } from '@/lib/api';
 import { teamKeys } from '@/components/settings/access';
 import { cn } from '@/lib/utils';
@@ -12,7 +12,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { UserMenu, WorkspaceSwitcher } from './account';
-import { readDismissed, showInviteCard, writeDismissed } from './invite-card-state';
+import { clearDismissed, readDismissed, showInviteCard, writeDismissed } from './invite-card-state';
 import { gate, isActive, type NavItem } from './nav';
 import { NavIcon } from './nav-icons';
 import { PLACEHOLDER, RAIL } from './parts';
@@ -154,19 +154,30 @@ function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: st
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => setDismissed(readDismissed(userId)), [userId]);
   const alone = (team.data?.members.length ?? 2) <= 1;
-  // Hidden card: a quiet row stays, so inviting is never more than a click away.
+  // Hidden card: a quiet row stays, so inviting is never more than a click away, and Show brings the card back.
   if (alone && dismissed === true) {
     return (
-      <Link
-        href="/settings/team?invite=1"
-        className={cn(
-          'flex min-h-10 items-center gap-3 rounded-input px-3 text-label text-text-2 transition-colors hover:bg-[color-mix(in_srgb,var(--canvas)_72%,transparent)] hover:text-text [@media(pointer:coarse)]:min-h-11',
-          RAIL.hidden,
-        )}
-      >
-        <UserPlus aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
-        Invite a teammate
-      </Link>
+      <div className={cn('flex items-center gap-1', RAIL.hidden)}>
+        <Link
+          href="/settings/team?invite=1"
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-input px-3 text-label text-text-2 transition-colors hover:bg-[color-mix(in_srgb,var(--canvas)_72%,transparent)] hover:text-text [@media(pointer:coarse)]:min-h-11"
+        >
+          <UserPlus aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
+          <span className="truncate">Invite a teammate</span>
+        </Link>
+        <IconButton
+          label="Show the invite card"
+          variant="quiet"
+          size="sm"
+          className="shrink-0"
+          onClick={() => {
+            clearDismissed(userId);
+            setDismissed(false);
+          }}
+        >
+          <Eye aria-hidden strokeWidth={1.5} />
+        </IconButton>
+      </div>
     );
   }
   if (!showInviteCard({ memberCount: team.data?.members.length, dismissed })) return null;

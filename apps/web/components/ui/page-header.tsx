@@ -48,7 +48,7 @@ export function PageHeader({ title, accent, status, description, actions, breadc
         ) : (
           heading
         )}
-        {description ? <div className="mt-2 max-w-[65ch] text-text-2">{description}</div> : null}
+        {description ? <div className="mt-2 max-w-[65ch] text-pretty text-text-2">{description}</div> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

@@ -136,18 +136,21 @@ function JobsPageInner() {
         ) : (
           <>
             <CallingDayStrip />
-            {activity.data ? (
-              <ActivityDashboard activity={activity.data} />
-            ) : activity.isPending && activity.fetchStatus !== 'idle' ? (
-              <ActivityDashboardPlaceholder />
-            ) : null}
             <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
             {activity.data && !hasActivity(activity.data) ? null : home.data ? (
               <NeedsYou snapshot={home.data} can={can} />
             ) : home.isPending && home.fetchStatus !== 'idle' ? (
               <NeedsYouPlaceholder />
             ) : null}
+            {/* The jobs come first: they're what people open this page for. The numbers follow. */}
             <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
+            <div className="mt-10">
+              {activity.data ? (
+                <ActivityDashboard activity={activity.data} />
+              ) : activity.isPending && activity.fetchStatus !== 'idle' ? (
+                <ActivityDashboardPlaceholder />
+              ) : null}
+            </div>
           </>
         )}
       </>

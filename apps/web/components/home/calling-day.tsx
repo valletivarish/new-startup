@@ -45,61 +45,22 @@ function subscribe(notify: () => void) {
 }
 const minuteNow = () => Math.floor(Date.now() / 60_000);
 
-const TICKS = [
-  { h: 9, label: '9 am' },
-  { h: 12, label: '12' },
-  { h: 15, label: '3 pm' },
-  { h: 18, label: '6 pm' },
-  { h: 20, label: '8 pm' },
-];
-
 export function CallingDayStrip() {
   const minute = useSyncExternalStore(subscribe, minuteNow, () => null);
   const day = minute === null ? null : callingDay(new Date(minute * 60_000));
-  const pct = `${(day?.progress ?? 0) * 100}%`;
   return (
-    <section
+    <p
       aria-label="Calling hours today"
       data-tour="calling-hours"
-      className="mb-6 grid gap-x-8 gap-y-3 rounded-card border border-border bg-canvas px-5 py-4 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-center sm:px-6"
+      className="m-0 mb-6 flex min-h-6 flex-wrap items-center gap-x-2 text-label text-text-2"
     >
-      <div className="min-h-10">
-        <p className="m-0 flex items-center gap-2 text-label font-medium text-text">
-          <span
-            aria-hidden
-            className={cn('size-2 rounded-pill', day?.state === 'open' ? 'bg-status-success-text' : 'bg-text-3')}
-          />
-          {day ? `Calling hours · ${day.status}` : 'Calling hours'}
-        </p>
-        <p className="m-0 mt-0.5 text-meta text-text-2">{day?.note ?? '9 am to 8 pm, India time.'}</p>
-      </div>
-
-      <div aria-hidden className="relative pb-5 pt-1">
-        <div className="relative h-1.5 rounded-pill bg-muted">
-          <div
-            className={cn('absolute inset-y-0 left-0 rounded-pill', day?.state === 'open' ? 'bg-[color-mix(in_srgb,var(--text)_22%,transparent)]' : 'bg-[color-mix(in_srgb,var(--text)_10%,transparent)]')}
-            style={{ width: pct }}
-          />
-          {day?.state === 'open' ? (
-            <span
-              className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-pill border-2 border-canvas bg-accent shadow-xs"
-              style={{ left: pct }}
-            />
-          ) : null}
-        </div>
-        {TICKS.map((t, i) => (
-          <span
-            key={t.h}
-            className={cn(
-              'absolute top-4 whitespace-nowrap text-caption tabular-nums text-text-3',
-              i === 0 ? 'translate-x-0' : i === TICKS.length - 1 ? '-translate-x-full' : '-translate-x-1/2',
-            )}
-            style={{ left: `${((t.h - OPEN_H) / (CLOSE_H - OPEN_H)) * 100}%` }}
-          >
-            {t.label}
-          </span>
-        ))}
-      </div>
-    </section>
+      <span
+        aria-hidden
+        className={cn('size-2 shrink-0 rounded-pill', day?.state === 'open' ? 'bg-status-success-text' : 'bg-text-3')}
+      />
+      <span className="font-medium text-text">{day ? `Calling ${day.status.charAt(0).toLowerCase()}${day.status.slice(1)}` : 'Calling hours'}</span>
+      {day ? <span>{day.note}</span> : null}
+      <span className="text-text-3">Calls are made 9 am to 8 pm, India time.</span>
+    </p>
   );
 }

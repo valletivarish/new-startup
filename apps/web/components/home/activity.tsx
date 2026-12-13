@@ -51,38 +51,13 @@ function Card({
   );
 }
 
-function Stat({
-  label,
-  value,
-  note,
-  href,
-}: {
-  label: string;
-  value: number;
-  note: string;
-  href?: string;
-}) {
-  const body = (
-    <>
+/** One cell of the numbers row: a label and a figure, nothing else. */
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="px-5 py-4 sm:px-6">
       <p className="m-0 text-meta text-text-2">{label}</p>
-      <p className="m-0 mt-2 text-[2rem] font-semibold leading-none tabular-nums text-text">
-        {value}
-      </p>
-      <p className="m-0 mt-2 text-meta text-text-3">{note}</p>
-    </>
-  );
-  return href && value > 0 ? (
-    <Link
-      href={href}
-      className={cn(
-        CARD,
-        "block transition-[border-color,box-shadow] duration-150 hover:border-border-input focus-visible:outline-2 focus-visible:outline-ring",
-      )}
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className={CARD}>{body}</div>
+      <p className="m-0 mt-2 text-[1.75rem] font-semibold leading-none tabular-nums text-text">{value}</p>
+    </div>
   );
 }
 
@@ -206,7 +181,7 @@ function Usage({ usage }: { usage: NonNullable<HiringActivity["usage"]> }) {
   return (
     <Card
       title="Usage"
-      note="Live calls and calls per day are capped. A queued call over a limit waits and starts on its own."
+      note="There’s a limit on calls at the same time and calls per day. Calls over a limit wait and start by themselves when a slot frees up."
     >
       <p className="m-0 text-meta text-text-2">Call minutes this month</p>
       <p className="m-0 mt-1 text-[1.5rem] font-semibold leading-none tabular-nums text-text">
@@ -375,27 +350,11 @@ export function ActivityDashboard({ activity }: { activity: HiringActivity }) {
   const { today } = activity;
   return (
     <div className="mb-8 space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat
-          label="Calls today"
-          value={today.callsPlaced}
-          note="Phone screens placed since midnight"
-        />
-        <Stat
-          label="Waiting for you"
-          value={today.awaitingReview}
-          note="Finished calls nobody has decided on"
-        />
-        <Stat
-          label="Meet every requirement"
-          value={today.meetsAll}
-          note="Of those waiting for you"
-        />
-        <Stat
-          label="Held for later"
-          value={today.scheduled}
-          note="Outside calling hours or over a limit"
-        />
+      <div className="grid grid-cols-2 divide-border overflow-hidden rounded-card border border-border bg-canvas lg:grid-cols-4 lg:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l [&>*:nth-child(2n)]:border-border lg:[&>*]:border-l-0">
+        <Stat label="Calls today" value={today.callsPlaced} />
+        <Stat label="Waiting for your decision" value={today.awaitingReview} />
+        <Stat label="Of those, meet every requirement" value={today.meetsAll} />
+        <Stat label="Held until calling hours or a free slot" value={today.scheduled} />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <CallsOverTime daily={activity.daily} />
@@ -409,11 +368,7 @@ export function ActivityDashboard({ activity }: { activity: HiringActivity }) {
 export function ActivityDashboardPlaceholder() {
   return (
     <div aria-hidden className="mb-8 space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[8.5rem] rounded-card" />
-        ))}
-      </div>
+      <Skeleton className="h-[5.5rem] rounded-card" />
       <Skeleton className="h-72 rounded-card" />
     </div>
   );

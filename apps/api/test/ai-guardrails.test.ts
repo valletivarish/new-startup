@@ -355,7 +355,7 @@ describe('job purpose check', () => {
             void stored.push(onlyIfUnset ? `${check}:if_unset` : check),
         },
         audit: { record: async (e: { eventType: string }) => void audited.push(e) },
-        gemini: { apiKey: 'k', model: 'm', fetchFn: fakeModel(reply, status).fetchFn },
+        llm: { apiKey: 'k', model: 'm', fetchFn: fakeModel(reply, status).fetchFn },
       },
     };
   }

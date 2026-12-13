@@ -11,13 +11,14 @@ import { sql, withTenantContext, type Database } from '@platform/db';
 
 import type { AuditService } from '../audit/audit.service.js';
 import type { JobsService } from './jobs.service.js';
-import { evaluateFit, parseStoredRequirements, type CallFit, type FitTurn, type GeminiDeps } from './requirements.js';
+import type { LlmConfig } from '../llm/llm.js';
+import { evaluateFit, parseStoredRequirements, type CallFit, type FitTurn } from './requirements.js';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface CallFitDeps {
   database: Database;
-  gemini: GeminiDeps;
+  llm: LlmConfig;
   jobs: Pick<JobsService, 'updateCandidateStatuses'>;
   audit: AuditService;
 }
@@ -91,7 +92,7 @@ export async function recordCallFit(
       : [];
     const fit = await evaluateFit(
       { requirements, transcript, answers: answersByLabel(row.structured_answers, snap) },
-      deps.gemini,
+      deps.llm,
     );
     if (!fit) return null;
 

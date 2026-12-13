@@ -111,6 +111,7 @@ import { createCostService } from './costs/costs.service.js';
 // Aliased at the composition root: the phone line is bound here by DI and
 // named for what it is, not for the carrier behind it.
 import { createPhoneProviders, liveCallProvider, Telephony } from './telephony/index.js';
+import { llmConfig } from './llm/registry.js';
 import { PlivoWebhookController } from './telephony/plivo-webhook.controller.js';
 import { ExotelWebhookController } from './telephony/exotel-webhook.controller.js';
 import { createOwnLoopService } from './providers/own-loop/own-loop.service.js';
@@ -192,11 +193,11 @@ export class AppModule {
     const phoneProviders = createPhoneProviders(deps.env);
     const fitDeps = {
       database: deps.database,
-      gemini: { apiKey: deps.env.GEMINI_API_KEY, baseUrl: deps.env.GEMINI_BASE_URL, model: deps.env.GEMINI_MODEL },
+      llm: llmConfig(deps.env),
       jobs: createJobsService(deps.database),
       audit: createAuditService(deps.database, deps.logger),
     };
-    const gemini = fitDeps.gemini;
+    const llm = fitDeps.llm;
     // Set by the ZOHO_SERVICE factory; a call can only end after the app is up.
     let zoho: ZohoService | null = null;
     // Both end paths (own loop, provider webhook/reconcile) land here once answers are saved.
@@ -556,7 +557,7 @@ export class AppModule {
             audit: ReturnType<typeof createAuditService>,
             recordings: ReturnType<typeof createRecordingStore>,
             agents: ReturnType<typeof createAgentsService>,
-          ) => createJobsService(deps.database, { audit, gemini }, recordings, createWorkspaceEngine(deps.database, agents)),
+          ) => createJobsService(deps.database, { audit, llm }, recordings, createWorkspaceEngine(deps.database, agents)),
         },
         {
           provide: CANDIDATES_SERVICE,

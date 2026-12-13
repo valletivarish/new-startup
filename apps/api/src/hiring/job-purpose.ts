@@ -13,7 +13,8 @@
 import type { AuditService } from '../audit/audit.service.js';
 import { DATA_RULE, untrustedBlock } from './guardrails.js';
 import type { JobsService, Actor } from './jobs.service.js';
-import { geminiJson, type GeminiDeps } from './requirements.js';
+import type { LlmConfig } from '../llm/llm.js';
+import { modelJson } from './requirements.js';
 
 export type PurposeVerdict = 'hiring' | 'not_hiring' | 'unclear';
 
@@ -46,11 +47,11 @@ function purposePrompt(input: { title: string; description: string }): string {
 /** Never throws; a missing key, model error or unreadable answer is "unclear". */
 export async function classifyJobPurpose(
   input: { title: string; description: string },
-  deps: GeminiDeps,
+  deps: LlmConfig,
 ): Promise<{ verdict: PurposeVerdict; reason: string }> {
   if (!deps.apiKey.trim()) return { verdict: 'unclear', reason: 'not configured' };
   try {
-    const raw = await geminiJson(purposePrompt(input), SCHEMA, deps);
+    const raw = await modelJson(purposePrompt(input), SCHEMA, deps);
     const verdict = raw['verdict'];
     const reason = typeof raw['reason'] === 'string' ? raw['reason'].slice(0, 200) : '';
     if (verdict === 'hiring' || verdict === 'not_hiring') return { verdict, reason };
@@ -65,7 +66,7 @@ export async function classifyJobPurpose(
  * any stored result (unclear is logged). Never throws: saving a job never fails because of this check.
  */
 export async function screenJobPurpose(
-  deps: { jobs: Pick<JobsService, 'get' | 'setPurposeCheck'>; audit: AuditService; gemini: GeminiDeps },
+  deps: { jobs: Pick<JobsService, 'get' | 'setPurposeCheck'>; audit: AuditService; llm: LlmConfig },
   actor: Actor,
   jobId: string,
 ): Promise<PurposeVerdict> {
@@ -73,7 +74,7 @@ export async function screenJobPurpose(
     const job = await deps.jobs.get(actor, jobId);
     const { verdict, reason } = await classifyJobPurpose(
       { title: job.title, description: job.description },
-      deps.gemini,
+      deps.llm,
     );
     // Only a definite answer overwrites. An unsure answer (or a model error) must not clear a flag.
     if (verdict === 'unclear') await deps.jobs.setPurposeCheck(actor, jobId, 'ok', true);

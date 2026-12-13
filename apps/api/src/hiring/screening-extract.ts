@@ -7,15 +7,12 @@
  * show as missing.
  */
 
-import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import { LlmError, type LlmConfig } from '../llm/llm.js';
+import { llmFor } from '../llm/registry.js';
 import { scrubHireAdvice } from './review-chat.js';
 import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
 
-export interface ExtractDeps {
-  apiKey: string;
-  baseUrl?: string;
-  model?: string;
-  fetchFn?: typeof fetch;
+export interface ExtractDeps extends LlmConfig {
   /** Wait before a retry after a rate limit or server error; grows with each attempt. */
   retryDelayMs?: number;
 }
@@ -55,55 +52,41 @@ function buildPrompt(input: ExtractInput): string {
   ].join('\n');
 }
 
+const EXTRACT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    summary: { type: 'STRING' },
+    answers: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: { id: { type: 'STRING' }, answer: { type: 'STRING' } },
+        required: ['id', 'answer'],
+      },
+    },
+  },
+  required: ['summary', 'answers'],
+};
+
 export async function extractScreeningResult(
   input: ExtractInput,
   deps: ExtractDeps,
 ): Promise<ExtractResult> {
-  if (!deps.apiKey.trim() || input.transcript.length === 0) return EMPTY;
-  const fetchFn = deps.fetchFn ?? fetch;
-  const model = deps.model?.trim() || 'gemini-2.5-flash-lite';
-  const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
+  const llm = llmFor(deps);
+  if (!llm.configured() || input.transcript.length === 0) return EMPTY;
 
   try {
-    const send = () => fetchFn(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': deps.apiKey },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: buildPrompt(input) }] }],
-        generationConfig: {
-          temperature: 0,
-          maxOutputTokens: 2048,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              summary: { type: 'STRING' },
-              answers: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: { id: { type: 'STRING' }, answer: { type: 'STRING' } },
-                  required: ['id', 'answer'],
-                },
-              },
-            },
-            required: ['summary', 'answers'],
-          },
-        },
-      }),
-    });
+    const request = { prompt: buildPrompt(input), temperature: 0, maxOutputTokens: 2048, schema: EXTRACT_SCHEMA };
     // A busy model (429) or a server error is usually gone in seconds; a lost extraction is lost for good.
-    let res = await send();
-    for (let attempt = 1; attempt < 3 && (res.status === 429 || res.status >= 500); attempt++) {
-      await new Promise((r) => setTimeout(r, (deps.retryDelayMs ?? 3000) * attempt));
-      res = await send();
+    let parsed: { summary?: unknown; answers?: unknown } | undefined;
+    for (let attempt = 0; !parsed; attempt++) {
+      try {
+        parsed = await llm.json(request);
+      } catch (err) {
+        if (!(err instanceof LlmError && err.transient) || attempt >= 2) throw err;
+        await new Promise((r) => setTimeout(r, (deps.retryDelayMs ?? 3000) * (attempt + 1)));
+      }
     }
-    if (!res.ok) return EMPTY;
-    const body = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    const parsed = JSON.parse(text) as { summary?: unknown; answers?: unknown };
 
     const allowed = new Set(input.questions.map((q) => q.id));
     const answers: Record<string, string> = {};

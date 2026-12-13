@@ -2,7 +2,8 @@
  * Grounded answers about a screening call — facts only, never hire advice.
  */
 
-import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import { LlmError, type LlmConfig } from '../llm/llm.js';
+import { llmFor } from '../llm/registry.js';
 import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
 
 export interface ReviewChatSession {
@@ -202,23 +203,7 @@ export function answerReviewQuestion(
   };
 }
 
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-
-export type ReviewChatLlmDeps = {
-  apiKey: string;
-  model?: string;
-  baseUrl?: string;
-  fetchFn?: typeof fetch;
-};
-
-type GeminiPart = { text?: string };
-type GeminiResponse = {
-  candidates?: Array<{
-    content?: { parts?: GeminiPart[] };
-  }>;
-  promptFeedback?: { blockReason?: string };
-  error?: { message?: string };
-};
+export type ReviewChatLlmDeps = LlmConfig;
 
 function pickSession(
   sessions: readonly ReviewChatSession[],
@@ -231,7 +216,7 @@ function pickSession(
   );
 }
 
-/** Build the grounded prompt for Gemini (exported for tests via call inspection). */
+/** Build the grounded prompt for the model (exported for tests via call inspection). */
 export function buildReviewChatPrompt(
   session: ReviewChatSession,
   question: string,
@@ -268,8 +253,8 @@ export function buildReviewChatPrompt(
 }
 
 /**
- * Gemini-backed review chat grounded on one screen's facts.
- * Falls back to deterministic lookup when GEMINI_API_KEY is empty.
+ * Model-backed review chat grounded on one screen's facts.
+ * Falls back to deterministic lookup when no model is configured.
  */
 export async function answerReviewQuestionWithLlm(
   sessions: readonly ReviewChatSession[],
@@ -294,8 +279,8 @@ export async function answerReviewQuestionWithLlm(
     };
   }
 
-  const apiKey = deps.apiKey.trim();
-  if (!apiKey) {
+  const llm = llmFor(deps);
+  if (!llm.configured()) {
     return answerReviewQuestion(sessions, q, voiceSessionId);
   }
 
@@ -322,47 +307,10 @@ export async function answerReviewQuestionWithLlm(
     };
   }
 
-  const model = deps.model?.trim() || DEFAULT_MODEL;
-  const fetchFn = deps.fetchFn ?? fetch;
-  const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-
-  const response = await fetchFn(url, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: buildReviewChatPrompt(session, q) }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 2048,
-      },
-    }),
-  });
-
-  const bodyText = await response.text();
-  let parsed: GeminiResponse;
+  let raw: string;
   try {
-    parsed = JSON.parse(bodyText) as GeminiResponse;
+    raw = await llm.text({ prompt: buildReviewChatPrompt(session, q), temperature: 0.3, maxOutputTokens: 2048 });
   } catch {
-    return answerReviewQuestion(sessions, q, voiceSessionId);
-  }
-
-  if (!response.ok || parsed.promptFeedback?.blockReason) {
-    return answerReviewQuestion(sessions, q, voiceSessionId);
-  }
-
-  const raw = (parsed.candidates?.[0]?.content?.parts ?? [])
-    .map((p) => p.text ?? '')
-    .join('')
-    .trim();
-  if (!raw) {
     return answerReviewQuestion(sessions, q, voiceSessionId);
   }
 
@@ -382,7 +330,7 @@ export type ReviewChatStreamEvent =
     };
 
 /**
- * Streams Gemini tokens for review chat. Emits meta → delta* → done.
+ * Streams model tokens for review chat. Emits meta → delta* → done.
  * Falls back to a single done event when the API key is missing or streaming fails.
  */
 export async function* streamReviewQuestionWithLlm(
@@ -412,8 +360,8 @@ export async function* streamReviewQuestionWithLlm(
     return;
   }
 
-  const apiKey = deps.apiKey.trim();
-  if (!apiKey) {
+  const llm = llmFor(deps);
+  if (!llm.configured()) {
     const fallback = answerReviewQuestion(sessions, q, voiceSessionId);
     yield {
       type: 'done',
@@ -452,113 +400,21 @@ export async function* streamReviewQuestionWithLlm(
 
   yield { type: 'meta', voiceSessionId: session.voiceSessionId };
 
-  const model = deps.model?.trim() || DEFAULT_MODEL;
-  const fetchFn = deps.fetchFn ?? fetch;
-  const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
-
-  let response: Response;
-  try {
-    response = await fetchFn(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: buildReviewChatPrompt(session, q) }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 2048,
-        },
-      }),
-    });
-  } catch {
-    const fallback = answerReviewQuestion(sessions, q, voiceSessionId);
-    yield {
-      type: 'done',
-      reply: fallback.reply,
-      voiceSessionId: fallback.voiceSessionId,
-    };
-    return;
-  }
-
-  if (!response.ok || !response.body) {
-    const fallback = answerReviewQuestion(sessions, q, voiceSessionId);
-    yield {
-      type: 'done',
-      reply: fallback.reply,
-      voiceSessionId: fallback.voiceSessionId,
-    };
-    return;
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let accumulated = '';
   let blocked = false;
-
-  const takeFrames = (chunk: string, flush: boolean): string[] => {
-    buffer += chunk.replace(/\r\n|\r/g, '\n');
-    const frames: string[] = [];
-    for (;;) {
-      const split = buffer.indexOf('\n\n');
-      if (split === -1) break;
-      frames.push(buffer.slice(0, split));
-      buffer = buffer.slice(split + 2);
-    }
-    if (flush && buffer.trim()) {
-      frames.push(buffer);
-      buffer = '';
-    }
-    return frames;
-  };
-
-  const parseFrame = (frame: string): string => {
-    const payload = frame
-      .split('\n')
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(line.startsWith('data: ') ? 6 : 5))
-      .join('\n');
-    if (!payload.trim() || payload.trim() === '[DONE]') return '';
-    let parsed: GeminiResponse;
-    try {
-      parsed = JSON.parse(payload) as GeminiResponse;
-    } catch {
-      return '';
-    }
-    if (parsed.promptFeedback?.blockReason) {
-      blocked = true;
-      return '';
-    }
-    return (parsed.candidates?.[0]?.content?.parts ?? [])
-      .map((p) => p.text ?? '')
-      .join('');
-  };
-
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      const text = done
-        ? ''
-        : decoder.decode(value, { stream: true });
-      for (const frame of takeFrames(text, done)) {
-        const delta = parseFrame(frame);
-        if (!delta) continue;
-        accumulated += delta;
-        yield { type: 'delta', text: delta };
-      }
-      if (done) break;
+    for await (const delta of llm.stream({ prompt: buildReviewChatPrompt(session, q), temperature: 0.3, maxOutputTokens: 2048 })) {
+      accumulated += delta;
+      yield { type: 'delta', text: delta };
     }
-  } catch {
-    // Fall through to deterministic reply if stream breaks mid-way.
-  } finally {
-    reader.releaseLock();
+  } catch (err) {
+    // Blocked: nothing streamed counts. Anything else: keep what arrived before the break.
+    blocked = err instanceof LlmError && err.reason === 'blocked';
+    if (!accumulated && !blocked) {
+      const fallback = answerReviewQuestion(sessions, q, voiceSessionId);
+      yield { type: 'done', reply: fallback.reply, voiceSessionId: fallback.voiceSessionId };
+      return;
+    }
   }
 
   if (blocked || !accumulated.trim()) {

@@ -45,6 +45,8 @@ const VENDOR_ADAPTER_DIRS = [
   'apps/api/src/providers/elevenlabs',
   // Phone carriers (Exotel, Plivo) behind the PhoneProvider interface.
   'apps/api/src/telephony',
+  // The model vendor registry: naming vendors is its job.
+  'apps/api/src/llm/registry.ts',
   'apps/api/src/providers/gemini',
   // Own voice loop: the plan names which STT apps/voice listens with (deepgram | google).
   'apps/api/src/providers/own-loop',

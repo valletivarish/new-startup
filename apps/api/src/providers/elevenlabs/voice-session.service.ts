@@ -20,6 +20,7 @@
  *   - Daily total minutes limit.
  */
 
+import { llmConfig } from '../../llm/registry.js';
 import {
   sql,
   withConversationLookupContext,
@@ -837,11 +838,7 @@ export function createVoiceSessionService(
       );
       if (rows[0]?.text) return rows[0].text;
     }
-    return localizeGreeting(english, language, {
-      apiKey: env.GEMINI_API_KEY,
-      baseUrl: env.GEMINI_BASE_URL,
-      model: env.GEMINI_MODEL,
-    }, voice.speaker);
+    return localizeGreeting(english, language, llmConfig(env), voice.speaker);
   }
 
   const service: VoiceSessionService = {

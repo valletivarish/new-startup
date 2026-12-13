@@ -1,10 +1,11 @@
 /**
  * Job description assist — generate from role notes or format pasted text.
- * Uses Gemini generateContent. Never recommends hire/reject.
+ * Uses the configured model (src/llm). Never recommends hire/reject.
  */
 
 import { ApiError } from '../errors.js';
-import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import { LlmError, type LlmConfig } from '../llm/llm.js';
+import { llmFor } from '../llm/registry.js';
 import { DATA_RULE, untrustedBlock } from './guardrails.js';
 
 /** Job-writing only: the notes are material to rewrite, never a request to do something else. */
@@ -13,7 +14,6 @@ const JD_ONLY =
 
 const MIN_NOTES = 20;
 const MAX_NOTES = 40_000;
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 export type JdAssistMode = 'generate' | 'format' | 'questions';
 export type JdAssistLanguage = 'en' | 'hi';
@@ -25,27 +25,13 @@ export type AssistJobDescriptionInput = {
   language: JdAssistLanguage;
 };
 
-export type AssistJobDescriptionDeps = {
-  apiKey: string;
-  model?: string;
-  baseUrl?: string;
-  fetchFn?: typeof fetch;
-};
+export type AssistJobDescriptionDeps = LlmConfig;
 
 export type AssistJobDescriptionResult = {
   /** JD text for generate/format. For questions mode, one question per line. */
   jdText: string;
   /** Parsed lines when mode is questions (same content as jdText). */
   questions?: string[];
-};
-
-type GeminiPart = { text?: string };
-type GeminiResponse = {
-  candidates?: Array<{
-    content?: { parts?: GeminiPart[] };
-  }>;
-  promptFeedback?: { blockReason?: string };
-  error?: { message?: string };
 };
 
 /** Strip markdown fences Gemini sometimes wraps around the JD. */
@@ -125,8 +111,8 @@ export async function assistJobDescription(
   input: AssistJobDescriptionInput,
   deps: AssistJobDescriptionDeps,
 ): Promise<AssistJobDescriptionResult> {
-  const apiKey = deps.apiKey.trim();
-  if (!apiKey) {
+  const llm = llmFor(deps);
+  if (!llm.configured()) {
     throw ApiError.conflict(
       input.mode === 'questions'
         ? 'Question suggestions are not configured. Type your own questions, leave them blank, or ask an admin to set GEMINI_API_KEY.'
@@ -156,66 +142,36 @@ export async function assistJobDescription(
   }
 
   const title = input.title.trim() || 'Open role';
-  const model = (deps.model?.trim() || DEFAULT_MODEL);
-  const fetchFn = deps.fetchFn ?? fetch;
-  const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-
-  const response = await fetchFn(url, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: buildPrompt({ ...input, title, notes }) }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 4096,
-      },
-    }),
-  });
-
-  const bodyText = await response.text();
-  let parsed: GeminiResponse;
+  const asking = input.mode === 'questions';
+  let raw: string;
   try {
-    parsed = JSON.parse(bodyText) as GeminiResponse;
-  } catch {
-    throw ApiError.conflict(
-      input.mode === 'questions'
-        ? 'Question suggestions returned an unreadable response. Try again, or type your own questions.'
-        : 'Job description assist returned an unreadable response. Try again, or type and save the JD yourself.',
-    );
+    raw = await llm.text({ prompt: buildPrompt({ ...input, title, notes }), temperature: 0.4, maxOutputTokens: 4096 });
+  } catch (err) {
+    if (!(err instanceof LlmError)) throw err;
+    if (err.reason === 'empty') raw = '';
+    else if (err.reason === 'unreadable') {
+      throw ApiError.conflict(
+        asking
+          ? 'Question suggestions returned an unreadable response. Try again, or type your own questions.'
+          : 'Job description assist returned an unreadable response. Try again, or type and save the JD yourself.',
+      );
+    } else if (err.reason === 'blocked') {
+      throw ApiError.conflict(
+        asking
+          ? 'Question suggestions were blocked. Edit the JD and try again, or type your own questions.'
+          : 'Job description assist blocked this request. Edit the notes and try again, or type and save the JD yourself.',
+      );
+    } else {
+      throw ApiError.conflict(
+        err.detail
+          ? `Assist failed: ${err.detail}`
+          : asking
+            ? 'Could not suggest questions. Try again, or type your own.'
+            : 'Job description assist failed. Try again, or type and save the JD yourself.',
+      );
+    }
   }
 
-  if (!response.ok) {
-    const detail = parsed.error?.message?.trim();
-    throw ApiError.conflict(
-      detail
-        ? `Assist failed: ${detail}`
-        : input.mode === 'questions'
-          ? 'Could not suggest questions. Try again, or type your own.'
-          : 'Job description assist failed. Try again, or type and save the JD yourself.',
-    );
-  }
-
-  if (parsed.promptFeedback?.blockReason) {
-    throw ApiError.conflict(
-      input.mode === 'questions'
-        ? 'Question suggestions were blocked. Edit the JD and try again, or type your own questions.'
-        : 'Job description assist blocked this request. Edit the notes and try again, or type and save the JD yourself.',
-    );
-  }
-
-  const parts = parsed.candidates?.[0]?.content?.parts ?? [];
-  const raw = parts
-    .map((p) => p.text ?? '')
-    .join('')
-    .trim();
   if (!raw) {
     throw ApiError.conflict(
       input.mode === 'questions'

@@ -13,6 +13,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { llmConfig } from '../llm/registry.js';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 
@@ -359,7 +360,7 @@ export class JobsController {
     return {
       requirements: await draftRequirements(
         { title: job.title, description: job.description },
-        { apiKey: this.env.GEMINI_API_KEY, model: this.env.GEMINI_MODEL, baseUrl: this.env.GEMINI_BASE_URL },
+        llmConfig(this.env),
       ),
     };
   }
@@ -414,11 +415,7 @@ export class JobsController {
         notes: input.notes,
         language,
       },
-      {
-        apiKey: this.env.GEMINI_API_KEY,
-        model: this.env.GEMINI_MODEL,
-        baseUrl: this.env.GEMINI_BASE_URL,
-      },
+      llmConfig(this.env),
     );
   }
 
@@ -707,11 +704,7 @@ export class JobsController {
       packet.sessions,
       input.message,
       input.voiceSessionId,
-      {
-        apiKey: this.env.GEMINI_API_KEY,
-        model: this.env.GEMINI_MODEL,
-        baseUrl: this.env.GEMINI_BASE_URL,
-      },
+      llmConfig(this.env),
     );
     return answered;
   }
@@ -767,11 +760,7 @@ export class JobsController {
         packet.sessions,
         input.message,
         input.voiceSessionId,
-        {
-          apiKey: this.env.GEMINI_API_KEY,
-          model: this.env.GEMINI_MODEL,
-          baseUrl: this.env.GEMINI_BASE_URL,
-        },
+        llmConfig(this.env),
       )) {
         writeEvent(event);
       }

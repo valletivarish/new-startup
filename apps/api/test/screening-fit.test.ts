@@ -290,7 +290,7 @@ const ALL_MET = {
 function fitDeps(model: unknown) {
   return {
     database: db,
-    gemini: { apiKey: 'k', fetchFn: geminiReturning(model) },
+    llm: { apiKey: 'k', fetchFn: geminiReturning(model) },
     jobs: createJobsService(db),
     audit: createAuditService(db, { info() {}, error() {}, warn() {} } as never),
   };

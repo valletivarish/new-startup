@@ -13,7 +13,8 @@ import { decodeCursor, encodeCursor } from '../pagination.js';
 import { criteriaFromProvisionSnapshot } from '../providers/elevenlabs/provision-snapshot.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { screenJobPurpose } from './job-purpose.js';
-import { parseStoredFit, parseStoredRequirements, type CallFit, type GeminiDeps, type JobRequirements } from './requirements.js';
+import type { LlmConfig } from '../llm/llm.js';
+import { parseStoredFit, parseStoredRequirements, type CallFit, type JobRequirements } from './requirements.js';
 
 export interface Actor {
   readonly organizationId: string;
@@ -441,7 +442,7 @@ function assertScreeningLanguage(lang: string): ScreeningLanguage {
 /** What saving a job needs to check its purpose; without it (readers like the webhook emitter) nothing is checked. */
 export interface PurposeScreenDeps {
   readonly audit: AuditService;
-  readonly gemini: GeminiDeps;
+  readonly llm: LlmConfig;
 }
 
 export function createJobsService(

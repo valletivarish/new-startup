@@ -16,6 +16,7 @@
  * write runs under the session's own organization.
  */
 
+import { llmConfig } from '../../llm/registry.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -206,7 +207,7 @@ export function createOwnLoopService(
         .map((c) => ({ id: String(c['id'] ?? ''), label: String(c['label'] ?? '') }));
       const extracted = await extractScreeningResult(
         { questions, transcript, language: String(snap['screeningLanguage'] ?? 'en') },
-        { apiKey: env.GEMINI_API_KEY, baseUrl: env.GEMINI_BASE_URL, model: env.GEMINI_MODEL },
+        llmConfig(env),
       );
       const found = Boolean(extracted.summary) || Object.keys(extracted.answers).length > 0;
 

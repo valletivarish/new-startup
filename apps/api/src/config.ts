@@ -275,6 +275,8 @@ const EnvSchema = z.object({
    * Gemini Developer API key for Job JD assist (generate / format).
    * Optional — empty disables assist; HR can still type and save a JD.
    */
+  /** Which model vendor answers (see src/llm/registry.ts). */
+  LLM_PROVIDER: z.string().default('gemini'),
   GEMINI_API_KEY: z.string().default(''),
 
   /**
@@ -283,7 +285,7 @@ const EnvSchema = z.object({
    */
   GEMINI_BASE_URL: z.string().default(''),
 
-  /** Model id for JD assist generateContent calls. */
+  /** Model id for every model call (see src/llm). */
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
 }).superRefine((env, ctx) => {
   // Fail-closed toward production (audit finding): a production process with

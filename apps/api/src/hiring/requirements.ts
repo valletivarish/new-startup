@@ -4,8 +4,8 @@
  *   JobRequirements          what HR says the role needs; all optional.
  *   requirementList          the requirements as checkable lines, in recruiter words.
  *   requirementsPromptBlock  the same lines for the call prompt.
- *   draftRequirements        Gemini reads the JD and proposes requirements (HR reviews; never saved here).
- *   evaluateFit              Gemini checks a call against the requirements: met | not_met | unclear
+ *   draftRequirements        the model reads the JD and proposes requirements (HR reviews; never saved here).
+ *   evaluateFit              the model checks a call against the requirements: met | not_met | unclear
  *                            per line with the evidence. Never throws: falls back to all unclear.
  *   overallFit               the deterministic overall: meets_all | check | doesnt_meet.
  *
@@ -15,7 +15,8 @@
 import { z } from 'zod';
 
 import { ApiError } from '../errors.js';
-import { GEMINI_BASE } from '../providers/gemini/endpoint.js';
+import type { LlmConfig } from '../llm/llm.js';
+import { llmFor } from '../llm/registry.js';
 import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
 
 export const WORK_MODES = ['on_site', 'hybrid', 'remote'] as const;
@@ -108,35 +109,12 @@ export function requirementsPromptBlock(r: JobRequirements | null): string {
 }
 
 // ---------------------------------------------------------------------------
-// Gemini
+// Model
 
-export interface GeminiDeps {
-  apiKey: string;
-  baseUrl?: string;
-  model?: string;
-  fetchFn?: typeof fetch;
-}
-
-/** One JSON generateContent call; returns the parsed object or throws. */
-export async function geminiJson(prompt: string, schema: unknown, deps: GeminiDeps): Promise<Record<string, unknown>> {
-  const model = deps.model?.trim() || 'gemini-2.5-flash-lite';
-  const url = `${deps.baseUrl || GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-  const res = await (deps.fetchFn ?? fetch)(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': deps.apiKey },
-    // A hung model call must not hold the save: the timeout lands in each caller's catch.
-    signal: AbortSignal.timeout(4_000),
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 4096, responseMimeType: 'application/json', responseSchema: schema },
-    }),
-  });
-  if (!res.ok) throw new Error(`gemini ${res.status}`);
-  const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-  const parsed: unknown = JSON.parse(text);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-  return parsed as Record<string, unknown>;
+/** One JSON model call; returns the parsed object or throws. */
+export function modelJson(prompt: string, schema: unknown, deps: LlmConfig): Promise<Record<string, unknown>> {
+  // A hung model call must not hold the save: the timeout lands in each caller's catch.
+  return llmFor(deps).json({ prompt, schema, temperature: 0, maxOutputTokens: 4096, timeoutMs: 4_000 });
 }
 
 // ---------------------------------------------------------------------------
@@ -187,9 +165,9 @@ function coerceDraft(raw: Record<string, unknown>): JobRequirements {
 /** Proposes requirements from the job description. Never saves; HR reviews first. */
 export async function draftRequirements(
   input: { title: string; description: string },
-  deps: GeminiDeps,
+  deps: LlmConfig,
 ): Promise<JobRequirements> {
-  if (!deps.apiKey.trim()) {
+  if (!llmFor(deps).configured()) {
     throw ApiError.conflict('Fill from description is not configured. Fill the requirements in yourself, or ask an admin to set GEMINI_API_KEY.');
   }
   const description = input.description.trim();
@@ -211,7 +189,7 @@ export async function draftRequirements(
   ].join('\n');
   let raw: Record<string, unknown>;
   try {
-    raw = await geminiJson(prompt, DRAFT_SCHEMA, deps);
+    raw = await modelJson(prompt, DRAFT_SCHEMA, deps);
   } catch {
     throw ApiError.conflict('Could not read requirements from the description. Try again, or fill them in yourself.');
   }
@@ -346,7 +324,7 @@ const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0
 const secs = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
 
 /** Fit for one call; null when no requirements are set. Never throws (falls back to all unclear). */
-export async function evaluateFit(input: FitInput, deps: GeminiDeps): Promise<CallFit | null> {
+export async function evaluateFit(input: FitInput, deps: LlmConfig): Promise<CallFit | null> {
   const lines = requirementList(input.requirements);
   if (lines.length === 0) return null;
   const unclear = (l: RequirementLine): FitItem => ({ ...l, verdict: 'unclear', evidence: null, atSeconds: null });
@@ -354,10 +332,10 @@ export async function evaluateFit(input: FitInput, deps: GeminiDeps): Promise<Ca
     const items = lines.map(unclear);
     return { overall: overallFit(items, []), items, flags: [] };
   };
-  if (!deps.apiKey.trim() || !input.transcript.some((t) => t.role === 'user' && t.message.trim())) return fallback();
+  if (!llmFor(deps).configured() || !input.transcript.some((t) => t.role === 'user' && t.message.trim())) return fallback();
 
   try {
-    const raw = await geminiJson(fitPrompt(input, lines), FIT_SCHEMA, deps);
+    const raw = await modelJson(fitPrompt(input, lines), FIT_SCHEMA, deps);
     const byKey = new Map<string, Record<string, unknown>>();
     for (const it of Array.isArray(raw['items']) ? raw['items'] : []) {
       if (it && typeof it === 'object') byKey.set(str((it as Record<string, unknown>)['requirement']), it as Record<string, unknown>);

@@ -1,6 +1,6 @@
 import localFont from 'next/font/local';
 import Link from 'next/link';
-import { Check, Pause, Play } from 'lucide-react';
+import { Check, FileSpreadsheet, Globe, Pause, Play, Plug, UserPlus } from 'lucide-react';
 import { OpenChatButton } from '../site/chat';
 import { FAQ } from '../site/faq';
 import { HEADER_LINKS, SIGN_IN_HREF, SIGNUP_HREF, WORDMARK } from '../site/kit';
@@ -39,11 +39,23 @@ function HearSample() {
 }
 
 const SOURCES = [
-  { frag: 'candidates.csv', title: 'Spreadsheet or resumes', text: 'Upload a CSV or a folder of PDFs' },
-  { frag: '<script src="…/embed.js">', title: 'Your careers page', text: 'One line of code adds an Apply form' },
-  { frag: 'npm i @hrvoice/sdk', title: 'API', text: 'Libraries for TypeScript and Python' },
-  { frag: 'call.completed', title: 'Results to your systems', text: 'Answers sent to your own tools after each call' },
-  { frag: '@hrvoice/mcp', title: 'AI assistants (MCP)', text: 'Add jobs and read results from an AI assistant' },
+  { icon: UserPlus, title: 'Add people one by one', text: 'Type in a candidate’s name and phone number.' },
+  {
+    icon: FileSpreadsheet,
+    title: 'Upload a list or resumes',
+    text: 'Upload a spreadsheet of names and phone numbers, or a folder of resume PDFs.',
+  },
+  {
+    icon: Globe,
+    title: 'An Apply form on your website',
+    text: 'People who apply on your careers page go straight to HRVoice. Whoever runs your website adds it by pasting one line.',
+  },
+  {
+    icon: Plug,
+    title: 'Connect your other software',
+    text: 'Your developers can send candidates to HRVoice and get each call’s answers back in your own tools.',
+    link: { href: '/developers', label: 'For developers' },
+  },
 ] as const;
 
 const PEOPLE = [
@@ -209,16 +221,21 @@ export function Landing() {
                 Bring candidates in the way you already work
               </h2>
               <p className="lede" style={{ maxWidth: '50rem' }}>
-                Add people by hand, upload a spreadsheet or resumes, or connect your own systems.
+                Add candidates yourself, or let them come in from your website or the software you already use.
               </p>
               <ul className="cols5">
-                {SOURCES.map(({ frag, title, text }) => (
-                  <li key={title} data-pop>
-                    <code className="frag" aria-hidden>
-                      {frag}
-                    </code>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
+                {SOURCES.map((s) => (
+                  <li key={s.title} data-pop>
+                    <span className="frag" aria-hidden>
+                      <s.icon strokeWidth={1.5} />
+                    </span>
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                    {'link' in s ? (
+                      <Link className="more" href={s.link.href}>
+                        {s.link.label}
+                      </Link>
+                    ) : null}
                   </li>
                 ))}
               </ul>

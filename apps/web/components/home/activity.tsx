@@ -328,11 +328,11 @@ const STEPS = [
 
 function ActivityEmpty() {
   return (
-    <section aria-labelledby="dashboard-empty" className={cn(CARD, "mb-8")}>
+    <section aria-labelledby="dashboard-empty" className={cn(CARD, "mb-6 shadow-none")}>
       <div className="max-w-[34rem]">
         <h2
           id="dashboard-empty"
-          className="m-0 text-title font-semibold text-text"
+          className="m-0 text-title font-medium text-text"
         >
           Your dashboard fills in after the first calls
         </h2>

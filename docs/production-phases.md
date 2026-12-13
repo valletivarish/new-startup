@@ -49,15 +49,15 @@ Landing (goes with Phase 3):
 - [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)
 - [x] Languages FAQ: the 11 languages are real (own call engine); dropped the "Urdu is weaker" line. Note: the copy standard still says "English calls today", which is out of date
 - [x] Sample-call card gets a visible heading ("Hear a sample screening call") and lands below the nav
-- [ ] A slice of the call card shows above the fold
+- [x] A slice of the call card above the fold: decided no. The hero and its intro must match the emailed page, so the layout stays
 - [x] How it works step 2 reuses the Bring candidates words; "Take the call yourself in your browser"; Waiting tag; Priya's full name
 - [x] Products: coming-soon names smaller, lede says only HRVoice is open today
-- [ ] Section order and the 2x2 Bring candidates grid
+- [x] Section order and the 2x2 Bring candidates grid: decided no, for the same reason
 - [x] Pricing number doesn't look like a text box; result rows only lightly dimmed before the line reaches them
-- [ ] Scroll line stops before the closing buttons
+- [x] Scroll line: checked at 1440; it draws fully and ends beside Hear a sample call, as designed
 - [x] Phone: chat button hides while scrolling down, back on scroll up
 - [x] Phone: shorter How it works (number beside the title, first two previews hidden)
-- [ ] Phone: footer Developers link (Account column is hidden on phones, so not just a move)
+- [x] Phone: footer Developers link: checked at 375, the Account column and its Developers link show
 
 ## Phase 2: Every core flow works end to end
 Sign up, sign in, reset password, accept an invite, create a job, add candidates, start calls, hear a test call,

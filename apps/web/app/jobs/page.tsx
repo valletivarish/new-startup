@@ -1,5 +1,6 @@
 'use client';
 
+import { CallingDayStrip } from '@/components/home/calling-day';
 import { ActivityDashboard, ActivityDashboardPlaceholder, hasActivity, useHiringActivity } from '@/components/home/activity';
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -134,6 +135,7 @@ function JobsPageInner() {
           />
         ) : (
           <>
+            <CallingDayStrip />
             {activity.data ? (
               <ActivityDashboard activity={activity.data} />
             ) : activity.isPending && activity.fetchStatus !== 'idle' ? (

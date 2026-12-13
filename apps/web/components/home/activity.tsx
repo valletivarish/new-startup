@@ -341,13 +341,11 @@ function ActivityEmpty() {
           decision and where each job stands.
         </p>
       </div>
-      <ol className="m-0 mt-6 grid list-none gap-3 p-0 sm:grid-cols-3">
+      <ol className="m-0 mt-6 grid list-none gap-5 p-0 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
         {STEPS.map((step, i) => (
-          <li key={step.title} className="rounded-card-sm bg-subtle p-4">
-            <span className="grid size-6 place-items-center rounded-pill bg-accent-soft text-meta font-semibold text-accent">
-              {i + 1}
-            </span>
-            <p className="m-0 mt-3 text-label font-medium text-text">
+          <li key={step.title} className="sm:px-5 sm:first:pl-0 sm:last:pr-0">
+            <p className="m-0 text-label font-medium text-text">
+              <span className="mr-2 tabular-nums text-text-3">{i + 1}</span>
               {step.title}
             </p>
             <p className="m-0 mt-1 text-meta text-text-2">{step.body}</p>

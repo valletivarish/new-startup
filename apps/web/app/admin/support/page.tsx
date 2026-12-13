@@ -90,7 +90,7 @@ export default function SupportInboxPage() {
     return (
       <AppShell profile={me.data}>
         <PageMain>
-          <EmptyState title="Page not found" description="This page isn't available in your workspace." />
+          <EmptyState title="Page not found" description="This page isn’t available in your workspace." />
         </PageMain>
       </AppShell>
     );
@@ -116,7 +116,7 @@ export default function SupportInboxPage() {
           <section aria-label="Tickets" className={cn(CARD, 'min-h-0 overflow-hidden')}>
             {list.isError ? (
               <ErrorState
-                title="Couldn't load tickets"
+                title="Couldn’t load tickets"
                 cause={toUserMessage(list.error).detail}
                 onRetry={() => void list.refetch()}
                 retrying={list.isFetching}
@@ -147,7 +147,7 @@ export default function SupportInboxPage() {
               <EmptyState
                 icon={<Inbox aria-hidden />}
                 title="Pick a conversation"
-                description="It opens here, with the company's context beside it."
+                description="It opens here, with the company’s context beside it."
               />
             </div>
           )}
@@ -218,7 +218,7 @@ function Conversation({ id }: { id: string }) {
   if (ticket.isError) {
     return (
       <ErrorState
-        title="Couldn't load this conversation"
+        title="Couldn’t load this conversation"
         cause={toUserMessage(ticket.error).detail}
         onRetry={() => void ticket.refetch()}
         retrying={ticket.isFetching}

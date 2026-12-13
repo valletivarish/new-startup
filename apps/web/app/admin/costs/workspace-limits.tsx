@@ -38,7 +38,7 @@ export function WorkspaceLimitsCard({ month }: { month: string }) {
       </div>
       {orgs.isError ? (
         <ErrorState
-          title="Couldn't load workspaces"
+          title="Couldn’t load workspaces"
           cause={toUserMessage(orgs.error).detail}
           onRetry={() => void orgs.refetch()}
         />
@@ -77,7 +77,7 @@ function LimitsForm({ organizationId }: { organizationId: string }) {
   });
 
   if (held.isError) {
-    return <ErrorState title="Couldn't load limits" cause={toUserMessage(held.error).detail} onRetry={() => void held.refetch()} />;
+    return <ErrorState title="Couldn’t load limits" cause={toUserMessage(held.error).detail} onRetry={() => void held.refetch()} />;
   }
   if (!held.data) return <p className="m-0 text-body text-text-2">Loading limits…</p>;
 

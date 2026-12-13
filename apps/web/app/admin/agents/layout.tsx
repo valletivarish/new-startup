@@ -14,7 +14,7 @@ export default function AdminAgentsLayout({ children }: { children: ReactNode })
     return (
       <AppShell profile={me.data}>
         <PageMain>
-          <EmptyState title="Page not found" description="This page isn't available in your workspace." />
+          <EmptyState title="Page not found" description="This page isn’t available in your workspace." />
         </PageMain>
       </AppShell>
     );

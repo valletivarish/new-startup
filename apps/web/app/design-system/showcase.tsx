@@ -516,7 +516,7 @@ function OverlaysSection() {
         </Dialog>
       </Specimen>
 
-      <Specimen title="Sheet that can't close while its request is in flight">
+      <Specimen title="Sheet that can’t close while its request is in flight">
         <Sheet>
           <SheetTrigger asChild>
             <Button variant="secondary">Open candidate sheet</Button>
@@ -1100,7 +1100,7 @@ function LiveSection() {
     <Section
       id="live"
       title="Live calls"
-      note="End call and Call again confirm first; afterwards focus lands on the call's state. The timer runs only while a call is in progress. Each state change stamps and is read out politely, with the name. Calling again is not offered when it can't work."
+      note="End call and Call again confirm first; afterwards focus lands on the call’s state. The timer runs only while a call is in progress. Each state change stamps and is read out politely, with the name. Calling again is not offered when it can’t work."
     >
       <StripList>
         <LiveCallStrip

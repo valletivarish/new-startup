@@ -75,7 +75,7 @@ export default function CostsPage() {
     return (
       <AppShell profile={me.data}>
         <PageMain>
-          <EmptyState title="Page not found" description="This page isn't available in your workspace." />
+          <EmptyState title="Page not found" description="This page isn’t available in your workspace." />
         </PageMain>
       </AppShell>
     );
@@ -101,7 +101,7 @@ export default function CostsPage() {
 
         {summary.isError ? (
           <ErrorState
-            title="Couldn't load costs"
+            title="Couldn’t load costs"
             cause={toUserMessage(summary.error).detail}
             onRetry={() => void summary.refetch()}
             retrying={summary.isFetching}
@@ -217,7 +217,7 @@ function ServicesCard() {
         Rates in rupees, before GST. Changing a rate prices new calls only.
       </p>
       {services.isError ? (
-        <ErrorState title="Couldn't load services" cause={toUserMessage(services.error).detail} onRetry={() => void services.refetch()} />
+        <ErrorState title="Couldn’t load services" cause={toUserMessage(services.error).detail} onRetry={() => void services.refetch()} />
       ) : (
         <div className={TABLE_WRAP}>
           <table className="w-full border-collapse">
@@ -314,7 +314,7 @@ function CallsCard() {
       </h2>
       <p className="m-0 mt-1 text-body text-text-2">Latest 100 calls across every company, cost split by part.</p>
       {calls.isError ? (
-        <ErrorState title="Couldn't load calls" cause={toUserMessage(calls.error).detail} onRetry={() => void calls.refetch()} />
+        <ErrorState title="Couldn’t load calls" cause={toUserMessage(calls.error).detail} onRetry={() => void calls.refetch()} />
       ) : calls.isSuccess && list.length === 0 ? (
         <p className="m-0 mt-4 text-body text-text-2">No priced calls yet. Calls appear here when they end.</p>
       ) : (
@@ -371,7 +371,7 @@ function CallRow({ call }: { call: CostCall }) {
       <td className={`${TD} text-right`}>
         {call.connectedSeconds === null ? '—' : `${Math.floor(call.connectedSeconds / 60)}:${String(call.connectedSeconds % 60).padStart(2, '0')}`}
       </td>
-      <td className={`${TD} text-right`} title={call.telephonyBilled ? "Exotel's billed price" : 'Estimated'}>
+      <td className={`${TD} text-right`} title={call.telephonyBilled ? "Exotel’s billed price" : 'Estimated'}>
         {inr(call.telephonyCost)}
         {call.telephonyBilled ? null : <span className="text-text-3">*</span>}
       </td>

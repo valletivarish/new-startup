@@ -10,19 +10,29 @@ export interface SettingsContext {
 export interface SettingsSection {
   slug: string;
   label: string;
+  /** Menu group: the workspace's settings, or the person's own. */
+  group: 'workspace' | 'you';
   /** Needs a workspace (everything except Your account). */
   permission?: string;
   visible?: (ctx: SettingsContext) => boolean;
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { slug: 'company', label: 'Company' },
-  { slug: 'calling', label: 'Calling' },
-  { slug: 'team', label: 'Team', visible: (c) => c.can('users.read') || c.can('users.invite') || c.can('roles.read') },
-  { slug: 'sources', label: 'Connected systems', permission: 'integrations.read', visible: (c) => c.sourcesAvailable },
-  { slug: 'activity', label: 'Activity', permission: 'audit.read' },
-  { slug: 'account', label: 'Your account' },
-  { slug: 'advanced', label: 'Advanced', permission: 'integrations.read' },
+  { slug: 'company', label: 'General', group: 'workspace' },
+  { slug: 'team', label: 'Members', group: 'workspace', visible: (c) => c.can('users.read') || c.can('users.invite') },
+  { slug: 'roles', label: 'Access levels', group: 'workspace', permission: 'roles.read' },
+  { slug: 'calling', label: 'Calling', group: 'workspace' },
+  { slug: 'documents', label: 'Company documents', group: 'workspace', permission: 'knowledge.read' },
+  {
+    slug: 'sources',
+    label: 'Connected systems',
+    group: 'workspace',
+    permission: 'integrations.read',
+    visible: (c) => c.sourcesAvailable,
+  },
+  { slug: 'activity', label: 'Activity log', group: 'workspace', permission: 'audit.read' },
+  { slug: 'advanced', label: 'Developers', group: 'workspace', permission: 'integrations.read' },
+  { slug: 'account', label: 'Your account', group: 'you' },
 ];
 
 export function visibleSections(ctx: SettingsContext): SettingsSection[] {
@@ -40,7 +50,7 @@ export const settingsFallbackSlug = (ctx: SettingsContext): string => visibleSec
 export const LEGACY_SECTION: Record<string, string> = {
   workspace: 'company',
   team: 'team',
-  access: 'team',
+  access: 'roles',
   activity: 'activity',
   connected: 'sources',
   developers: 'advanced',

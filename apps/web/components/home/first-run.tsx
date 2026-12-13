@@ -32,24 +32,6 @@ interface Step {
   blocked?: string;
 }
 
-/** Progress as the voice bars: one bar per step, filled when it's done. The words carry it. */
-function StepBars({ done, total }: { done: number; total: number }) {
-  return (
-    <span aria-hidden className="flex items-end gap-1">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={cn(
-            'w-1.5 rounded-pill transition-colors duration-base forced-colors:bg-[CanvasText]',
-            i < done ? 'bg-primary' : 'bg-muted forced-colors:opacity-40',
-            i % 2 === 0 ? 'h-6' : 'h-4',
-          )}
-        />
-      ))}
-    </span>
-  );
-}
-
 /**
  * First run (spec 7.1, audit H4): the steps to a first call as one checklist, each ticked from
  * real data, with one navy pill on the step that comes next. Beside it, the agent says what it
@@ -109,8 +91,7 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
             </h2>
             <p className="mb-0 mt-1 text-text-2">Each step ticks itself off once it’s done.</p>
           </div>
-          <p className="m-0 flex items-center gap-3 text-label font-medium tabular-nums text-text-2">
-            <StepBars done={doneCount} total={steps.length} />
+          <p className="m-0 text-label font-medium tabular-nums text-text-2">
             {doneCount} of {steps.length} done
           </p>
         </div>

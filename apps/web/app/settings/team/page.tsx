@@ -3,7 +3,6 @@
 import { Suspense, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { TeamSettings } from '@/components/TeamSettings';
-import { AccessLevels } from '@/components/settings/access-levels';
 import { useSettings } from '../use-settings';
 
 export default function TeamSettingsPage() {
@@ -16,7 +15,7 @@ export default function TeamSettingsPage() {
 }
 
 function TeamBody() {
-  const { profile, can, workspaceName } = useSettings();
+  const { profile, workspaceName } = useSettings();
   const params = useSearchParams();
   // History API, not the router: the flag clears at once and Next keeps useSearchParams in step.
   const clearInvite = useCallback(() => {
@@ -26,16 +25,11 @@ function TeamBody() {
   }, []);
   if (!profile) return null;
   return (
-    <div className="space-y-10">
-      {can('users.read') || can('users.invite') ? (
-        <TeamSettings
-          profile={profile}
-          workspaceName={workspaceName}
-          inviteRequested={params.get('invite') === '1'}
-          onInviteHandled={clearInvite}
-        />
-      ) : null}
-      {can('roles.read') ? <AccessLevels /> : null}
-    </div>
+    <TeamSettings
+      profile={profile}
+      workspaceName={workspaceName}
+      inviteRequested={params.get('invite') === '1'}
+      onInviteHandled={clearInvite}
+    />
   );
 }

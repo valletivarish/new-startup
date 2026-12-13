@@ -1,0 +1,64 @@
+# HRVoice: road to production
+
+This is the running record of how we get from where the product is now to a launch-ready nexstopp.com.
+The founder asked on 13 Dec 2026 for a production-ready website, built in phases. Claude decides each phase,
+reviews it before moving on, and keeps this file current.
+
+Each phase ends with the same review: tests pass, every changed screen is checked on desktop and on a phone,
+the copy follows `.claude/skills/website-copy/SKILL.md`, and the work is committed to main.
+
+## Phase 1: Signed-in app that's clear and uncluttered (in progress)
+- [x] First-visit tour
+- [x] App colours match the site (violet)
+- [x] Jobs page: no faded example, one calling-hours line, plain stats
+- [x] Reports: plain empty state
+- [x] Job People tab: no dead text or empty columns
+- [x] Settings: grouped side menu, one job per page (Members and Roles split, Company documents on their own page)
+- [x] No-jobs page: a single Create job button
+- [x] People page: only filters that have people, a shorter subtitle
+- [x] Top bar: doesn't repeat the page name
+- [ ] Fix the valid findings from the four review agents (visual, UX/copy, landing, accessibility)
+
+### Review findings to fix (from the 13 Dec review agents)
+App visuals:
+- [ ] Job Set up: one left edge per card (drop the step circles), one Save footer for every card, Female/Male toggle at its own width, no repeated Draft/status chips
+- [ ] Card titles one size everywhere (17px inside cards, 20px only for sections outside cards)
+- [ ] Job header doesn't jump between Set up, People and Review
+- [ ] Sidebar: only the selected page is raised; workspace switcher and invite card go flat
+- [ ] Settings: Save footer only when something changed; shorter auto-advance label, no On/Off word; one heading on Company documents
+- [ ] Empty states: right icon per page, one container rule
+- [ ] Top bar controls in one style; no 0 count pills; Next step links quiet until hover
+- [ ] Phone Settings row: open tab scrolls into view without cutting the first tab
+Landing (goes with Phase 3):
+- [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)
+- [ ] Languages FAQ says only what's true today
+- [ ] Sample-call card gets a visible heading; a slice of it shows above the fold
+- [ ] How it works step 2 reuses the Bring candidates words; "Take the call yourself in your browser"
+- [ ] Section order and the 2x2 Bring candidates grid; Products: coming-soon names smaller
+- [ ] Pricing number doesn't look like a text box; result rows not dimmed; scroll line stops before the closing buttons
+- [ ] Phone: chat button hides while scrolling down; shorter How it works; footer Developers link in the right group
+
+## Phase 2: Every core flow works end to end
+Sign up, sign in, reset password, accept an invite, create a job, add candidates, start calls, hear a test call,
+review answers, decide, and export. Run the e2e suite (`apps/web/e2e`) against the local stack, fix what breaks,
+and add a check for any flow that has none. Every error and empty state gets plain words and a way forward.
+
+## Phase 3: The public site
+Home, developers, privacy and terms are read for accuracy against what the product really does (no invented
+features, customers or numbers). Add SEO basics: titles, descriptions, social cards, sitemap, robots. Check
+performance (Lighthouse on phone) and accessibility on every public page.
+
+## Phase 4: Production hardening
+Security review of the API (auth, workspace isolation, rate limits, uploads), error monitoring and alerts,
+database backups and a restore test, the transactional emails, and a production smoke test after deploy.
+
+## Phase 5: Launch (needs the founder)
+Only the founder can do these. Claude prepares each one and says exactly what's needed:
+- the calling number pool with the provider (account and KYC)
+- a higher Gemini rate limit on Vertex (now 10 requests a minute)
+- the legal company details for the privacy policy and terms
+- the go-ahead to push and deploy
+
+## Decisions log
+- 13 Dec 2026: Settings follows the pattern people know from Slack, Linear and GitHub: a side menu split into
+  Workspace and You, one job per page.

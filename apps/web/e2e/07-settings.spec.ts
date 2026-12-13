@@ -24,7 +24,7 @@ test('Company: rename the workspace and the sidebar follows', async ({ page }) =
 });
 
 test('Company: add a company document as text, search it, remove it', async ({ page }) => {
-  await page.goto('/settings/company');
+  await page.goto('/settings/documents');
   await page.getByRole('radio', { name: 'Paste text' }).check();
   await page.getByRole('textbox', { name: 'Name' }).last().fill('Night shift policy');
   await page.getByRole('textbox', { name: 'Text' }).fill('Night shift allowance: workers on the night shift between 10 pm and 6 am get 15 percent extra pay and a free cab home.');
@@ -45,7 +45,7 @@ test('Company: add a company document as text, search it, remove it', async ({ p
 });
 
 test('Company: a document set can be made and removed', async ({ page }) => {
-  await page.goto('/settings/company');
+  await page.goto('/settings/documents');
   await page.getByText('Document sets').first().click();
   const name = page.getByRole('textbox', { name: 'Set name' });
   if (!(await name.isVisible())) await page.getByRole('group').filter({ hasText: 'Document sets' }).locator('summary').click();
@@ -90,7 +90,7 @@ async function invite(page: Page, email: string, level: string): Promise<string>
 
 test('Team: an access level opens and says what it can do', async ({ page }) => {
   test.fail(true, 'FINDINGS #5: every access level says "What this level includes isn’t available here yet." because GET /roles returns no permissions list');
-  await page.goto('/settings/team');
+  await page.goto('/settings/roles');
   await page.getByRole('list', { name: /^Access levels/ }).getByRole('button', { name: 'Recruiter' }).click();
   const sheet = page.getByRole('dialog', { name: 'Recruiter' });
   await expect(sheet.getByRole('heading', { name: 'Recruiter' })).toBeVisible();

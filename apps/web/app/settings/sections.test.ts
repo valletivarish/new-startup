@@ -12,7 +12,7 @@ const slugs = (c: SettingsContext) => visibleSections(c).map((s) => s.slug);
 describe('settings sections', () => {
   it('keeps the agreed order', () => {
     expect(SETTINGS_SECTIONS.map((s) => s.slug)).toEqual([
-      'company', 'calling', 'team', 'sources', 'activity', 'account', 'advanced',
+      'company', 'team', 'roles', 'calling', 'documents', 'sources', 'activity', 'advanced', 'account',
     ]);
   });
 
@@ -34,9 +34,16 @@ describe('settings sections', () => {
     expect(slugs(ctx(['users.read', 'audit.read', 'integrations.read'], { hasOrg: false }))).toEqual(['account']);
   });
 
-  it('shows Team to anyone who can read levels, invite or see people', () => {
-    expect(slugs(ctx(['roles.read']))).toContain('team');
+  it('shows Members to anyone who can invite or see people, and Access levels with roles.read', () => {
+    expect(slugs(ctx(['roles.read']))).not.toContain('team');
+    expect(slugs(ctx(['roles.read']))).toContain('roles');
     expect(slugs(ctx(['users.read']))).toContain('team');
+    expect(slugs(ctx(['users.read']))).not.toContain('roles');
+  });
+
+  it('shows Company documents only with knowledge.read', () => {
+    expect(slugs(ctx([]))).not.toContain('documents');
+    expect(slugs(ctx(['knowledge.read']))).toContain('documents');
   });
 
   it('sends someone without a workspace to Your account, everyone else to the first part they have', () => {
@@ -46,7 +53,7 @@ describe('settings sections', () => {
 
   it('maps the old ?section= values', () => {
     expect(LEGACY_SECTION).toEqual({
-      workspace: 'company', team: 'team', access: 'team', activity: 'activity',
+      workspace: 'company', team: 'team', access: 'roles', activity: 'activity',
       connected: 'sources', developers: 'advanced', account: 'account',
     });
   });

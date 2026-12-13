@@ -27,6 +27,11 @@ import { useOnline } from '@/lib/use-online';
 import { visibleSections } from './sections';
 import { useSettings } from './use-settings';
 
+const GROUPS = [
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'you', label: 'You' },
+] as const;
+
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const { me, profile, hasOrg, can } = useSettings();
   const pathname = usePathname();
@@ -107,7 +112,6 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <PageHeader
           title="Settings"
           accent="for your workspace"
-          description="Your workspace, the people in it and your own account."
         />
         {profile && !hasOrg ? (
           <Alert
@@ -126,28 +130,54 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
           </Alert>
         ) : null}
         {profile ? (
-          <nav ref={tabsRef} aria-label="Settings sections" className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2')}>
-            {sections.map((s) => (
-              <Link
-                key={s.slug}
-                href={`/settings/${s.slug}`}
-                className={TAB_TRIGGER}
-                data-state={s.slug === current ? 'active' : 'inactive'}
-                aria-current={s.slug === current ? 'page' : undefined}
-              >
-                {s.label}
-              </Link>
-            ))}
-          </nav>
-        ) : me.isError ? null : (
-          // The row's height and rule, so the page doesn't drop when the tabs arrive.
-          <div aria-hidden className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2 h-11 items-center gap-6 px-3')}>
-            {[16, 14, 12, 20].map((w) => (
-              <span key={w} className="h-3 rounded-pill bg-muted motion-safe:animate-pulse" style={{ width: `${w * 0.25}rem` }} />
-            ))}
+          <div className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-10">
+            {/* Wide screens: a side menu in two groups, the pattern most work apps use for settings. */}
+            <nav aria-label="Settings sections" className="sticky top-6 hidden space-y-6 md:block">
+              {GROUPS.map((g) => {
+                const items = sections.filter((s) => s.group === g.id);
+                if (!items.length) return null;
+                return (
+                  <div key={g.id}>
+                    <p className="mb-2 px-3 text-caption font-medium text-text-3">{g.label}</p>
+                    <ul className="space-y-0.5">
+                      {items.map((s) => (
+                        <li key={s.slug}>
+                          <Link
+                            href={`/settings/${s.slug}`}
+                            aria-current={s.slug === current ? 'page' : undefined}
+                            className={cn(
+                              'flex min-h-9 items-center rounded-input px-3 text-label text-text-2 no-underline transition-colors hover:bg-muted hover:text-text',
+                              s.slug === current && 'bg-muted font-medium text-text',
+                            )}
+                          >
+                            {s.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </nav>
+            {/* Phones: one row that scrolls sideways. */}
+            <nav ref={tabsRef} aria-label="Settings sections" className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2 md:hidden')}>
+              {sections.map((s) => (
+                <Link
+                  key={s.slug}
+                  href={`/settings/${s.slug}`}
+                  className={TAB_TRIGGER}
+                  data-state={s.slug === current ? 'active' : 'inactive'}
+                  aria-current={s.slug === current ? 'page' : undefined}
+                >
+                  {s.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="min-w-0 pt-6 md:pt-0">{body}</div>
           </div>
+        ) : (
+          <div className="pt-6">{body}</div>
         )}
-        <div className="pt-6">{body}</div>
       </PageMain>
     </AppShell>
   );

@@ -23,7 +23,7 @@ import { OfflineBanner } from '@/components/ui/offline-banner';
 import { openCommandMenu, searchTitle } from '@/components/layout/CommandMenu';
 import { UserMenu } from '@/components/layout/app-shell/account';
 import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile';
-import { buildNav, isActive, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
+import { buildNav, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
 import { HelpButton } from '@/components/support/help-panel';
 import { ProductTour } from '@/components/tour/product-tour';
@@ -166,8 +166,8 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
   if (profile && !profile.activeOrganization && !pathname.startsWith('/settings/account')) {
     return <NoWorkspace profile={profile} />;
   }
-  const section = nav.main.find((item) => isActive(pathname, item.href))?.label;
-  const heading = title ?? section;
+  // Top-level pages already name themselves in their h1, so the bar doesn't repeat it.
+  const heading = title;
 
   return (
     // Fixed: the canvas scrolls, never the document.
@@ -200,9 +200,9 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
               <div className="min-w-0 flex-1">
                 {breadcrumb?.length ? (
                   <Breadcrumb items={breadcrumb} />
-                ) : (
+                ) : heading ? (
                   <p className="m-0 truncate text-title font-medium text-text">{heading}</p>
-                )}
+                ) : null}
               </div>
               {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
               <button

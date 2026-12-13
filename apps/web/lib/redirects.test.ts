@@ -9,7 +9,7 @@ describe('staticRedirects', () => {
       '/dashboard': '/jobs?moved=dashboard',
       '/candidates': '/people?moved=candidates',
       '/analytics': '/reports?moved=analytics',
-      '/knowledge': '/settings/company?moved=knowledge',
+      '/knowledge': '/settings/documents?moved=knowledge',
       '/tools': '/jobs?moved=tools',
       '/status': '/',
       // Agents are platform-admin only: /agents, /agents/new and /agents/<id> all move.

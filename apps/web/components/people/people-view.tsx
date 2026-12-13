@@ -127,7 +127,7 @@ export function PeopleView() {
         <PageHeader
           title="People"
           accent="across your jobs"
-          description="Everyone on your open jobs and where they stand. Open someone to call them, read what they said, or decide."
+          description="Everyone on your open jobs. Open someone to call them, read what they said, or decide."
           actions={
             // In an empty workspace the empty state holds the one main action instead.
             canRead && addHref && openJobs.length > 0 && !(people.data?.people.length === 0 && !query) ? (
@@ -317,7 +317,10 @@ function People({
     );
   }
 
-  const filterOptions = FILTERS.map((option) => ({ ...option, count: counts[option.value] }));
+  // A filter with nobody in it is noise: show All, the one picked, and the ones with people.
+  const filterOptions = FILTERS.map((option) => ({ ...option, count: counts[option.value] })).filter(
+    (option) => option.value === 'all' || option.value === filter || option.count > 0,
+  );
   // Why the list is empty, so the way out fits: the search found nobody, the job has nobody on
   // it, or the state filter leaves nobody.
   const why = byJob.length > 0 ? 'filters' : query ? 'search' : oneJob ? 'job' : 'filters';

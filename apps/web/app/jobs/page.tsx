@@ -168,7 +168,8 @@ function JobsPageInner() {
           title={labels.workItem.many}
           accent="you’re hiring for"
           description="Add a job and the people for it. HRVoice phones them, and you decide who moves forward."
-          actions={createButton}
+          // With no jobs yet, the setup steps or the empty state carry the one Create button.
+          actions={jobs.data?.jobs.length === 0 ? undefined : createButton}
         />
         {body}
         {canCreate ? <CreateJobDialog open={creating} onOpenChange={setCreating} /> : null}

@@ -42,7 +42,7 @@ export function staticRedirects(): Redirect[] {
     },
     { source: '/calls', destination: to('/people', 'calls'), permanent: false },
     { source: '/analytics', destination: to('/reports', 'analytics'), permanent: false },
-    { source: '/knowledge', destination: to('/settings/company', 'knowledge'), permanent: false },
+    { source: '/knowledge', destination: to('/settings/documents', 'knowledge'), permanent: false },
     { source: '/tools', destination: to('/jobs', 'tools'), permanent: false },
     // Agents are platform-admin only now; anyone else lands on a normal "not found".
     { source: '/agents/:path*', destination: '/admin/agents/:path*', permanent: false },

@@ -354,7 +354,7 @@ export function Sidebar({
             // While the sidebar itself changes width the panel just follows it.
             'transition-[width,box-shadow,border-radius] group-data-[moving]/side:transition-[box-shadow,border-radius] group-data-[moving=pinned]/side:w-[15.5rem] motion-reduce:transition-none',
             peek === 'open' && rail
-              ? 'w-[15.5rem] rounded-r-card shadow-float duration-[420ms] ease-[var(--ease-spring)]'
+              ? 'w-[15.5rem] rounded-r-card border-r border-border shadow-[12px_0_32px_-12px_rgb(24_24_27/0.22)] duration-[420ms] ease-[var(--ease-spring)]'
               : 'duration-[240ms] ease-[var(--ease-out)]',
           )}
         >

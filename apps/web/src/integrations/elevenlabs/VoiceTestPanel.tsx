@@ -27,13 +27,13 @@ import {
   endVoiceSession,
   type VoiceSession,
 } from '../../../lib/api';
-import { Agent } from '@/components/brand/agent';
 import type { AgentState } from '@/components/brand/agent-draw';
 import { answerItems } from '@/components/candidates/answers';
 import { AnswersList } from '@/components/shared/answers-list';
 import { ListeningBar } from '@/components/shared/listening-bar';
 import { Transcript, toTranscriptTurns } from '@/components/shared/transcript';
 import { Button } from '@/components/ui/button';
+import { IconTile } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { Alert } from '@/components/ui/notice';
 import { StatusTag } from '@/components/ui/state-tag';
@@ -333,14 +333,16 @@ function VoiceTestPanelInner({
     // Intentionally only on unmount
   }, []);
 
-  const frame = (body: ReactNode, face: AgentState, tag: ReturnType<typeof stateTag> = null) => (
+  const frame = (body: ReactNode, _face: AgentState, tag: ReturnType<typeof stateTag> = null) => (
     <section
       ref={panel}
       aria-labelledby={headingId}
       className="rounded-card border border-border bg-canvas p-5 text-text sm:p-6"
     >
       <div className="flex items-start gap-3">
-        <Agent size={48} state={face} colour="ink" onLight />
+        <IconTile className="max-sm:hidden">
+          <Mic />
+        </IconTile>
         <div className="min-w-0 flex-1 pt-0.5">
           <Heading id={headingId} className="m-0 text-title font-semibold text-text">
             {heading}

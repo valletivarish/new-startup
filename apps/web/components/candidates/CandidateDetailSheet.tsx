@@ -332,7 +332,10 @@ export function CandidateDetailSheet({
               ) : null}
 
               {can('calls.initiate') ? (
-                <section className="flex gap-4 rounded-card border border-border bg-canvas p-5">
+                // Before the calling number is connected the free test call is the one that works, so it comes first.
+                <section
+                  className={`flex gap-4 rounded-card border border-border bg-canvas p-5${!outboundPhone && canScreen && job.agentId ? ' order-last' : ''}`}
+                >
                   <IconTile className="max-sm:hidden">
                     <PhoneOutgoing />
                   </IconTile>

@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { callCardText, callVoiceLine, cleanQuestions, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { callCardText, callVoiceLine, cleanQuestions, jobReadiness, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
 import { lineOf } from '@/features/readiness/model';
 import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
 import { requirementsDirty, toForm, type RequirementsForm } from '@/components/jobs/requirements';
@@ -1034,7 +1034,7 @@ function ReadyPanel({
       label: 'Requirements',
       done: r.requirements > 0,
       optional: true,
-      detail: r.requirements > 0 ? `${r.requirements} set` : 'Add requirements to sort candidates',
+      detail: r.requirements > 0 ? `${r.requirements} set` : 'Optional. HRVoice marks who meets them',
     },
     {
       anchor: 'calling-number',
@@ -1048,19 +1048,8 @@ function ReadyPanel({
         unknown: 'Not checked',
       }[r.line],
     },
-    {
-      anchor: 'job-status',
-      label: 'Active',
-      done: r.status === 'open',
-      detail:
-        r.status === 'open'
-          ? (jobStatusLabel(r) ?? 'Active')
-          : r.status === 'closed'
-            ? 'Closed'
-            : 'Still a draft',
-    },
   ];
-  const required = steps.filter((s) => !s.optional);
+  const left = steps.filter((s) => !s.optional && !s.done).length;
   const others = (['open', 'draft', 'closed'] as const).filter((s) => s !== r.status);
 
   return (
@@ -1073,7 +1062,7 @@ function ReadyPanel({
           Before you call
         </h2>
         <p className="m-0 text-label tabular-nums text-text-2">
-          {required.filter((s) => s.done).length} of {required.length} done
+          {left === 0 ? 'Ready for phone calls' : `${left} ${left === 1 ? 'step' : 'steps'} left`}
         </p>
       </div>
       <ul role="list" className="m-0 mt-3 list-none p-0">
@@ -1118,7 +1107,12 @@ function ReadyPanel({
       </div>
 
       <div id="job-status" className="mt-4 scroll-mt-6 border-t border-border pt-4">
-        <h3 className="m-0 text-label font-medium text-text">Job status</h3>
+        <h3 className="m-0 text-label font-medium text-text">
+          Job status: <span className="font-normal text-text-2">{{ open: 'Active', draft: 'Draft', closed: 'Closed' }[r.status]}</span>
+        </h3>
+        <p className="mb-0 mt-1 text-meta text-text-2">
+          Calls work whatever the status. Closing the job stops new applicants from your careers page.
+        </p>
         {canEdit ? (
           <div className="mt-3 flex flex-wrap gap-2">
             {others.map((s) => (

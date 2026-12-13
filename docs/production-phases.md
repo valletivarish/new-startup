@@ -38,7 +38,7 @@ App UX and copy:
 - [x] Person panel: when calls are test-only, the test call comes before the disabled phone card; the leftover glass face on the test-call card is now a plain icon
 - [ ] "Before you call" box: say what's left and what Make active does (check the careers form first)
 - [ ] Careers-page form gets its own Set up section; CSV import gets an example file and "Preview rows"
-- [ ] One definition of a completed call everywhere (Developers says 20 seconds, FAQ and terms don't)
+- [x] One definition of a completed call everywhere, matching the billing code (answered, spoke, 20 seconds or more)
 - [x] Look into the ~24 "422" responses seen while loading the sample job's tabs (not reproduced on a fresh sign-up: no 4xx at all)
 Landing (goes with Phase 3):
 - [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)

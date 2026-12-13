@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Play } from 'lucide-react';
+import { AudioLines, Play } from 'lucide-react';
 import { cn } from '../ui/cn';
-import { Agent } from '../brand/agent';
 import type { AgentState } from '../brand/agent-draw';
 import { formatDuration } from '../../lib/format';
 import { HIRING_USE_CASE } from '../../lib/use-case-definitions';
@@ -333,7 +332,7 @@ export function TranscriptCard({
   subtitle,
   badge,
   footer,
-  agentState = 'idle',
+  agentState: _agentState,
   className,
   transcriptClassName,
   variant = 'canvas',
@@ -354,7 +353,7 @@ export function TranscriptCard({
           glass && '[text-shadow:0_1px_2px_var(--scrim)]',
         )}
       >
-        <Agent size={40} state={agentState} colour="pearl" />
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-border bg-subtle text-text-2"><AudioLines strokeWidth={1.5} className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="m-0 truncate text-base font-semibold tracking-tight">{title}</p>
           {subtitle ? (

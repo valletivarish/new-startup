@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { Inbox } from 'lucide-react';
-import { Agent } from '../brand/agent';
+import { Inbox, PhoneCall } from 'lucide-react';
 import type { AgentState } from '../brand/agent-draw';
 import { cn } from './cn';
 
@@ -55,7 +54,7 @@ export function EmptyState({
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <div className={cn('flex flex-col items-center px-6 py-12 text-center', className)}>
-      {agent ? <Agent size={56} state={agent} colour="pearl" /> : <IconTile>{icon ?? <Inbox />}</IconTile>}
+      <IconTile>{icon ?? (agent ? <PhoneCall /> : <Inbox />)}</IconTile>
       <Heading className="mb-0 mt-4 text-md font-semibold text-text">{title}</Heading>
       {description ? <p className="mb-0 mt-1 max-w-[48ch] text-text-2">{description}</p> : null}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}

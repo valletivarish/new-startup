@@ -12,7 +12,6 @@ import { toPublicId } from '@/lib/public-id';
 import { meQueryKey } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
 import { organizationsQueryKey } from '@/components/layout/app-shell/account';
-import { Agent } from '@/components/brand/agent';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { ErrorState } from '@/components/ui/error-state';
@@ -203,7 +202,6 @@ function AgentNote({ contact, job }: { contact: string; job: string }) {
   return (
     <aside aria-labelledby="home-agent-note" className="rounded-card border border-border bg-subtle p-5 sm:p-6">
       <div className="flex items-center gap-3">
-        <Agent size={56} state="idle" colour="pearl" hoverable />
         <h2 id="home-agent-note" className="m-0 text-title font-semibold text-text">
           Then HRVoice makes the calls
         </h2>

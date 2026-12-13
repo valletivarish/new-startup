@@ -28,7 +28,6 @@ import {
 import { toPublicId } from '@/lib/public-id';
 import { getStateMeta } from '@/lib/status-labels';
 import { useUseCase } from '@/lib/use-cases';
-import { Agent } from '@/components/brand/agent';
 import { answerItems } from '@/components/candidates/answers';
 import { FitChip } from '@/components/candidates/fit-chips';
 import { answerCoverage } from '@/components/shared/answers-list';
@@ -251,10 +250,6 @@ function ReviewCard({ queue, canSeePeople }: { queue: HomeQueue; canSeePeople: b
         id="home-review"
         title="Ready for review"
         count={queue.total}
-        // The agent reports how its calls went: done once answers are waiting.
-        lead={
-          <Agent size={40} state={queue.total > 0 ? 'done' : 'idle'} colour="pearl" hoverable className="-my-1 shrink-0" />
-        }
         action={
           first ? (
             <Button asChild size="sm" className="max-sm:hidden">

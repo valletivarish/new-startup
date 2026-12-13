@@ -1,4 +1,4 @@
-import { Agent } from '../brand/agent';
+import { AudioLines } from 'lucide-react';
 import type { AgentState } from '../brand/agent-draw';
 
 /**
@@ -16,5 +16,10 @@ export function HiringVoiceFace({
   /** Width and height in px. */
   size?: number;
 }) {
-  return <Agent size={size} state={state} colour="pearl" />;
+  void state;
+  return (
+    <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-[10px] border border-border bg-subtle text-text-2">
+      <AudioLines strokeWidth={1.5} className="size-1/2" />
+    </span>
+  );
 }

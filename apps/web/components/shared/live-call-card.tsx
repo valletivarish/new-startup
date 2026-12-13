@@ -1,12 +1,11 @@
 'use client';
+import { AudioLines } from 'lucide-react';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '../ui/button';
 import { cn } from '../ui/cn';
 import { ConfirmDialog } from '../ui/confirm';
 import { StatusTag } from '../ui/state-tag';
-import { Agent } from '../brand/agent';
-import { agentStateFor } from './agent-state';
 import { formatDuration, formatPhoneMasked } from '../../lib/format';
 import { callStateKey } from '../../lib/status-labels';
 
@@ -126,8 +125,7 @@ export function LiveCallCard({
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          {/* The agent acts the call out (ringing, listening, done, missed); the tag says it in words. */}
-          <Agent size={40} state={agentStateFor(shown)} colour="pearl" />
+          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-border bg-subtle text-text-2"><AudioLines strokeWidth={1.5} className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="m-0 truncate text-label font-semibold">{name}</p>
             {workLabel ? <p className="m-0 truncate text-meta text-text-3">{workLabel}</p> : null}

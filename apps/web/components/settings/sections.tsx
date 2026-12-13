@@ -19,7 +19,6 @@ import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { meQueryKey } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
-import { Agent } from '@/components/brand/agent';
 import { organizationsQueryKey } from '@/components/layout/app-shell/account';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
@@ -398,7 +397,6 @@ export function CallingNumber({ canTest }: { canTest: boolean }) {
           };
     body = (
       <div className="flex items-start gap-4">
-        <Agent size={44} state="idle" colour="pearl" />
         <div className="min-w-0 space-y-2">
           {state.badge}
           <p className="m-0 text-text-2">{state.text}</p>

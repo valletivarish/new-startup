@@ -257,7 +257,7 @@ const MCP_TOOLS: [string, string][] = [
   ['get_call', 'A call’s status, and its result once it ends.'],
   ['get_results', 'The latest answers and summary, with the transcript on request.'],
   ['list_candidates', 'One page of a job’s candidates.'],
-  ['get_usage', 'Calls placed and completed screens for a month.'],
+  ['get_usage', 'Calls placed and completed calls for a month.'],
 ];
 
 const EMBED_SNIPPET = `<script src="${SITE.replace(/\/$/, '')}/embed.js" data-key="hrv_pub_..." async></script>

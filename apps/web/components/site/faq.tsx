@@ -28,7 +28,7 @@ export const FAQ = [
   {
     question: 'What does it cost?',
     answer:
-      '₹20 per completed call, plus 18% GST. A call is completed when the candidate answered and talked with HRVoice. Calls that don’t connect (no answer, busy, voicemail, unreachable number) cost nothing, and test calls in your browser are free. There is no fee per user, no lock-in and no monthly minimum. Calls run about 4 to 6 minutes, and the price is per call, not per minute.',
+      '₹20 per completed call, plus 18% GST. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Calls that don’t connect (no answer, busy, voicemail, unreachable number) cost nothing, and test calls in your browser are free. There is no fee per user, no lock-in and no monthly minimum. Calls run about 4 to 6 minutes, and the price is per call, not per minute.',
   },
   {
     question: 'What does the candidate need to do?',

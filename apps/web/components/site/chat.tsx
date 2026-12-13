@@ -165,7 +165,7 @@ const ENTRIES: readonly Entry[] = [
       'free',
     ],
     answer:
-      '₹20 per completed call, plus 18% GST. A call is completed when the candidate answered and talked with HRVoice. Calls that don’t connect cost nothing, and test calls in your browser are free. No fee per user, no lock-in and no monthly minimum. For example, 100 completed calls is ₹2,000 plus GST.',
+      '₹20 per completed call, plus 18% GST. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Calls that don’t connect cost nothing, and test calls in your browser are free. No fee per user, no lock-in and no monthly minimum. For example, 100 completed calls is ₹2,000 plus GST.',
     link: { href: SIGNUP_HREF, label: 'Create account' },
   },
   {

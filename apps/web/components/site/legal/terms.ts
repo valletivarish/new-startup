@@ -62,7 +62,7 @@ export const TERMS: LegalDoc = {
       id: 'price',
       title: 'Price, billing and tax',
       blocks: [
-        'The price is ₹20 per completed call, plus 18% GST. A call is completed when the candidate answered and talked with HRVoice. Calls that don’t connect are free, and so are test calls you make in your browser. There is no fee per user, no monthly minimum and no lock-in.',
+        'The price is ₹20 per completed call, plus 18% GST. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Calls that don’t connect are free, and so are test calls you make in your browser. There is no fee per user, no monthly minimum and no lock-in.',
         `We invoice each month, after the calls are made, for the completed calls in that month. ${founder('confirm billing cycle and payment terms: invoice month, due days, accepted payment methods, interest on late payment')}.`,
         'Prices exclude taxes. If the law requires us to charge tax, we add it. If we change the price, we will tell you in advance, and the new price applies only to calls made after the change.',
       ],

@@ -16,4 +16,4 @@ export interface LegalDoc {
 export const founder = (what: string) => `[[FOUNDER: ${what}]]`;
 export const PLACEHOLDER = /\[\[FOUNDER:/;
 
-export const LAST_UPDATED = '22 October 2026';
+export const LAST_UPDATED = '13 December 2026';

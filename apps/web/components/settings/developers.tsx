@@ -794,7 +794,7 @@ function Usage() {
   return (
     <SettingsCard
       title="Usage"
-      description="Calls placed through the dashboard and the API. A screen is completed when the candidate spoke and the call lasted at least 20 seconds. Test calls never count."
+      description="Calls placed through the dashboard and the API. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Test calls never count."
     >
       <Field label="Month">
         <Select value={month} onChange={(event) => setMonth(event.target.value)}>
@@ -808,7 +808,7 @@ function Usage() {
       {usage.data ? (
         <dl className="m-0 grid grid-cols-2 gap-4" aria-live="polite">
           <Stat label="Calls placed" value={usage.data.callsPlaced} />
-          <Stat label="Completed screens" value={usage.data.completedScreens} />
+          <Stat label="Completed calls" value={usage.data.completedScreens} />
         </dl>
       ) : (
         <LoadState query={usage} what="usage" />

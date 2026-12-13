@@ -117,7 +117,7 @@ test('Usage: pick a month and it reads zero (test calls never count)', async ({ 
   const usage = page.getByRole('region', { name: 'Usage' });
   await expect(usage.getByText('Calls placed')).toBeVisible();
   await usage.getByRole('combobox', { name: 'Month' }).selectOption({ index: 1 });
-  await expect(usage.getByText('Completed screens')).toBeVisible();
+  await expect(usage.getByText('Completed calls')).toBeVisible();
   await expect(usage.getByText('0').first()).toBeVisible();
 });
 

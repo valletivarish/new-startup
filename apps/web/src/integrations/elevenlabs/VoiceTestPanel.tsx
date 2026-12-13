@@ -387,7 +387,7 @@ function VoiceTestPanelInner({
             {isHiringScreen
               ? `HRVoice asks you this job’s questions, the way it would ask ${who}. Allow the microphone when your browser asks.`
               : 'Talk to HRVoice the way a candidate would. Allow the microphone when your browser asks.'}{' '}
-            Test calls use paid call minutes.
+            Test calls in your browser are free.
           </p>
           <div>
             <Button ref={start} type="button" onClick={() => setState('confirming')}>
@@ -458,7 +458,7 @@ function VoiceTestPanelInner({
           if (!open) setState('idle');
         }}
         title="Start a test call?"
-        body="It runs here in your browser and uses paid call minutes. Allow the microphone when your browser asks."
+        body="It plays here in your browser and is free. Allow the microphone when your browser asks."
         confirmLabel="Start test call"
         tone="real-world"
         onCloseAutoFocus={(event) => {

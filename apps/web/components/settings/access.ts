@@ -31,10 +31,10 @@ const BUILT_IN: Record<string, { name: string; blurb: (l: Labels) => string }> =
   agent_manager: {
     // Display only: the stored key stays agent_manager.
     name: 'Call setup manager',
-    blurb: () => 'Sets up, tests and publishes the call, and reads its calls to tune it.',
+    blurb: () => 'Changes the questions, voice and language of calls, and makes test calls.',
   },
-  administrator: { name: 'Administrator', blurb: () => 'Everything except billing and deleting the workspace.' },
-  owner: { name: 'Owner', blurb: () => 'Everything, including billing and deleting the workspace.' },
+  administrator: { name: 'Administrator', blurb: () => 'Everything except deleting the workspace.' },
+  owner: { name: 'Owner', blurb: () => 'Everything, including deleting the workspace.' },
 };
 const BUILT_IN_ORDER = Object.keys(BUILT_IN);
 

@@ -630,7 +630,7 @@ function JobSetup({ publicId }: { publicId: string }) {
               id="questions"
               step={canEdit ? 2 : undefined}
               title="Must-ask questions"
-              description="Asked on every call. Leave the list empty and calls use the questions set in the call settings."
+              description="Asked on every call. If you add none, HRVoice asks its standard screening questions."
               badge={
                 canEdit && questionsDirty ? (
                   <UnsavedBadge />

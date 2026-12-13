@@ -46,7 +46,7 @@ test('requirements: fill in the sheet, save, reload keeps it', async ({ page }) 
   const req = page.getByRole('region', { name: 'Requirements' });
   await req.getByRole('textbox', { name: 'From' }).fill('4');
   await req.getByRole('textbox', { name: 'Up to' }).fill('6');
-  await req.getByRole('textbox', { name: 'Longest notice period, days' }).fill('30');
+  await req.getByRole('textbox', { name: 'Longest notice period you can wait (days)' }).fill('30');
   await req.getByRole('combobox', { name: 'Work mode' }).selectOption({ label: 'On-site' });
   await req.getByRole('textbox', { name: 'City' }).fill('Pune');
   await req.getByRole('button', { name: 'Add a must-have' }).click();

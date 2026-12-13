@@ -58,7 +58,7 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
     },
     {
       title: `Add ${contacts}`,
-      detail: 'Add people one by one, import a CSV or upload resumes.',
+      detail: 'Add people one by one, from a spreadsheet or from resumes.',
       icon: <UsersRound />,
       done: snapshot.candidates === null ? null : snapshot.candidates > 0,
       action: `Add ${contacts}`,

@@ -131,7 +131,7 @@ export function RequirementsEditor({
     <div className="grid gap-5">
       <fieldset className="m-0 grid gap-3 border-0 p-0">
         <legend className="mb-1.5 p-0 text-label font-medium text-text">
-          Salary budget, lakh a year
+          Salary budget (₹ lakh a year)
         </legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[8rem_8rem_auto] sm:items-end">
           <Field
@@ -167,7 +167,7 @@ export function RequirementsEditor({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field
-          label="Longest notice period, days"
+          label="Longest notice period you can wait (days)"
           hint="0 means joins immediately."
           error={errors.maxNotice}
           announce={false}
@@ -283,7 +283,7 @@ export function RequirementsEditor({
 
       <div className="border-t border-border pt-5">
         <Field
-          label="Reply within, working days"
+          label="Tell candidates you’ll reply within (working days)"
           hint="Each call closes by saying the team will get back within this time."
           error={errors.replyWithin}
           announce={false}

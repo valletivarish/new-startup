@@ -354,7 +354,7 @@ function Report({
             description={
               noneLoaded
                 ? `Only the latest ${SESSION_LIST_LIMIT} calls load here, and they all came after ${month}.`
-                : 'Calls HRVoice makes, on the phone or as a test in your browser, show up here by day.'
+                : 'Calls on your own jobs show up here by day, test calls included. The sample job isn’t counted.'
             }
             className="py-10"
           />

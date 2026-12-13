@@ -75,10 +75,10 @@ export function ApiPanel({ open, onOpenChange, jobTitle }: PanelProps) {
     <GoTo
       open={open}
       onOpenChange={onOpenChange}
-      title="Send from your own system"
-      body={`Your developers can add people to ${jobTitle} with an API key. Make a key and read the steps in Settings.`}
+      title="Connect your other software"
+      body={`Your IT team can send candidates to ${jobTitle} automatically with an API key. They make the key and find the steps in Settings, under Developers.`}
       href="/settings/advanced"
-      action="Open Settings"
+      action="Open Developers settings"
     />
   );
 }

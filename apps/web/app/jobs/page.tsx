@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { BriefcaseBusiness, Lock, Plus } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { GettingStarted } from '@/components/home/first-run';
+import { useTelephony } from '@/features/telephony/use-telephony';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -83,6 +84,9 @@ function JobsPageInner() {
   const loading = useHeldLoading(mePending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
 
   // Drawn at once, disabled while permissions load, so the header doesn't change when they arrive.
+  // No job of their own yet (none at all, or only the sample): the setup steps carry the one Create button.
+  const onlySample = Boolean(jobs.data && jobs.data.jobs.every((j) => j.isSample));
+  const telephony = useTelephony({ enabled: can('calls.initiate') });
   const createButton = canCreate || mePending ? (
     <Button type="button" data-tour="create-job" disabled={!canCreate} onClick={() => setCreating(true)}>
       <Plus aria-hidden strokeWidth={1.5} />
@@ -123,6 +127,15 @@ function JobsPageInner() {
             This list is from the last time it loaded.
           </Alert>
         ) : null}
+        {onlySample && home.data && jobs.data.jobs.length > 0 ? (
+          // A new workspace has only the sample job: the setup steps still lead, without counting the sample.
+          <div className="mb-8">
+            <GettingStarted
+              snapshot={{ ...home.data, jobs: 0, openJobs: 0, firstJobId: null, candidates: 0 }}
+              can={can}
+            />
+          </div>
+        ) : null}
         {jobs.data.jobs.length === 0 && home.data ? (
           <GettingStarted snapshot={home.data} can={can} />
         ) : jobs.data.jobs.length === 0 ? (
@@ -135,7 +148,8 @@ function JobsPageInner() {
           />
         ) : (
           <>
-            <CallingDayStrip />
+            {/* Calling hours only matter once phone calls can go out; browser test calls work any time. */}
+            {telephony.data?.outboundPhone ? <CallingDayStrip /> : null}
             <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
             {activity.data && !hasActivity(activity.data) ? null : home.data ? (
               <NeedsYou snapshot={home.data} can={can} />
@@ -169,7 +183,7 @@ function JobsPageInner() {
           accent="you’re hiring for"
           description="Add a job and the people for it. HRVoice phones them, and you decide who moves forward."
           // With no jobs yet, the setup steps or the empty state carry the one Create button.
-          actions={jobs.data?.jobs.length === 0 ? undefined : createButton}
+          actions={onlySample ? undefined : createButton}
         />
         {body}
         {canCreate ? <CreateJobDialog open={creating} onOpenChange={setCreating} /> : null}

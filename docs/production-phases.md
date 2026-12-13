@@ -21,14 +21,25 @@ the copy follows `.claude/skills/website-copy/SKILL.md`, and the work is committ
 
 ### Review findings to fix (from the 13 Dec review agents)
 App visuals:
-- [ ] Job Set up: one left edge per card (drop the step circles), one Save footer for every card, Female/Male toggle at its own width, no repeated Draft/status chips
-- [ ] Card titles one size everywhere (17px inside cards, 20px only for sections outside cards)
-- [ ] Job header doesn't jump between Set up, People and Review
-- [ ] Sidebar: only the selected page is raised; workspace switcher and invite card go flat
-- [ ] Settings: Save footer only when something changed; shorter auto-advance label, no On/Off word; one heading on Company documents
-- [ ] Empty states: right icon per page, one container rule
-- [ ] Top bar controls in one style; no 0 count pills; Next step links quiet until hover
-- [ ] Phone Settings row: open tab scrolls into view without cutting the first tab
+- [x] Job Set up: one left edge per card (drop the step circles), one Save footer for every card, Female/Male toggle at its own width, no repeated Draft/status chips
+- [x] Card titles one size everywhere (17px inside cards, 20px only for sections outside cards)
+- [x] Job header doesn't jump between Set up, People and Review
+- [x] Sidebar: only the selected page is raised; workspace switcher and invite card go flat
+- [x] Settings: Save footer only when something changed; shorter auto-advance label, no On/Off word; one heading on Company documents
+- [x] Empty states: right icon per page, one container rule
+- [x] Top bar controls in one style; no 0 count pills; Next step links quiet until hover
+- [x] Phone Settings row: open tab scrolls into view without cutting the first tab
+App UX and copy:
+- [x] Test-call panel says test calls are free (it said "paid call minutes", against pricing and terms)
+- [x] New sign-ups see the setup checklist even with the sample job; one Create button
+- [x] Calling-hours strip only once a calling number is connected
+- [x] Activity log, access levels, Add people menu, questions fallback, Reports note and requirement labels in plain words
+- [ ] Tour: end on hearing a test call; consider fewer steps
+- [ ] Person panel: when calls are test-only, the test call comes before the disabled phone card
+- [ ] "Before you call" box: say what's left and what Make active does (check the careers form first)
+- [ ] Careers-page form gets its own Set up section; CSV import gets an example file and "Preview rows"
+- [ ] One definition of a completed call everywhere (Developers says 20 seconds, FAQ and terms don't)
+- [ ] Look into the ~24 "422" responses seen while loading the sample job's tabs
 Landing (goes with Phase 3):
 - [ ] Calling number / KYC copy matches the shared-number decision (how-it-works, FAQ)
 - [ ] Languages FAQ says only what's true today
@@ -59,6 +70,13 @@ Only the founder can do these. Claude prepares each one and says exactly what's 
 - the legal company details for the privacy policy and terms
 - the go-ahead to push and deploy
 
+## Open product gap
+The 13 Dec decision is a shared HRVoice number pool with no customer KYC (memory: calling-identity). The app and
+site still describe a per-company calling number with KYC (landing How it works and FAQ, Settings > Calling,
+the setup checklist, sign-up text). The copy changes only once the pool is built, so the site never promises
+something that doesn't work yet. Building the pool belongs in Phase 4; buying the numbers is a Phase 5 item.
+
 ## Decisions log
+- 13 Dec 2026: Browser test calls are free (pricing, FAQ and terms agree); the test-call panel was wrong.
 - 13 Dec 2026: Settings follows the pattern people know from Slack, Linear and GitHub: a side menu split into
   Workspace and You, one job per page.

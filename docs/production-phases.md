@@ -90,3 +90,25 @@ something that doesn't work yet. Building the pool belongs in Phase 4; buying th
 - 13 Dec 2026: Browser test calls are free (pricing, FAQ and terms agree); the test-call panel was wrong.
 - 13 Dec 2026: Settings follows the pattern people know from Slack, Linear and GitHub: a side menu split into
   Workspace and You, one job per page.
+
+## Competition: CallKaro AI (callkaro.ai), checked 14 Dec 2026
+General voice-AI agents for sales, support and booking (callkaro.com itself is a parked domain). Their own claims:
+100+ businesses, 16 logos (Spinny, Payoneer, Stanza Living), 6M+ calls a month, ~600 ms replies, 20+ languages, own
+models. ₹4.5 per connected minute, sales-led onboarding. Nothing about hiring anywhere on their site or docs, but
+their agents are configurable enough to add it quickly.
+
+They're ahead on: a live demo on the homepage, integrations (HubSpot, LeadSquared, WhatsApp, Cal.com, Slack),
+call handling (voicemail, "call me later" callbacks, retries, transfer), campaign controls, voice choice, named customers.
+We're ahead on: hiring built in (questions per job, verdict against requirements, resume/spreadsheet/careers intake),
+self-serve sign-up with free test calls, one simple price. Neither of us says anything about DPDP.
+
+Plan, in order (decided 14 Dec):
+- [x] Go live: updated landing on nexstopp.com, server running again on main
+- [ ] Live demo on the homepage: a visitor plays the candidate in the browser, on a sample job (M)
+- [ ] Retries for unanswered calls and "call me later" callbacks, voicemail handled (M): raises completed calls
+- [ ] Data and privacy page: where data is stored, how long, recording consent, DPDP (S)
+- [ ] Scenario templates for real jobs (e.g. delivery rider, telecaller, nurse, sales executive) and more natural
+      voices: more voices, voice preview, speaking style (M)
+- [ ] Results to Google Sheets and a webhook; WhatsApp follow-up after the call (M–L)
+- [ ] Design-partner programme: free calls for a named logo and a quote, no invented customers (S, founder)
+- [ ] Calling numbers bought for the shared pool (founder, Phase 5): needed before any paying customer

@@ -38,6 +38,16 @@ Every manifest is checked against a strict schema before it can be saved, so a t
 - Phone-natural rules in the script: short varied acknowledgements, numbers said the Indian way,
   follow the candidate's Hinglish, stop when interrupted.
 
+**1b. Answer incoming calls (3–4 days)**: today HRVoice only dials out; a candidate who rings back, or a call to a
+company's own number, reaches nothing.
+- An incoming-call branch on the Exotel and Plivo answer webhooks.
+- Match the caller's number to a candidate with a pending or missed call; run that job's screening as if we dialled.
+  Unknown callers hear a short message (or the job's careers-form flow).
+- Shared number: the latest call we made to that person decides the workspace. A company's own number: they forward
+  it to a number assigned to them, so every call on it belongs to them.
+- Check first with a real forward on Jio, Airtel and Vi: some carriers drop the original caller ID on forwarded calls.
+- Same engine, script and results; it is also the base for the support and reception products (all inbound).
+
 **2. One manifest format, HRVoice moved into it (3 days, no visible change)**
 - A shared zod schema in `packages/` for product manifests.
 - `products/hrvoice.json` holds what is spread across code today: words, stages, intake sources, voices.

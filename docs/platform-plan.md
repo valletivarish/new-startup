@@ -48,6 +48,14 @@ company's own number, reaches nothing.
 - Check first with a real forward on Jio, Airtel and Vi: some carriers drop the original caller ID on forwarded calls.
 - Same engine, script and results; it is also the base for the support and reception products (all inbound).
 
+**1c. Customers with their own phone setup (with 1b)**: they keep their number and provider.
+- Forwarding (any setup): all calls, or busy / no answer / after hours, forwarded to a number we assign them.
+- Their phone menu (Exotel, Knowlarity, MyOperator, Ozonetel…): one option transfers to that number.
+- Exotel customers: our Voicebot stream block goes straight into their own flow (we already speak this format).
+- Office phone systems / other providers over SIP: later, when a larger customer needs it.
+- Settings → Incoming calls: their number, forwarding steps per carrier, a test call. Handing back to a person
+  uses the agent's existing transfer numbers.
+
 **2. One manifest format, HRVoice moved into it (3 days, no visible change)**
 - A shared zod schema in `packages/` for product manifests.
 - `products/hrvoice.json` holds what is spread across code today: words, stages, intake sources, voices.

@@ -32,7 +32,9 @@ off-limits topics, billing rules, workspace isolation, rate limits, who can see 
 Every manifest is checked against a strict schema before it can be saved, so a typo fails loudly.
 
 ## Phases
-**1. Voices and natural calls (2 days)**: product-agnostic, useful at once.
+**1. Voices and natural calls (2 days)**: product-agnostic, useful at once. **Done 14 Dec (c6af3d4)**: job Set up and
+Settings → Calling show 8 voices with 24 preview clips (voice × style); migration 0045. Before launch: raise the
+expressive-voice quota (10 requests/min today; calls fall back to the plain voice when it is hit).
 - A voice catalog: 8 Google voices (4 female, 4 male) instead of 2, each with a short preview clip.
 - A speaking style per agent (warm, professional, upbeat) passed to the voice and to the script.
 - Phone-natural rules in the script: short varied acknowledgements, numbers said the Indian way,

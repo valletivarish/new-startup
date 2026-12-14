@@ -61,8 +61,10 @@ export const jobs = pgTable(
     screeningLanguage: text('screening_language').notNull().default('en'),
     /** Voice engine arm for this job's calls (migration 0031). */
     voiceEngine: text('voice_engine').notNull().default('own_loop_google_voice'),
-    /** Google Chirp 3 HD voice: kore (female) | iapetus (male) (migration 0033). Null = the workspace default (0043). */
+    /** One of the 8 Google Chirp 3 HD voices (migrations 0033, 0045). Null = the workspace default (0043). */
     voicePersona: text('voice_persona'),
+    /** warm | professional | upbeat (0045). Null = warm. */
+    voiceStyle: text('voice_style'),
     /** Google voice model: chirp3_hd | gemini_flash (migration 0033). */
     // Gemini quota is 10 req/min on the trial; raise it before launch or switch the default to chirp3_hd.
     ttsModel: text('tts_model').notNull().default('gemini_flash'),
@@ -89,7 +91,11 @@ export const jobs = pgTable(
       'jobs_screening_language_check',
       sql`${t.screeningLanguage} in ('en', 'hi', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'ml', 'pa')`,
     ),
-    check('jobs_voice_persona_check', sql`${t.voicePersona} in ('kore', 'iapetus')`),
+    check(
+      'jobs_voice_persona_check',
+      sql`${t.voicePersona} in ('kore', 'sulafat', 'aoede', 'despina', 'iapetus', 'achird', 'umbriel', 'sadaltager')`,
+    ),
+    check('jobs_voice_style_check', sql`${t.voiceStyle} in ('warm', 'professional', 'upbeat')`),
     check('jobs_tts_model_check', sql`${t.ttsModel} in ('chirp3_hd', 'gemini_flash')`),
     index('jobs_org_status_idx').on(t.organizationId, t.status),
     index('jobs_org_created_idx').on(t.organizationId, t.createdAt),

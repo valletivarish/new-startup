@@ -10,7 +10,8 @@
 
 import { loginPathForReturn } from './auth-redirect';
 import { ApiClientError, NotAvailableError, type ApiFailure } from './errors';
-import type { TtsModel, VoiceEngine, VoicePersona } from '@/app/admin/costs-api';
+import type { TtsModel, VoiceEngine } from '@/app/admin/costs-api';
+import { VOICE_IDS, voiceLabel, type VoicePersona, type VoiceStyle } from './voices';
 
 /** Call languages (India launch set, docs/voice-selection.md). */
 export const SCREENING_LANGUAGE_LABEL = {
@@ -28,8 +29,8 @@ export const SCREENING_LANGUAGE_LABEL = {
 } as const;
 export type ScreeningLanguage = keyof typeof SCREENING_LANGUAGE_LABEL;
 
-/** The two approved call voices (docs/voice-selection.md), in the words HR uses. */
-export const VOICE_LABEL: Record<VoicePersona, string> = { kore: 'Female', iapetus: 'Male' };
+/** The call voices (lib/voices.ts), named as HR sees them: "Kore (female)". */
+export const VOICE_LABEL = Object.fromEntries(VOICE_IDS.map((v) => [v, voiceLabel(v)])) as Record<VoicePersona, string>;
 export const isScreeningLanguage = (v: unknown): v is ScreeningLanguage =>
   typeof v === 'string' && v in SCREENING_LANGUAGE_LABEL;
 
@@ -750,6 +751,8 @@ export interface Job {
   hasJdDocs: boolean;
   voiceEngine?: VoiceEngine;
   voicePersona?: VoicePersona;
+  /** warm | professional | upbeat. */
+  voiceStyle?: VoiceStyle;
   ttsModel?: TtsModel;
   /** What HR says the role needs; null when none are set. */
   requirements?: JobRequirements | null;
@@ -944,6 +947,7 @@ export const createJob = (input: {
   mustAskQuestions?: string[];
   screeningLanguage?: ScreeningLanguage;
   voicePersona?: VoicePersona;
+  voiceStyle?: VoiceStyle;
 }) =>
   call<{ id: string }>('/backend/jobs', {
     method: 'POST',
@@ -960,6 +964,7 @@ export const updateJob = (
     screeningLanguage?: ScreeningLanguage;
     /** null = follow the workspace's default voice. */
     voicePersona?: VoicePersona | null;
+    voiceStyle?: VoiceStyle | null;
   },
 ) =>
   call(`/backend/jobs/${id}`, {

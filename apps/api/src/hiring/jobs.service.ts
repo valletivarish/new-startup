@@ -6,7 +6,7 @@ import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
 import { deleteSampleJob } from './sample-job.js';
 import type { RecordingStore } from '../providers/own-loop/recordings.js';
-import { resolveVoice } from './voice.js';
+import { resolveVoice, resolveVoiceStyle, type VoicePersona, type VoiceStyle } from './voice.js';
 import type { WorkspaceEngine } from './workspace-engine.js';
 import { computeFitPercent } from './fit-percent.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
@@ -29,8 +29,7 @@ export interface ScreeningQuestion {
 /** India launch languages (docs/voice-selection.md); the call locale is `<code>-IN`. */
 export const SCREENING_LANGUAGES = ['en', 'hi', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'ml', 'pa'] as const;
 export type ScreeningLanguage = (typeof SCREENING_LANGUAGES)[number];
-export const VOICE_PERSONAS = ['kore', 'iapetus'] as const;
-export type VoicePersona = (typeof VOICE_PERSONAS)[number];
+export { VOICE_PERSONAS, VOICE_STYLES, type VoicePersona, type VoiceStyle } from './voice.js';
 export const TTS_MODELS = ['chirp3_hd', 'gemini_flash'] as const;
 export type TtsModel = (typeof TTS_MODELS)[number];
 
@@ -44,8 +43,10 @@ export interface JobRow {
   readonly screeningLanguage: ScreeningLanguage;
   /** Which voice engine runs this job's calls (set by the platform admin). */
   readonly voiceEngine: string;
-  /** Google voice persona (kore | iapetus) and model (chirp3_hd | gemini_flash). */
+  /** Google voice persona (one of the 8 in voice.ts) and model (chirp3_hd | gemini_flash). */
   readonly voicePersona: string;
+  /** warm | professional | upbeat. */
+  readonly voiceStyle: VoiceStyle;
   readonly ttsModel: string;
   /** The demo job a new workspace starts with: left out of Reports, usage and webhooks. */
   readonly isSample: boolean;
@@ -137,6 +138,7 @@ export interface JobsService {
       screeningLanguage?: ScreeningLanguage;
       /** The voice for this job; left out, the job follows the workspace's default voice. */
       voicePersona?: VoicePersona;
+      voiceStyle?: VoiceStyle;
       /** Marks the job as created by a test API key. */
       isTest?: boolean;
     },
@@ -153,6 +155,8 @@ export interface JobsService {
       screeningLanguage?: ScreeningLanguage;
       /** null = follow the workspace's default voice again. */
       voicePersona?: VoicePersona | null;
+      /** null = back to warm. */
+      voiceStyle?: VoiceStyle | null;
     },
   ): Promise<void>;
   attachKnowledge(actor: Actor, jobId: string, sourceId: string): Promise<void>;
@@ -252,6 +256,7 @@ type JobRecord = {
   screening_language: string;
   voice_engine?: string | null;
   voice_persona?: string | null;
+  voice_style?: string | null;
   org_default_voice?: string | null;
   tts_model?: string | null;
   is_sample?: boolean | null;
@@ -396,6 +401,7 @@ function toJob(r: JobRecord): JobRow {
     screeningLanguage: lang,
     voiceEngine: r.voice_engine ?? DEFAULT_VOICE_ENGINE,
     voicePersona: resolveVoice(r.voice_persona, r.org_default_voice),
+    voiceStyle: resolveVoiceStyle(r.voice_style),
     ttsModel: r.tts_model ?? 'gemini_flash',
     isSample: r.is_sample === true,
     purposeCheck: r.purpose_check === 'ok' || r.purpose_check === 'flagged' ? r.purpose_check : null,
@@ -537,7 +543,7 @@ export function createJobsService(
   ): Promise<JobRecord> {
     const rows = await tx.execute<JobRecord>(sql`
       select id, title, description, status, agent_id,
-             screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
+             screening_questions, screening_language, voice_engine, voice_persona, voice_style, tts_model, is_sample, purpose_check,
              requirements, created_at::text, updated_at::text,
              (select o.default_voice_id from organizations o where o.id = jobs.organization_id) as org_default_voice,
              exists (
@@ -611,7 +617,7 @@ export function createJobsService(
         async (tx) =>
           tx.execute<JobRecord>(sql`
             select id, title, description, status, agent_id,
-                   screening_questions, screening_language, voice_engine, voice_persona, tts_model, is_sample, purpose_check,
+                   screening_questions, screening_language, voice_engine, voice_persona, voice_style, tts_model, is_sample, purpose_check,
                    requirements, created_at::text, updated_at::text,
                    (select o.default_voice_id from organizations o where o.id = jobs.organization_id) as org_default_voice,
                    exists (
@@ -677,13 +683,14 @@ export function createJobsService(
           const rows = await tx.execute<{ id: string }>(sql`
             insert into jobs
               (organization_id, title, description, agent_id,
-               screening_questions, screening_language, voice_persona, created_by_user_id, is_test)
+               screening_questions, screening_language, voice_persona, voice_style, created_by_user_id, is_test)
             values (${actor.organizationId}, ${input.title},
                     ${input.description ?? ''},
                     ${agentId},
                     ${JSON.stringify(questions)}::jsonb,
                     ${language},
                     ${input.voicePersona ?? null},
+                    ${input.voiceStyle ?? null},
                     ${actor.userId}, ${input.isTest ?? false})
             returning id
           `);
@@ -741,6 +748,10 @@ export function createJobsService(
               voice_persona = case
                 when ${input.voicePersona !== undefined} then ${input.voicePersona ?? null}
                 else voice_persona
+              end,
+              voice_style = case
+                when ${input.voiceStyle !== undefined} then ${input.voiceStyle ?? null}
+                else voice_style
               end,
               updated_at = now()
             where id = ${jobId} and organization_id = ${actor.organizationId}

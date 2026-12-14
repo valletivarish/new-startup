@@ -60,13 +60,12 @@ import type { CostService } from '../../costs/costs.service.js';
 import type { Telephony } from '../../telephony/index.js';
 import type { VoiceEngine } from '../../costs/pricing.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
-import { resolveVoice } from '../../hiring/voice.js';
+import { resolveVoice, resolveVoiceStyle, voiceName, voiceSpeaker } from '../../hiring/voice.js';
 import { parseStoredRequirements, type JobRequirements } from '../../hiring/requirements.js';
 import { assertNotSampleForRealCall, SAMPLE_TEST_CALLS_PER_DAY } from '../../hiring/sample-job.js';
 import { istMidnight, nextCallingTime } from '../../integrations/calling-hours.js';
 import { localizeGreeting, sttProviderFor } from '../own-loop/call-language.js';
 
-/** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Kore|Iapetus>`. */
 /** Longest a baseline (ElevenLabs) call may run: the provider setting, never above the 6-minute cap. */
 export function baselineMaxCallSeconds(e: {
   ELEVENLABS_MAX_TEST_MINUTES: number;
@@ -76,8 +75,9 @@ export function baselineMaxCallSeconds(e: {
   return Math.min(Math.max(e.ELEVENLABS_MAX_TEST_MINUTES, e.ELEVENLABS_MAX_PHONE_MINUTES) * 60, e.VOICE_MAX_CALL_SECONDS);
 }
 
+/** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Name>`. */
 export function googleVoiceId(language: string, persona: string): string {
-  return `${language}-IN-Chirp3-HD-${persona === 'iapetus' ? 'Iapetus' : 'Kore'}`;
+  return `${language}-IN-Chirp3-HD-${voiceName(persona)}`;
 }
 
 /** Job / agent language tag ('en-IN', 'hi', 'ta-IN', …) → screening language code; unknown → en. */
@@ -1213,8 +1213,8 @@ export function createVoiceSessionService(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) =>
-          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string | null; org_default_voice: string | null; tts_model: string; purpose_check: string | null }>(sql`
-            select voice_engine, voice_persona, tts_model, purpose_check,
+          tx.execute<{ voice_engine: VoiceEngine; voice_persona: string | null; voice_style: string | null; org_default_voice: string | null; tts_model: string; purpose_check: string | null }>(sql`
+            select voice_engine, voice_persona, voice_style, tts_model, purpose_check,
                    (select default_voice_id from organizations where id = jobs.organization_id) as org_default_voice
             from jobs
             where id = ${jobId} and organization_id = ${actor.organizationId}
@@ -1277,7 +1277,7 @@ export function createVoiceSessionService(
             : await localizedFirstMessage(actor, plan.jobId ?? null, plan.screeningLanguage, firstMessage, {
                 voiceId,
                 // Hindi and others gender the speaker's verbs: match the Google persona.
-                speaker: engine === 'own_loop_google_voice' ? (persona === 'iapetus' ? 'man' : 'woman') : undefined,
+                speaker: engine === 'own_loop_google_voice' ? voiceSpeaker(persona) : undefined,
               });
         provisionSnapshot = buildVoiceProvisionSnapshot({
           jobId: plan.jobId ?? null,
@@ -1298,7 +1298,13 @@ export function createVoiceSessionService(
           transferPhones: [],
           requirements: plan.requirements,
           voiceId,
-          ...(engine === 'own_loop_google_voice' ? { ttsModel: engineRows[0]?.tts_model ?? 'gemini_flash' } : {}),
+          ...(engine === 'own_loop_google_voice'
+            ? {
+                ttsModel: engineRows[0]?.tts_model ?? 'gemini_flash',
+                voiceStyle: resolveVoiceStyle(engineRows[0]?.voice_style),
+                speaker: voiceSpeaker(persona),
+              }
+            : {}),
         });
       } else {
         // Always re-sync so data_collection matches job (or agent) must-ask questions.

@@ -139,7 +139,23 @@ describe('the voice on the job', () => {
     const id = await newJob(owner);
     const res = await api.request({ method: 'PATCH', url: `/jobs/${id}`, cookie: owner.cookie, payload: { voicePersona: 'vindemiatrix' } });
     expect(res.statusCode).toBe(422);
-    const org = await api.request({ method: 'PUT', url: '/organization/settings', cookie: owner.cookie, payload: { defaultVoice: 'achird' } });
+    const org = await api.request({ method: 'PUT', url: '/organization/settings', cookie: owner.cookie, payload: { defaultVoice: 'puck' } });
     expect(org.statusCode).toBe(422);
+  });
+
+  it('keeps any of the eight voices and a speaking style, and refuses an unknown style', async () => {
+    const { owner } = await workspace('voice-style');
+    const id = await newJob(owner);
+    const ok = await api.request({
+      method: 'PATCH',
+      url: `/jobs/${id}`,
+      cookie: owner.cookie,
+      payload: { voicePersona: 'achird', voiceStyle: 'upbeat' },
+    });
+    expect(ok.statusCode).toBeLessThan(300);
+    const job = await api.request({ method: 'GET', url: `/jobs/${id}`, cookie: owner.cookie });
+    expect(job.json()).toMatchObject({ voicePersona: 'achird', voiceStyle: 'upbeat' });
+    const bad = await api.request({ method: 'PATCH', url: `/jobs/${id}`, cookie: owner.cookie, payload: { voiceStyle: 'shouty' } });
+    expect(bad.statusCode).toBe(422);
   });
 });

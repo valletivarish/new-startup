@@ -25,6 +25,13 @@ def test_gemini_only_where_supported():
     assert not bot.build_tts(plan(ttsModel="gemini_flash", voiceId="bn-IN-Chirp3-HD-Kore"), "bn")._gemini
 
 
+def test_speaking_style_sets_the_delivery():
+    assert bot.build_tts(plan(ttsModel="gemini_flash"), "en")._style_prompt == bot.GEMINI_TTS_PROMPTS["warm"]
+    upbeat = bot.build_tts(plan(ttsModel="gemini_flash", voiceStyle="upbeat", voiceId="en-IN-Chirp3-HD-Achird"), "en")
+    assert upbeat._style_prompt.startswith("Upbeat") and upbeat._settings.voice == "en-IN-Chirp3-HD-Achird"
+    assert bot.style_of({"voiceStyle": "shouty"}) == "warm"
+
+
 def test_language_rules():
     assert "never transliterate" in bot.phone_rules("en")
     assert "Tamil" in bot.phone_rules("ta") and "never transliterate" in bot.phone_rules("ta")
@@ -80,6 +87,7 @@ def test_gemini_failure_falls_back_to_chirp():
 if __name__ == "__main__":
     test_google_chirp_voice()
     test_gemini_only_where_supported()
+    test_speaking_style_sets_the_delivery()
     test_language_rules()
     test_safety_rules_in_every_language()
     test_transcript_times_user_turns()

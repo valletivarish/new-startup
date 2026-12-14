@@ -30,6 +30,18 @@ def test_language_rule_comes_first():
     iapetus = {**kore, "voiceId": "ta-IN-Chirp3-HD-Iapetus"}
     assert "You are a man" in bot.system_prompt(iapetus, "ta")
     assert "You are a" not in ml
+    # The plan says who speaks, for every voice; older plans still guess from the name.
+    achird = {**kore, "voiceId": "hi-IN-Chirp3-HD-Achird", "speaker": "man"}
+    assert "बोल रहा हूँ" in bot.system_prompt(achird, "hi")
+    sulafat = {**kore, "voiceId": "hi-IN-Chirp3-HD-Sulafat", "speaker": "woman"}
+    assert "बोल रही हूँ" in bot.system_prompt(sulafat, "hi")
+
+
+def test_natural_and_style_rules():
+    warm = bot.system_prompt({"prompt": "P"}, "en")
+    assert "fifteen lakh" in warm and "kind recruiter" in warm
+    assert "calm and professional" in bot.system_prompt({"prompt": "P", "voiceStyle": "professional"}, "en")
+    assert "fifteen lakh" in bot.system_prompt({"prompt": "P"}, "ta")
 
 
 def test_end_call_waits_for_every_question():
@@ -61,5 +73,6 @@ if __name__ == "__main__":
     test_time_up_line_means_the_same_in_hindi_and_the_cap_is_six_minutes()
     test_language_rule_comes_first()
     test_end_call_waits_for_every_question()
+    test_natural_and_style_rules()
     test_stt_routing()
     print("ok")

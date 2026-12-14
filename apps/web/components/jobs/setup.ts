@@ -1,3 +1,4 @@
+import { VOICE_STYLES } from '../../lib/voices';
 import { SCREENING_LANGUAGE_LABEL, VOICE_LABEL, type Job, type JobKnowledgeSource, type KnowledgeWarning } from '../../lib/api';
 import { requirementLines } from '../candidates/fit';
 
@@ -68,9 +69,13 @@ export function callCardText(line: Readiness['line']): string {
   return line === 'connected' ? 'Ready to call.' : 'Ready for test calls in your browser.';
 }
 
-/** "Female · English": the voice and language of the call, in the words HR uses. */
-export function callVoiceLine(job: Pick<Job, 'voicePersona' | 'screeningLanguage'>): string {
-  return [job.voicePersona ? VOICE_LABEL[job.voicePersona] : '', SCREENING_LANGUAGE_LABEL[job.screeningLanguage]]
+/** "Kore (female) · Warm · English": the voice, style and language of the call, in the words HR uses. */
+export function callVoiceLine(job: Pick<Job, 'voicePersona' | 'voiceStyle' | 'screeningLanguage'>): string {
+  return [
+    job.voicePersona ? VOICE_LABEL[job.voicePersona] : '',
+    job.voiceStyle ? VOICE_STYLES[job.voiceStyle].label : '',
+    SCREENING_LANGUAGE_LABEL[job.screeningLanguage],
+  ]
     .filter(Boolean)
     .join(' · ');
 }

@@ -39,6 +39,7 @@ import {
   FIT_LANES,
   SCREENING_LANGUAGES,
   VOICE_PERSONAS,
+  VOICE_STYLES,
   type CandidateScreeningResults,
   type JobsService,
 } from './jobs.service.js';
@@ -126,6 +127,7 @@ const CreateJob = z
     mustAskQuestions: MustAskQuestions.optional(),
     screeningLanguage: z.enum(SCREENING_LANGUAGES).optional(),
     voicePersona: z.enum(VOICE_PERSONAS).optional(),
+    voiceStyle: z.enum(VOICE_STYLES).optional(),
   })
   .strict();
 
@@ -138,6 +140,7 @@ const UpdateJob = z
     mustAskQuestions: MustAskQuestions.optional(),
     screeningLanguage: z.enum(SCREENING_LANGUAGES).optional(),
     voicePersona: z.enum(VOICE_PERSONAS).nullable().optional(),
+    voiceStyle: z.enum(VOICE_STYLES).nullable().optional(),
   })
   .strict();
 

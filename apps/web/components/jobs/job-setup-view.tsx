@@ -19,6 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { VoicePicker } from '@/components/voice/voice-picker';
+import { DEFAULT_VOICE, DEFAULT_VOICE_STYLE, type VoiceStyle } from '@/lib/voices';
 import { callCardText, callVoiceLine, cleanQuestions, jobReadiness, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
 import { lineOf } from '@/features/readiness/model';
 import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
@@ -53,7 +55,6 @@ import {
   saveJobDescriptionText,
   SCREENING_LANGUAGE_LABEL,
   updateJob,
-  VOICE_LABEL,
   uploadKnowledgeDocument,
   type Job,
   type ScreeningLanguage,
@@ -95,7 +96,6 @@ type JobStatus = keyof typeof JOB_STATUS_ACTION;
 // The backend's limits: 30 questions of up to 300 characters, documents up to 10 MB.
 const MAX_QUESTIONS = 30;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const VOICE_OPTIONS = (Object.keys(VOICE_LABEL) as VoicePersona[]).map((value) => ({ value, label: VOICE_LABEL[value] }));
 
 /** Same limit as the API and /v1. */
 const MAX_DESCRIPTION_CHARS = 20_000;
@@ -226,6 +226,10 @@ function JobSetup({ publicId }: { publicId: string }) {
 
   async function onVoice(voicePersona: VoicePersona) {
     await run(() => updateJob(jobId, { voicePersona }), 'Voice changed for this job.', 'Couldn’t change the voice. Try again.');
+  }
+
+  async function onStyle(voiceStyle: VoiceStyle) {
+    await run(() => updateJob(jobId, { voiceStyle }), 'Speaking style changed for this job.', 'Couldn’t change the speaking style. Try again.');
   }
 
   async function onLanguage(screeningLanguage: ScreeningLanguage) {
@@ -798,20 +802,20 @@ function JobSetup({ publicId }: { publicId: string }) {
               id="agent"
               step={canEdit ? 4 : undefined}
               title="The call"
-              description="The voice and language HRVoice uses on this job’s calls."
+              description="The voice, speaking style and language candidates hear on this job’s calls."
             >
               {canEdit ? (
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div className="grid content-start justify-items-start gap-1.5">
+                <div className="grid gap-6">
+                  <div className="grid gap-1.5">
                     <span className="text-label font-medium text-text">Voice</span>
-                    <Segmented
-                      label="Voice"
-                      options={VOICE_OPTIONS}
-                      value={job.voicePersona ?? 'kore'}
-                      onValueChange={(v) => void onVoice(v)}
+                    <VoicePicker
+                      value={job.voicePersona ?? DEFAULT_VOICE}
+                      onChange={(v) => void onVoice(v)}
+                      style={job.voiceStyle ?? DEFAULT_VOICE_STYLE}
+                      onStyleChange={(s) => void onStyle(s)}
                     />
                   </div>
-                  <Field label="Call language" hint="Spoken on calls for this job.">
+                  <Field label="Call language" hint="Spoken on calls for this job." className="max-w-xs">
                     <Select
                       value={savedLanguage}
                       onChange={(e) => void onLanguage(isScreeningLanguage(e.target.value) ? e.target.value : 'en')}

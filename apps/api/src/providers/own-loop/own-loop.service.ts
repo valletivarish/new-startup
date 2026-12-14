@@ -52,6 +52,10 @@ export interface CallPlan {
   voiceId: string | null;
   /** Google voice model: chirp3_hd | gemini_flash (other engines: chirp3_hd, unused). */
   ttsModel: string;
+  /** Google voice: warm | professional | upbeat. */
+  voiceStyle: string;
+  /** Google voice: the voice's gender (null = other engines, unknown). */
+  speaker: 'woman' | 'man' | null;
   /** Who listens: deepgram (Nova-3) | google (Speech-to-Text, languages Nova-3 lacks). */
   sttProvider: 'deepgram' | 'google';
   questions: { id: string; label: string }[];
@@ -183,6 +187,8 @@ export function createOwnLoopService(
         firstMessage: String(snap['firstMessageLocalized'] ?? snap['firstMessage'] ?? ''),
         voiceId: typeof snap['voiceId'] === 'string' ? snap['voiceId'] : null,
         ttsModel: snap['ttsModel'] === 'gemini_flash' ? 'gemini_flash' : 'chirp3_hd',
+        voiceStyle: typeof snap['voiceStyle'] === 'string' ? snap['voiceStyle'] : 'warm',
+        speaker: snap['speaker'] === 'man' || snap['speaker'] === 'woman' ? snap['speaker'] : null,
         sttProvider: snap['sttProvider'] === 'google' ? 'google' : 'deepgram',
         questions: criteria
           .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === 'object')

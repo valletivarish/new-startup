@@ -1,3 +1,4 @@
+import { VOICE_IDS, voiceLabel, type VoicePersona } from '@/lib/voices';
 /**
  * Platform-owner cost dashboard client. Lives under app/admin because naming
  * the vendors we pay is its whole purpose, and only platform admins
@@ -12,18 +13,15 @@ export type VoiceEngine =
   | 'own_loop_sarvam_voice'
   | 'own_loop_google_voice';
 export const ENGINE_LABEL: Record<VoiceEngine, string> = {
-  own_loop_google_voice: 'Our loop + Google voice (Kore/Iapetus)',
+  own_loop_google_voice: 'Our loop + Google voice (8 voices)',
   own_loop_sarvam_voice: 'Our loop + Sarvam voice',
   own_loop_elevenlabs_voice: 'Our loop + ElevenLabs voice',
   elevenlabs_agent: 'ElevenLabs agent (baseline)',
 };
 /** New jobs' engine; the only one with a persona and model to pick. */
 export const GOOGLE_VOICE_ENGINE: VoiceEngine = 'own_loop_google_voice';
-export type VoicePersona = 'kore' | 'iapetus';
-export const PERSONA_LABEL: Record<VoicePersona, string> = {
-  kore: 'Kore (female)',
-  iapetus: 'Iapetus (male)',
-};
+export type { VoicePersona } from '@/lib/voices';
+export const PERSONA_LABEL = Object.fromEntries(VOICE_IDS.map((v) => [v, voiceLabel(v)])) as Record<VoicePersona, string>;
 export type TtsModel = 'chirp3_hd' | 'gemini_flash';
 export const TTS_MODEL_LABEL: Record<TtsModel, string> = {
   gemini_flash: 'Gemini 2.5 Flash (more expressive; en, hi, mr, te, ta, gu, kn, ml, pa)',

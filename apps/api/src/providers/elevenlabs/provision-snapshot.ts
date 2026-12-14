@@ -52,6 +52,10 @@ export interface VoiceProvisionSnapshot {
   readonly voiceId: string | null;
   /** Own loop, Google voice: chirp3_hd | gemini_flash (absent = chirp3_hd). */
   readonly ttsModel?: string;
+  /** Own loop, Google voice: warm | professional | upbeat (absent = warm). */
+  readonly voiceStyle?: string;
+  /** Own loop, Google voice: the voice's gender, for languages that gender the speaker's verbs. */
+  readonly speaker?: 'woman' | 'man';
   /** The job's requirements at call start; the fit is scored against these (absent = pre-0035). */
   readonly requirements?: JobRequirements | null;
 }
@@ -76,6 +80,8 @@ export function buildVoiceProvisionSnapshot(input: {
   transferPhones: readonly string[];
   voiceId?: string | null;
   ttsModel?: string;
+  voiceStyle?: string;
+  speaker?: 'woman' | 'man';
   requirements?: JobRequirements | null;
   frozenAt?: string;
 }): VoiceProvisionSnapshot {
@@ -114,6 +120,8 @@ export function buildVoiceProvisionSnapshot(input: {
     transferPhones: [...input.transferPhones],
     voiceId: input.voiceId ?? null,
     ...(input.ttsModel ? { ttsModel: input.ttsModel } : {}),
+    ...(input.voiceStyle ? { voiceStyle: input.voiceStyle } : {}),
+    ...(input.speaker ? { speaker: input.speaker } : {}),
     ...(input.requirements !== undefined ? { requirements: input.requirements } : {}),
   };
 }

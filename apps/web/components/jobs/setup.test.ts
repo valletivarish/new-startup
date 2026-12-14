@@ -11,8 +11,8 @@ const longText = 'Warehouse supervisor, Chakan. Runs a shift of 30.';
 
 describe('callVoiceLine', () => {
   it('says voice and language, never an agent name', () => {
-    expect(callVoiceLine({ voicePersona: 'kore', screeningLanguage: 'en' })).toBe('Female · English');
-    expect(callVoiceLine({ voicePersona: 'iapetus', screeningLanguage: 'ta' })).toBe('Male · Tamil');
+    expect(callVoiceLine({ voicePersona: 'kore', screeningLanguage: 'en' })).toBe('Kore (female) · English');
+    expect(callVoiceLine({ voicePersona: 'achird', voiceStyle: 'upbeat', screeningLanguage: 'ta' })).toBe('Achird (male) · Upbeat · Tamil');
     expect(callVoiceLine({ screeningLanguage: 'hi' })).toBe('Hindi');
   });
 });

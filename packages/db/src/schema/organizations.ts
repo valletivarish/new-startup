@@ -33,7 +33,7 @@ export const organizations = pgTable(
     autoAdvanceMeetsAll: boolean('auto_advance_meets_all').notNull().default(false),
     /** The workspace's one internal hiring agent row, used by every job (migration 0043; the FK to agents is in SQL). */
     engineAgentId: uuid('engine_agent_id'),
-    /** kore | iapetus: the voice new jobs start with; null = kore (migration 0043). */
+    /** One of the 8 voices (0045): the voice new jobs start with; null = kore (0043). */
     defaultVoiceId: text('default_voice_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

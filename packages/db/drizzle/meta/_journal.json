@@ -316,6 +316,13 @@
       "when": 1791600030000,
       "tag": "0044_workspace_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1791600040000,
+      "tag": "0045_voices_and_style",
+      "breakpoints": true
     }
   ]
 }

@@ -94,7 +94,29 @@ GOOGLE_STT_MODEL = "chirp_2"
 # Gemini 2.5 Flash TTS has no Bengali or Urdu voice: those calls stay on Chirp 3 HD.
 GEMINI_TTS_LANGS = {"en", "hi", "mr", "te", "ta", "gu", "kn", "ml", "pa"}
 GEMINI_TTS_MODEL = "gemini-2.5-flash-tts"
-GEMINI_TTS_PROMPT = "Warm, friendly Indian recruiter on a phone call, relaxed natural pace."
+# The job's speaking style (Nest: jobs.voice_style) sets how Gemini delivers each line.
+GEMINI_TTS_PROMPTS = {
+    "warm": "Warm, friendly Indian recruiter on a phone call, relaxed natural pace.",
+    "professional": "Calm, professional Indian recruiter on a phone call, clear and measured pace.",
+    "upbeat": "Upbeat, cheerful Indian recruiter on a phone call, lively but unhurried pace.",
+}
+GEMINI_TTS_PROMPT = GEMINI_TTS_PROMPTS["warm"]
+# And the words: the same style in how the script talks.
+STYLE_RULES = {
+    "warm": "Sound warm and encouraging, like a kind recruiter who has time for them.",
+    "professional": "Sound calm and professional: polite and clear, little small talk.",
+    "upbeat": "Sound upbeat and friendly, with energy, but never rushed or over the top.",
+}
+# How people really talk on the phone. Applies in every language.
+NATURAL_RULE = (
+    "Sound like a real person on the phone, not a form. Acknowledge each answer briefly and vary it "
+    "(\"Okay\", \"Got it\", \"Right, thanks\", \"That helps\"); don't praise every answer and don't repeat "
+    "the whole answer back. Link questions the way people do (\"And how soon could you join?\"). Say numbers "
+    "the way people in India say them: \"fifteen lakh\", \"thirty days\", \"two years\", never digits read one "
+    "by one or \"LPA\". If the candidate mixes English into Hindi or another language, it is fine to mix the "
+    "same way. If they interrupt, stop and answer what they said before going on. If they ask you to repeat, "
+    "say it again more simply. Use their first name now and then, not in every turn."
+)
 
 
 # Goes first in the system prompt, in the call language itself where we have it written.
@@ -113,10 +135,17 @@ SPEAKER_HI = {
 
 
 def speaker(plan: dict) -> str | None:
-    """The Google persona's gender (Kore woman, Iapetus man); other voices: unknown."""
+    """The Google voice's gender, from Nest's plan; older plans: Iapetus man, else woman. Other engines: unknown."""
     if plan.get("engine") != "own_loop_google_voice":
         return None
+    if plan.get("speaker") in ("woman", "man"):
+        return plan["speaker"]
     return "man" if "Iapetus" in str(plan.get("voiceId") or "") else "woman"
+
+
+def style_of(plan: dict) -> str:
+    style = plan.get("voiceStyle")
+    return style if style in GEMINI_TTS_PROMPTS else "warm"
 
 
 def language_first(lang: str, who: str | None = None) -> str:
@@ -141,7 +170,7 @@ def language_first(lang: str, who: str | None = None) -> str:
 
 def system_prompt(plan: dict, lang: str) -> str:
     head = language_first(lang, speaker(plan))
-    body = f"{plan.get('prompt', '')}\n\n{phone_rules(lang)}"
+    body = f"{plan.get('prompt', '')}\n\n{phone_rules(lang)} {NATURAL_RULE} {STYLE_RULES[style_of(plan)]}"
     return f"{head}\n\n{body}" if head else body
 
 
@@ -231,9 +260,10 @@ class GoogleVoiceTTS(GoogleTTSService):
     is spoken again by Chirp 3 HD, so the caller never hears silence.
     """
 
-    def __init__(self, *, gemini: bool, **kwargs):
+    def __init__(self, *, gemini: bool, style_prompt: str = GEMINI_TTS_PROMPT, **kwargs):
         super().__init__(**kwargs)
         self._gemini = gemini
+        self._style_prompt = style_prompt
 
     async def run_tts(self, text: str, context_id: str):
         if self._gemini:
@@ -251,7 +281,7 @@ class GoogleVoiceTTS(GoogleTTSService):
             )
             spoke = False
             try:
-                async for frame in self._stream_tts(config, text, context_id, GEMINI_TTS_PROMPT):
+                async for frame in self._stream_tts(config, text, context_id, self._style_prompt):
                     spoke = True
                     yield frame
                 return
@@ -269,6 +299,7 @@ def build_tts(plan: dict, lang: str):
         gemini = plan.get("ttsModel") == "gemini_flash" and lang in GEMINI_TTS_LANGS
         return GoogleVoiceTTS(
             gemini=gemini,
+            style_prompt=GEMINI_TTS_PROMPTS[style_of(plan)],
             # Credentials: GOOGLE_APPLICATION_CREDENTIALS (a key file) or ADC.
             # Gemini voices only come at 24 kHz; Chirp at the phone line's 8 kHz.
             sample_rate=24000 if gemini else 8000,

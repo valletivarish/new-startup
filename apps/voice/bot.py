@@ -101,6 +101,12 @@ GEMINI_TTS_PROMPTS = {
     "upbeat": "Upbeat, cheerful Indian recruiter on a phone call, lively but unhurried pace.",
 }
 GEMINI_TTS_PROMPT = GEMINI_TTS_PROMPTS["warm"]
+# The same styles as ElevenLabs delivery settings: lower stability = more expressive.
+ELEVENLABS_STYLES = {
+    "warm": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.25, "speed": 0.95},
+    "professional": {"stability": 0.7, "similarity_boost": 0.75, "style": 0.05, "speed": 1.0},
+    "upbeat": {"stability": 0.35, "similarity_boost": 0.75, "style": 0.5, "speed": 1.05},
+}
 # And the words: the same style in how the script talks.
 STYLE_RULES = {
     "warm": "Sound warm and encouraging, like a kind recruiter who has time for them.",
@@ -135,11 +141,11 @@ SPEAKER_HI = {
 
 
 def speaker(plan: dict) -> str | None:
-    """The Google voice's gender, from Nest's plan; older plans: Iapetus man, else woman. Other engines: unknown."""
-    if plan.get("engine") != "own_loop_google_voice":
-        return None
+    """The catalog voice's gender, from Nest's plan; older Google plans: Iapetus man, else woman. Else unknown."""
     if plan.get("speaker") in ("woman", "man"):
         return plan["speaker"]
+    if plan.get("engine") != "own_loop_google_voice":
+        return None
     return "man" if "Iapetus" in str(plan.get("voiceId") or "") else "woman"
 
 
@@ -319,8 +325,12 @@ def build_tts(plan: dict, lang: str):
         )
     return ElevenLabsTTSService(
         api_key=os.environ["ELEVENLABS_API_KEY"],
-        voice_id=plan.get("voiceId") or os.environ.get("ELEVENLABS_DEFAULT_VOICE_ID", ""),
-        settings=ElevenLabsTTSService.Settings(model="eleven_flash_v2_5", language=lang),
+        settings=ElevenLabsTTSService.Settings(
+            voice=plan.get("voiceId") or os.environ.get("ELEVENLABS_DEFAULT_VOICE_ID", ""),
+            model="eleven_flash_v2_5",
+            language=lang,
+            **ELEVENLABS_STYLES[style_of(plan)],
+        ),
     )
 
 

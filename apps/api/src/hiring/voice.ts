@@ -1,7 +1,8 @@
 /**
  * The voices HRVoice offers (docs/voice-selection.md, widened 14 Dec 2026): eight voices, all available
- * in every Indian language we call in. Kore (female) is the default.
- * The web app keeps the same list in apps/web/lib/voices.ts; the database checks it (migration 0045).
+ * in every Indian language we call in, plus four Indian-accent voices from a second voice engine
+ * (14 Dec 2026; which engine speaks each voice lives in the provider adapter). Kore (female) is the default.
+ * The web app keeps the same list in apps/web/lib/voices.ts; the database checks it (migration 0046).
  */
 export const VOICES = {
   kore: { name: 'Kore', speaker: 'woman' },
@@ -12,6 +13,10 @@ export const VOICES = {
   achird: { name: 'Achird', speaker: 'man' },
   umbriel: { name: 'Umbriel', speaker: 'man' },
   sadaltager: { name: 'Sadaltager', speaker: 'man' },
+  anika: { name: 'Anika', speaker: 'woman' },
+  tara: { name: 'Tara', speaker: 'woman' },
+  raju: { name: 'Raju', speaker: 'man' },
+  aakash: { name: 'Aakash', speaker: 'man' },
 } as const;
 
 export const VOICE_PERSONAS = Object.keys(VOICES) as [keyof typeof VOICES, ...(keyof typeof VOICES)[]];

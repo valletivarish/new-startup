@@ -93,7 +93,7 @@ export const jobs = pgTable(
     ),
     check(
       'jobs_voice_persona_check',
-      sql`${t.voicePersona} in ('kore', 'sulafat', 'aoede', 'despina', 'iapetus', 'achird', 'umbriel', 'sadaltager')`,
+      sql`${t.voicePersona} in ('kore', 'sulafat', 'aoede', 'despina', 'iapetus', 'achird', 'umbriel', 'sadaltager', 'anika', 'tara', 'raju', 'aakash')`,
     ),
     check('jobs_voice_style_check', sql`${t.voiceStyle} in ('warm', 'professional', 'upbeat')`),
     check('jobs_tts_model_check', sql`${t.ttsModel} in ('chirp3_hd', 'gemini_flash')`),

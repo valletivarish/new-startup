@@ -32,6 +32,16 @@ def test_speaking_style_sets_the_delivery():
     assert bot.style_of({"voiceStyle": "shouty"}) == "warm"
 
 
+def test_elevenlabs_voice_and_style():
+    import os
+    os.environ.setdefault("ELEVENLABS_API_KEY", "test")
+    tts = bot.build_tts({"engine": "own_loop_elevenlabs_voice", "voiceId": "90ipbRoKi4CpHXvKVtl0", "voiceStyle": "upbeat"}, "hi")
+    assert tts._settings.voice == "90ipbRoKi4CpHXvKVtl0"
+    assert tts._settings.stability == 0.35 and tts._settings.speed == 1.05
+    assert bot.speaker({"engine": "own_loop_elevenlabs_voice", "speaker": "man"}) == "man"
+    assert bot.speaker({"engine": "own_loop_elevenlabs_voice"}) is None
+
+
 def test_language_rules():
     assert "never transliterate" in bot.phone_rules("en")
     assert "Tamil" in bot.phone_rules("ta") and "never transliterate" in bot.phone_rules("ta")
@@ -88,6 +98,7 @@ if __name__ == "__main__":
     test_google_chirp_voice()
     test_gemini_only_where_supported()
     test_speaking_style_sets_the_delivery()
+    test_elevenlabs_voice_and_style()
     test_language_rules()
     test_safety_rules_in_every_language()
     test_transcript_times_user_turns()

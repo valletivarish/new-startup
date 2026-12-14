@@ -268,6 +268,21 @@ describe('test mode', () => {
       select engine from voice_sessions where id = ${sarvamCall.voice_session_id}
     `);
     expect(sVs!.engine).toBe('own_loop_sarvam_voice');
+
+    // A catalog voice ElevenLabs speaks switches the call to the ElevenLabs voice, keeping its style.
+    const raju = await jobWithCandidates(key, 1);
+    await superSql(sql`update jobs set voice_persona = 'raju', voice_style = 'upbeat' where id = ${raju.jobId}`);
+    const rajuCall = await requestAndPlace(org, key, raju.jobId, raju.candidateIds[0]!, line.calls);
+    const [rVs] = await superSql<{ engine: string; external_conversation_id: string }>(sql`
+      select engine, external_conversation_id from voice_sessions where id = ${rajuCall.voice_session_id}
+    `);
+    expect(rVs!.engine).toBe('own_loop_elevenlabs_voice');
+    expect(await line.ownLoop.getCallPlan(rVs!.external_conversation_id)).toMatchObject({
+      engine: 'own_loop_elevenlabs_voice',
+      voiceId: '3gsg3cxXyFLcGIfNbM6C',
+      voiceStyle: 'upbeat',
+      speaker: 'man',
+    });
   });
 
   it('skips the calling-hours hold', async () => {

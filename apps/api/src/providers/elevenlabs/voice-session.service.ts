@@ -80,6 +80,14 @@ export function googleVoiceId(language: string, persona: string): string {
   return `${language}-IN-Chirp3-HD-${voiceName(persona)}`;
 }
 
+/** Catalog voices ElevenLabs speaks (Indian-accent library voices, usable by id without adding). */
+export const ELEVENLABS_VOICE_IDS: Partial<Record<string, string>> = {
+  anika: '90ipbRoKi4CpHXvKVtl0',
+  tara: 'P7vsEyTOpZ6YUTulin8m',
+  raju: '3gsg3cxXyFLcGIfNbM6C',
+  aakash: 'MXGyTMlsvQgQ4BL0emIa',
+};
+
 /** Job / agent language tag ('en-IN', 'hi', 'ta-IN', …) → screening language code; unknown → en. */
 export function screeningLanguageOf(tag: string): ScreeningLanguage {
   const code = tag.trim().toLowerCase().slice(0, 2);
@@ -1221,12 +1229,17 @@ export function createVoiceSessionService(
           `),
       );
       const jobEngine = engineRows[0]?.voice_engine;
+      const persona = resolveVoice(engineRows[0]?.voice_persona, engineRows[0]?.org_default_voice);
       // Test calls always run on the own loop: the job's own-loop engine, else Google.
-      const engine: VoiceEngine = isTest
+      const picked: VoiceEngine = isTest
         ? jobEngine && jobEngine !== 'elevenlabs_agent'
           ? jobEngine
           : 'own_loop_google_voice'
         : engineFor(jobEngine);
+      // A catalog voice ElevenLabs speaks takes the own loop's ElevenLabs voice.
+      const engine: VoiceEngine =
+        picked === 'own_loop_google_voice' && ELEVENLABS_VOICE_IDS[persona] ? 'own_loop_elevenlabs_voice' : picked;
+      const catalogVoice = engine === 'own_loop_google_voice' || (engine === 'own_loop_elevenlabs_voice' && Boolean(ELEVENLABS_VOICE_IDS[persona]));
       const ownLoop = engine !== 'elevenlabs_agent';
 
       if (!isTest && !lineConnected(engine)) {
@@ -1263,13 +1276,13 @@ export function createVoiceSessionService(
       if (ownLoop) {
         // Same script as the baseline, no provider agent: apps/voice runs it.
         const plan = await resolveScreeningPlan(actor, agentId, { jobId });
-        const persona = resolveVoice(engineRows[0]?.voice_persona, engineRows[0]?.org_default_voice);
         const voiceId =
           engine === 'own_loop_google_voice'
             ? googleVoiceId(plan.screeningLanguage, persona)
             : engine === 'own_loop_sarvam_voice'
               ? env.OWN_LOOP_SARVAM_VOICE
-              : env.OWN_LOOP_ELEVENLABS_VOICE_ID.trim() || env.ELEVENLABS_DEFAULT_VOICE_ID?.trim() || null;
+              : ELEVENLABS_VOICE_IDS[persona] ??
+                (env.OWN_LOOP_ELEVENLABS_VOICE_ID.trim() || env.ELEVENLABS_DEFAULT_VOICE_ID?.trim() || null);
         const firstMessage = plan.provisionFields.firstMessage;
         const firstMessageLocalized =
           plan.screeningLanguage === 'en'
@@ -1277,7 +1290,7 @@ export function createVoiceSessionService(
             : await localizedFirstMessage(actor, plan.jobId ?? null, plan.screeningLanguage, firstMessage, {
                 voiceId,
                 // Hindi and others gender the speaker's verbs: match the Google persona.
-                speaker: engine === 'own_loop_google_voice' ? voiceSpeaker(persona) : undefined,
+                speaker: catalogVoice ? voiceSpeaker(persona) : undefined,
               });
         provisionSnapshot = buildVoiceProvisionSnapshot({
           jobId: plan.jobId ?? null,
@@ -1298,12 +1311,9 @@ export function createVoiceSessionService(
           transferPhones: [],
           requirements: plan.requirements,
           voiceId,
-          ...(engine === 'own_loop_google_voice'
-            ? {
-                ttsModel: engineRows[0]?.tts_model ?? 'gemini_flash',
-                voiceStyle: resolveVoiceStyle(engineRows[0]?.voice_style),
-                speaker: voiceSpeaker(persona),
-              }
+          ...(engine === 'own_loop_google_voice' ? { ttsModel: engineRows[0]?.tts_model ?? 'gemini_flash' } : {}),
+          ...(catalogVoice
+            ? { voiceStyle: resolveVoiceStyle(engineRows[0]?.voice_style), speaker: voiceSpeaker(persona) }
             : {}),
         });
       } else {

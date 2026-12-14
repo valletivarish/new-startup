@@ -1,6 +1,6 @@
 /**
  * The voices HRVoice offers and how each call can sound. Same list as the API
- * (apps/api/src/hiring/voice.ts) and the database check (migration 0045).
+ * (apps/api/src/hiring/voice.ts) and the database check (migration 0046).
  * Preview clips: public/audio/voices/<voice>-<style>.mp3, the opening line of a call in that voice and style.
  */
 
@@ -9,10 +9,14 @@ export const VOICES = {
   sulafat: { name: 'Sulafat', gender: 'Female', sound: 'Warm' },
   aoede: { name: 'Aoede', gender: 'Female', sound: 'Relaxed' },
   despina: { name: 'Despina', gender: 'Female', sound: 'Smooth' },
+  anika: { name: 'Anika', gender: 'Female', sound: 'Bright and helpful' },
+  tara: { name: 'Tara', gender: 'Female', sound: 'Natural and expressive' },
   iapetus: { name: 'Iapetus', gender: 'Male', sound: 'Clear and steady' },
   achird: { name: 'Achird', gender: 'Male', sound: 'Friendly' },
   umbriel: { name: 'Umbriel', gender: 'Male', sound: 'Easy-going' },
   sadaltager: { name: 'Sadaltager', gender: 'Male', sound: 'Calm and assured' },
+  raju: { name: 'Raju', gender: 'Male', sound: 'Down-to-earth' },
+  aakash: { name: 'Aakash', gender: 'Male', sound: 'Conversational and steady' },
 } as const;
 
 export type VoicePersona = keyof typeof VOICES;

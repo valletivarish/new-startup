@@ -3,6 +3,8 @@ import { sql, withTenantContext, type Database } from '@platform/db';
 import { ApiError } from '../errors.js';
 import type { RecordingStore } from '../providers/own-loop/recordings.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
+import { eraseCandidate } from '../privacy/erase.js';
+import { exportCandidateCalls, type ExportedCall } from '../privacy/export.js';
 import { extractPhonesFromText } from './phone-extract.js';
 import {
   previewCandidateImport,
@@ -104,8 +106,15 @@ export interface CandidatesService {
       resumeText?: string | null;
     },
   ): Promise<void>;
+  /** Removes the person and everything said about them (privacy/erase.ts). Throws, and removes nothing, if a recording cannot be deleted. */
   delete(actor: Actor, candidateId: string): Promise<void>;
   exportRecord(actor: Actor, candidateId: string): Promise<CandidateRow>;
+  /** Every call of the candidate: transcript, answers, summary, fit, and a short-lived recording link. */
+  exportCalls(
+    actor: Actor,
+    candidateId: string,
+    link: { secret: string; apiUrl: string; allowRecording: boolean },
+  ): Promise<ExportedCall[]>;
   previewImport(
     actor: Actor,
     jobId: string,
@@ -289,6 +298,8 @@ export function createCandidatesService(
           phone = coalesce(${input.phone?.trim() || null}, phone),
           country_code = coalesce(${input.phone ? input.countryCode : null}, country_code),
           email = coalesce(${input.email ?? null}, email),
+          -- Sent again with a new yes: the agreement counts from today.
+          consent_at = ${input.consentSource ? sql`now()` : sql`consent_at`},
           resume_text = coalesce(${input.resumeText ?? null}, resume_text),
           updated_at = now()
         where id = ${existing.id} and organization_id = ${actor.organizationId}
@@ -437,26 +448,7 @@ export function createCandidatesService(
     },
 
     async delete(actor, candidateId) {
-      // Voice is personal data: the recordings go with the person (the calls' rows are kept, unlinked).
-      await withTenantContext(
-        database.db,
-        { organizationId: actor.organizationId, userId: actor.userId },
-        async (tx) => {
-          await loadCandidate(tx, actor, candidateId);
-        },
-      );
-      await recordings?.erase(actor, { candidateId });
-      await withTenantContext(
-        database.db,
-        { organizationId: actor.organizationId, userId: actor.userId },
-        async (tx) => {
-          await loadCandidate(tx, actor, candidateId, true);
-          await tx.execute(sql`
-            delete from candidates
-            where id = ${candidateId} and organization_id = ${actor.organizationId}
-          `);
-        },
-      );
+      await eraseCandidate({ database, recordings }, actor, candidateId);
     },
 
     async exportRecord(actor, candidateId) {
@@ -466,6 +458,10 @@ export function createCandidatesService(
         async (tx) => loadCandidate(tx, actor, candidateId),
       );
       return toCandidate(candidate);
+    },
+
+    async exportCalls(actor, candidateId, link) {
+      return exportCandidateCalls(database, actor, candidateId, link);
     },
 
     async previewImport(actor, jobId, csvText) {

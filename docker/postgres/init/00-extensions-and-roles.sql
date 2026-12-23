@@ -16,9 +16,8 @@
 --
 -- Neither role may be granted BYPASSRLS. A test asserts this at runtime.
 --
--- Passwords below are local/test defaults. For production first boot, replace
--- them before creating the volume (or use managed Postgres with your own roles)
--- and set POSTGRES_APP_PASSWORD / POSTGRES_MIGRATOR_PASSWORD in compose to match.
+-- Passwords below are local/test defaults only. 02-role-passwords.sh replaces them on first boot
+-- with POSTGRES_APP_PASSWORD / POSTGRES_MIGRATOR_PASSWORD from the environment (required in production).
 -- ---------------------------------------------------------------------------
 
 CREATE EXTENSION IF NOT EXISTS "vector";

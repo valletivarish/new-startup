@@ -13,8 +13,6 @@ type Redirect = {
  */
 export const MOVED_NOTE: Record<string, string> = {
   dashboard: 'The dashboard is now Jobs.',
-  candidates: 'Candidates is now People.',
-  calls: 'Calls is now People. Open a person to see their calls.',
   analytics: 'Analytics is now Reports.',
   knowledge: 'Knowledge is now Company, in Settings.',
   tools: 'Tools has moved into Jobs.',
@@ -32,16 +30,9 @@ const to = (path: string, key: keyof typeof MOVED_NOTE) => `${path}?${note(key)}
 export function staticRedirects(): Redirect[] {
   return [
     { source: '/dashboard', destination: to('/jobs', 'dashboard'), permanent: false },
-    { source: '/candidates', destination: to('/people', 'candidates'), permanent: false },
-    // /calls is gone: a person's call history is on their own page, the live calls are on Jobs.
-    {
-      source: '/calls',
-      has: [{ type: 'query', key: 'candidateId', value: '(?<id>.+)' }],
-      destination: to('/people/:id', 'calls'),
-      permanent: false,
-    },
-    { source: '/calls', destination: to('/people', 'calls'), permanent: false },
-    { source: '/analytics', destination: to('/reports', 'analytics'), permanent: false },
+    { source: '/candidates', destination: '/people', permanent: false },
+    // What /analytics always showed is the hiring numbers, which now sit at ?view=hiring.
+    { source: '/analytics', destination: `/reports?view=hiring&${note('analytics')}`, permanent: false },
     { source: '/knowledge', destination: to('/settings/documents', 'knowledge'), permanent: false },
     { source: '/tools', destination: to('/jobs', 'tools'), permanent: false },
     // Agents are platform-admin only now; anyone else lands on a normal "not found".

@@ -6,6 +6,8 @@ import { cn } from '@/components/ui/cn';
 import { IconButton } from '@/components/ui/icon-button';
 import { nextIndex, Segmented } from '@/components/ui/segmented';
 import {
+  isPremiumVoice,
+  PREMIUM_NOTE,
   previewUrl,
   VOICE_IDS,
   VOICE_STYLES,
@@ -29,7 +31,7 @@ export function VoicePicker({
 }: {
   value: VoicePersona;
   onChange: (v: VoicePersona) => void;
-  /** Leave out to hide the style choice (the workspace default has none). */
+  /** Leave out to hide the style choice (the company default has none). */
   style?: VoiceStyle;
   onStyleChange?: (s: VoiceStyle) => void;
   disabled?: boolean;
@@ -91,10 +93,13 @@ export function VoicePicker({
                 onKeyDown={(e) => onKey(e, i)}
                 className="min-w-0 flex-1 rounded-[6px] py-1 text-left focus-visible:outline-offset-2 disabled:cursor-not-allowed"
               >
-                <span className="block text-label font-medium text-text">{VOICES[v].name}</span>
-                <span className="block truncate text-meta text-text-3">
-                  {VOICES[v].gender} · {VOICES[v].sound}
+                <span className="flex items-center gap-2 text-label font-medium text-text">
+                  {VOICES[v].gender}, {VOICES[v].sound.toLowerCase()}
+                  {isPremiumVoice(v) ? (
+                    <span className="rounded-full border border-border px-1.5 text-meta font-normal text-text-2">Premium</span>
+                  ) : null}
                 </span>
+                <span className="block truncate text-meta text-text-3">{VOICES[v].name}</span>
               </button>
               <IconButton
                 size="sm"
@@ -108,6 +113,7 @@ export function VoicePicker({
           );
         })}
       </div>
+      <span className="-mt-3 text-meta text-text-3">{PREMIUM_NOTE}.</span>
       {style && onStyleChange ? (
         <div className="grid justify-items-start gap-1.5">
           <span className="text-label font-medium text-text">Speaking style</span>
@@ -118,7 +124,7 @@ export function VoicePicker({
             onValueChange={(s) => onStyleChange(s)}
             collapseBelow="sm"
           />
-          <span className="text-meta text-text-3">{VOICE_STYLES[style].hint}. Play a voice to hear it in this style.</span>
+          <span className="text-meta text-text-3">{VOICE_STYLES[style].hint}. Press play on a voice to hear it in this style.</span>
         </div>
       ) : null}
     </div>

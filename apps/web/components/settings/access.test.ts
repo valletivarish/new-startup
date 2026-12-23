@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HIRING_USE_CASE } from '../../lib/use-case-definitions';
-import { accessName, accessNameFromServer, canGrant, groupPermissions, permissionsToSave } from './access';
+import { accessBlurb, accessName, accessNameFromServer, canGrant, groupPermissions, permissionsToSave } from './access';
 
 const admin = { role: 'administrator', permissions: ['jobs.read', 'candidates.read'] };
 
@@ -34,7 +34,7 @@ describe('groupPermissions', () => {
       [p('organization.read', 'Company'), p('workflows.read', 'Workflows'), p('jobs.read', 'Jobs')],
       HIRING_USE_CASE.labels,
     );
-    expect(groups.map((g) => g.name)).toEqual([HIRING_USE_CASE.labels.workItem.many, 'Workspace']);
+    expect(groups.map((g) => g.name)).toEqual([HIRING_USE_CASE.labels.workItem.many, 'Company']);
   });
 });
 
@@ -43,4 +43,10 @@ it('accessName prefers our words for built-in levels and falls back to a readabl
   expect(accessName('custom_team_lead', '')).toBe('Team lead');
   expect(accessNameFromServer('Recruiter / Operator')).toBe('Recruiter');
   expect(accessNameFromServer('Hiring lead')).toBe('Hiring lead');
+});
+
+describe('accessBlurb', () => {
+  it('says plainly that a Viewer sees totals, not people', () => {
+    expect(accessBlurb('viewer', null, HIRING_USE_CASE.labels)).toContain('as totals. Cannot see names, phone numbers or recordings. To let someone see names, choose Recruiter');
+  });
 });

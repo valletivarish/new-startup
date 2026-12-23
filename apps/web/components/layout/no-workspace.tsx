@@ -3,7 +3,7 @@
 /**
  * The one screen for a signed-in person with no workspace open, wherever they land in the app:
  * someone who was removed or paused, or who never had one. They can accept an invitation waiting
- * for their email, open a workspace they already belong to, or create their own, and can sign out.
+ * for their email, open a company they already belong to, or create their own, and can sign out.
  */
 
 import { useState, type FormEvent } from 'react';
@@ -89,7 +89,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
       setError(
         formatApiError(
           e,
-          'We couldn’t add you to that workspace. The invite may have expired. Try again, or ask for a new one.',
+          'We couldn’t add you to that company. The invite may have expired. Try again, or ask for a new one.',
         ),
       );
       setBusyId(null);
@@ -103,7 +103,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
       await switchOrganization(id);
       openApp();
     } catch (e) {
-      setError(formatApiError(e, 'We couldn’t open that workspace. Try again.'));
+      setError(formatApiError(e, 'We couldn’t open that company. Try again.'));
       setBusyId(null);
     }
   }
@@ -118,7 +118,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
       await createOrganization(trimmed);
       openApp();
     } catch (e) {
-      setError(formatApiError(e, 'We couldn’t create the workspace. Try again.'));
+      setError(formatApiError(e, 'We couldn’t create the company. Try again.'));
       setCreating(false);
     }
   }
@@ -219,7 +219,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
             {workspaces.length > 0 ? (
               <section aria-labelledby="nw-orgs" className="mt-7">
                 <h2 id="nw-orgs" className="m-0 text-title text-text">
-                  Your workspaces
+                  Your companies
                 </h2>
                 <ul role="list" className="m-0 mt-3 grid list-none gap-2 p-0">
                   {workspaces.map((org) => (
@@ -245,7 +245,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
 
             <section aria-labelledby="nw-create" className="mt-7">
               <h2 id="nw-create" className="m-0 text-title text-text">
-                Create a workspace
+                Create a company
               </h2>
               <form onSubmit={(e) => void create(e)} className="mt-3 grid gap-3">
                 <Field label="Company name" hint="Your team sees it in the sidebar and on every invite.">
@@ -265,7 +265,7 @@ export function NoWorkspace({ profile: loaded }: { profile: Me }) {
                   disabled={busyId !== null || name.trim().length < 2}
                   className="justify-self-start"
                 >
-                  Create workspace
+                  Create company
                 </Button>
               </form>
             </section>

@@ -22,6 +22,8 @@ interface ConfirmBase {
   tone: ConfirmTone;
   /** The confirmed request is in flight: confirm shows progress and nothing closes. */
   busy?: boolean;
+  /** The confirm button waits (something it needs is still loading). */
+  confirmDisabled?: boolean;
   /** Why the request failed, shown in place. */
   error?: React.ReactNode;
   onConfirm: () => void;
@@ -60,6 +62,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   tone,
   busy = false,
+  confirmDisabled = false,
   error,
   onConfirm,
   onCloseAutoFocus,
@@ -85,6 +88,7 @@ export function ConfirmDialog({
             type="button"
             variant={tone === 'danger' ? 'destructive' : 'primary'}
             loading={busy}
+            disabled={confirmDisabled}
             onClick={onConfirm}
           >
             {confirmLabel}

@@ -2,7 +2,7 @@
 
 import { Controller, Get, Req } from '@nestjs/common';
 
-import { RequirePermission } from '../authz/decorators.js';
+import { RequireAnyPermission } from '../authz/decorators.js';
 import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import { ApiError } from '../errors.js';
@@ -10,7 +10,8 @@ import { ApiError } from '../errors.js';
 @Controller('v1')
 export class V1PingController {
   @Get('ping')
-  @RequirePermission('jobs.read')
+  // Any scope proves the key works (N2).
+  @RequireAnyPermission('jobs.read', 'candidates.read', 'calls.read', 'agents.read', 'contacts.read', 'campaigns.read', 'integrations.read', 'usage.read', 'support.use', 'calls.read_transcript', 'calls.read_recording')
   ping(@Req() req: RequestWithAuth) {
     const ctx = requireOrganization(
       req.authContext ?? (() => { throw ApiError.unauthorized(); })(),

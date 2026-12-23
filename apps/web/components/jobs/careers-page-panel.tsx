@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check, CircleDashed, Copy, FlaskConical, Globe } from 'lucide-react';
+import { Check, ChevronRight, CircleDashed, Copy, FlaskConical, Globe } from 'lucide-react';
 import { mountForm } from '@/embed/widget';
 import {
   DEFAULT_ACCENT,
@@ -68,7 +68,7 @@ export function CareersPagePanel({
       toast.success(
         key
           ? 'Websites saved. The change works straight away.'
-          : 'Your careers page form is ready. Copy the snippet below.',
+          : 'The form is ready. Copy the line below.',
       );
     } catch (e) {
       const m = toUserMessage(e, key ? 'save the websites' : 'make the form');
@@ -101,9 +101,12 @@ export function CareersPagePanel({
       aria-labelledby="careers-page-title"
       className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="careers-page-title" className="m-0 text-title font-semibold text-text">
-          Put this job on your careers page
+      {/* Closed at first: it is for whoever looks after the website, and optional. */}
+      <details className="group">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-2 [&::-webkit-details-marker]:hidden">
+        <h2 id="careers-page-title" className="m-0 flex items-center gap-2 text-title font-semibold text-text">
+          <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 text-text-3 transition-transform duration-fast group-open:rotate-90" />
+          Let people apply from your website (optional)
         </h2>
         {key ? (
           key.mode === 'test' ? (
@@ -120,11 +123,10 @@ export function CareersPagePanel({
             Off
           </StatusBadge>
         ) : null}
-      </div>
+      </summary>
       <p className="mb-0 mt-1 max-w-[65ch] text-text-2">
-        Paste one line into your careers page and applicants can ask for a screening call right there. They give their
-        own consent, and calls go out between 9 am and 8 pm India time. Answers and results stay here; nothing about
-        them is shown on your site.
+        Paste one line into your website and applicants can ask for a screening call right there. They agree to the call
+        themselves. Answers stay here and are never shown on your site.
       </p>
 
       <div className="mt-5 grid gap-6">
@@ -144,7 +146,7 @@ export function CareersPagePanel({
               <div className="grid gap-3">
                 <Field
                   label="Your careers page website"
-                  hint="One per line, for example acme.in. If your site opens on both acme.in and www.acme.in, add both. The form works only on these."
+                  hint="One per line, for example acme.in. If your site opens on both acme.in and www.acme.in, add both. The form works only on these websites."
                   error={error ?? undefined}
                 >
                   <Textarea
@@ -170,13 +172,13 @@ export function CareersPagePanel({
             ) : key ? (
               <p className="m-0 text-meta text-text-3">Works on {key.allowedOrigins.join(', ')}.</p>
             ) : (
-              <p className="m-0 text-text-2">Ask a workspace admin to set this up.</p>
+              <p className="m-0 text-text-2">Ask an admin of your company to set this up.</p>
             )}
 
             {key ? (
               <p className="m-0 text-meta text-text-3">
                 {key.lastUsedAt ? `Last application ${formatWhen(key.lastUsedAt)}.` : 'No applications yet.'}
-                {key.mode === 'test' ? ' This is a test job, so calls go to the simulated phone line.' : ''}
+                {key.mode === 'test' ? ' This is a test job, so calls go to the practice phone line.' : ''}
               </p>
             ) : null}
 
@@ -184,7 +186,7 @@ export function CareersPagePanel({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="m-0 text-label font-medium text-text">What applicants see</h3>
                 <label className="inline-flex min-h-11 items-center gap-3 text-meta text-text-2">
-                  Button colour
+                  Colour of the Request my call button
                   <input
                     type="color"
                     value={accent}
@@ -199,6 +201,8 @@ export function CareersPagePanel({
           </>
         )}
       </div>
+
+      </details>
 
       <ConfirmDialog
         open={turningOff}

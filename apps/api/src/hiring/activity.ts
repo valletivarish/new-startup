@@ -13,6 +13,7 @@
 
 import { sql, withTenantContext, type Database } from '@platform/db';
 
+import { IST_DAY_START } from '../integrations/calling-hours.js';
 import type { Actor } from './jobs.service.js';
 import { CLASSIFIED } from './summary.js';
 
@@ -52,6 +53,8 @@ const PHONE_CALLS = (org: string) => sql`
   from voice_sessions v
   join agent_sessions s on s.id = v.session_id
   where v.organization_id = ${org} and s.channel = 'phone' and not v.is_test
+    -- Hiring calls only: an assistant's call (no job) has its own Calls and Reports.
+    and v.job_id is not null
     and not exists (select 1 from jobs sj where sj.id = v.job_id and sj.is_sample)`;
 
 export async function loadHiringActivity(
@@ -71,14 +74,15 @@ export async function loadHiringActivity(
         (select count(*) from k join jobs j on j.id = k.job_id
            where k.queue = 'readyForReview' and j.status in ('draft', 'open')
              and k.fit->>'overall' = 'meets_all')::text as meets_all,
+        -- Hiring calls only: a contact's call (no job) belongs to its own screens.
         (select count(*) from call_requests where organization_id = ${org}
-           and status = 'scheduled')::text as scheduled,
+           and status = 'scheduled' and job_id is not null)::text as scheduled,
         (select coalesce(sum(duration_seconds), 0) from calls
            where date_trunc('month', at at time zone 'Asia/Kolkata')
              = date_trunc('month', now() at time zone 'Asia/Kolkata'))::text as seconds_month,
         (select count(*) from calls where status in ('pending', 'active'))::text as live,
-        -- Same day boundary the call limit enforces (database current_date).
-        (select count(*) from calls where at >= current_date)::text as today_limit_count`);
+        -- Same day boundary the call limit enforces: midnight India time.
+        (select count(*) from calls where at >= ${IST_DAY_START})::text as today_limit_count`);
 
     const daily = await tx.execute<Record<string, string>>(sql`
       with calls as (${PHONE_CALLS(org)}),
@@ -87,11 +91,12 @@ export async function loadHiringActivity(
                                (now() at time zone 'Asia/Kolkata')::date, interval '1 day')::date as day
       )
       select d.day::text as day,
-        count(c.*) filter (where c.status = 'ended')::text as answered,
+        -- They picked up and spoke, so a "call me later" counts as answered, like voicemail.
+        count(c.*) filter (where c.status = 'ended' or c.failure_reason = 'callback_requested')::text as answered,
         count(c.*) filter (where c.status = 'failed' and c.failure_reason = 'no_answer')::text as no_answer,
         count(c.*) filter (where c.status = 'failed' and c.failure_reason = 'busy')::text as busy,
         count(c.*) filter (where c.status = 'failed'
-          and coalesce(c.failure_reason, '') not in ('no_answer', 'busy'))::text as not_connected
+          and coalesce(c.failure_reason, '') not in ('no_answer', 'busy', 'callback_requested'))::text as not_connected
       from days d
       left join calls c on (c.at at time zone 'Asia/Kolkata')::date = d.day
       group by d.day order by d.day`);

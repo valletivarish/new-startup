@@ -15,6 +15,10 @@ describe('answerItems', () => {
     ]);
   });
 
+  it('names extra details in plain sentence case', () => {
+    expect(answerItems({ notice_period: '30 days', experience_years: '2' }, []).map((i) => i.question)).toEqual(['Notice period', 'Experience years']);
+  });
+
   it('counts nothing as a question when the job has none', () => {
     expect(answerItems({ notice: '30 days' }, [])).toEqual([{ question: 'Notice', answer: '30 days', extra: true }]);
     expect(answerItems(null, [])).toEqual([]);

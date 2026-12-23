@@ -15,6 +15,7 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import { rateLimitKey } from './rate-limit-key.js';
 import { randomUUID } from 'node:crypto';
 import { pino, type Logger } from 'pino';
+import { LOG_REDACT } from './observability/log-redact.js';
 import { createDatabase, type Database } from '@platform/db';
 import { type NotificationProvider } from '@platform/providers';
 
@@ -26,6 +27,9 @@ import { createAuth, type BetterAuthInstance } from './auth/better-auth.js';
 import { createNotificationTransport } from './notifications/create-notification-transport.js';
 import { createAuditService } from './audit/audit.service.js';
 import { AppModule } from './app.module.js';
+import type { RequestWithAuth } from './authz/authz.guard.js';
+import type { KeyUse } from './integrations/api-keys.use.js';
+import { KEY_USE_SERVICE } from './tokens.more.js';
 import { ApiExceptionFilter } from './http-exception.filter.js';
 import type { VoiceSessionAdapter } from './providers/elevenlabs/adapter.js';
 import { registerVoiceWebhookRawBody } from './providers/elevenlabs/webhook-raw-body.js';
@@ -63,17 +67,8 @@ export async function buildApp(
 
   const logger = pino({
     level: env.LOG_LEVEL,
-    // Credentials, tokens and cookies never reach the log (`07_CODING_RULES` §7).
-    redact: {
-      paths: [
-        'req.headers.authorization',
-        'req.headers.cookie',
-        '*.password',
-        '*.token',
-        '*.secret',
-      ],
-      censor: '[redacted]',
-    },
+    // Credentials, tokens and cookies never reach the log (`07_CODING_RULES` §7), nor phone numbers, transcripts or email addresses.
+    redact: LOG_REDACT,
   });
 
   const database = createDatabase({
@@ -140,6 +135,10 @@ export async function buildApp(
 
   registerVoiceWebhookRawBody(fastify);
   registerInboundEmailRawBody(fastify);
+  // A body-less POST that still says "JSON" (an API client's default header) is a call with no body, not an error.
+  fastify.addHook('onRequest', async (request) => {
+    if ((request.headers['content-length'] ?? '0') === '0' && !request.headers['transfer-encoding']) delete request.headers['content-type'];
+  });
 
   await fastify.register(fastifyCookie);
   await fastify.register(fastifyHelmet, {
@@ -166,6 +165,16 @@ export async function buildApp(
       message: `Too many requests. Try again in ${Math.ceil(context.ttl / 1000)}s`,
       request_id: request.id,
     }),
+  });
+
+  // What each API key did (N10): counted in memory, written every couple of seconds.
+  const keyUse = app.get<KeyUse>(KEY_USE_SERVICE);
+  fastify.addHook('onResponse', (request, reply, done) => {
+    const ctx = (request as RequestWithAuth).authContext;
+    if (ctx?.apiKey && ctx.organization) {
+      keyUse.record(ctx.organization.organizationId, ctx.apiKey.id, reply.statusCode, reply.elapsedTime, `${request.method} ${request.routeOptions?.url ?? ''}`);
+    }
+    done();
   });
 
   // -------------------------------------------------------------------------

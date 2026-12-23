@@ -29,8 +29,20 @@ describe('personState', () => {
     expect(tag('new', 'completed')).toContain('Ready for review');
     expect(tag('new', 'completed')).not.toContain('Not called yet');
     expect(tag('screening', 'not_called')).toContain('On hold');
-    expect(tag('reviewed', 'completed')).toContain('Moved forward');
+    expect(tag('reviewed', 'completed')).toContain('Shortlisted');
     expect(tag('new', 'failed')).toContain("Didn’t connect");
     expect(tag('new', 'failed', 'no_answer')).toContain("Didn’t connect · Rang out");
+  });
+
+  it('says HRVoice has stopped trying once the server marks a person not reached, but not after a decision or a call', () => {
+    const client = new QueryClient();
+    const tag = (stage: string, callStatus: string, notReached: boolean) =>
+      renderToStaticMarkup(
+        h(QueryClientProvider, { client }, h(PersonStateTag, { stage, callStatus, failureReason: 'no_answer', notReached })),
+      );
+    expect(tag('new', 'failed', true)).toContain('Couldn’t reach them. Stopped calling');
+    expect(tag('new', 'failed', false)).not.toContain('Stopped calling');
+    expect(tag('reviewed', 'failed', true)).not.toContain('Stopped calling');
+    expect(tag('new', 'calling', true)).not.toContain('Stopped calling');
   });
 });

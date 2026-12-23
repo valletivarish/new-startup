@@ -31,6 +31,8 @@ import {
   type TestActor,
 } from './setup/api-harness.js';
 import { appDatabase, superDatabase } from './setup/fixtures.js';
+import type { OwnLoopService } from '../src/providers/own-loop/own-loop.service.js';
+import { OWN_LOOP_SERVICE } from '../src/tokens.more.js';
 
 const REQ = JobRequirements.parse({
   salaryMinLakh: 4,
@@ -318,9 +320,9 @@ describe('requirements endpoints', () => {
 
 describe('workspace settings', () => {
   it('auto-advance is off by default; admins switch it, recruiters cannot', async () => {
-    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: false, defaultVoice: 'kore' });
-    expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: true })).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'kore' });
-    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'kore' });
+    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: false, defaultVoice: 'anika', callingHours: { startHour: 9, endHour: 20 }, callAgainTimes: 2, incomingNumber: null, companyNumber: null, recordingsKeptDays: null });
+    expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: true })).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'anika', callingHours: { startHour: 9, endHour: 20 }, callAgainTimes: 2, incomingNumber: null, companyNumber: null, recordingsKeptDays: null });
+    expect((await json('GET', '/organization/settings')).body).toEqual({ autoAdvanceMeetsAll: true, defaultVoice: 'anika', callingHours: { startHour: 9, endHour: 20 }, callAgainTimes: 2, incomingNumber: null, companyNumber: null, recordingsKeptDays: null });
     expect((await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: 'yes' })).status).toBe(422);
 
     const recruiter = await registerUser(api, 'fit-recruiter');
@@ -383,7 +385,7 @@ describe('fit after a call', () => {
         status: 'reviewed',
         automatic: true,
         actorUserId: null,
-        reason: 'Moved forward automatically: met all 4 requirements',
+        reason: 'Shortlisted automatically: met all 4 requirements',
       });
       const superDb = superDatabase();
       const audit = await superDb.db.execute<{ metadata: Record<string, string> }>(sql`
@@ -391,6 +393,8 @@ describe('fit after a call', () => {
       `);
       await superDb.close();
       expect(JSON.parse(audit[0]!.metadata['fit']!)).toMatchObject({ overall: 'meets_all' });
+      // The log is never erased, so it holds none of the person's words.
+      expect(audit[0]!.metadata['fit']).not.toContain('evidence');
     } finally {
       await json('PUT', '/organization/settings', { autoAdvanceMeetsAll: false });
     }
@@ -435,6 +439,7 @@ describe('fit after a call', () => {
       payload: { transcript: TRANSCRIPT, durationSeconds: 60, endedReason: 'completed', usage: {} },
     });
     expect(res.statusCode).toBeLessThan(300);
+    await api.built.app.get<OwnLoopService>(OWN_LOOP_SERVICE).drain(); // scoring runs after the save answers
     const one = await json<{ fit: { overall: string; items: { verdict: string }[] } }>('GET', `/jobs/${jobId}/candidates/${candidateId}`);
     expect(one.body.fit.overall).toBe('check');
     expect(one.body.fit.items.every((i) => i.verdict === 'unclear')).toBe(true);

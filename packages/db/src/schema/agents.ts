@@ -106,6 +106,14 @@ export const agentVersions = pgTable(
       onDelete: 'set null',
     }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** Saves of this draft (0060). A save made on an older number is refused, so two people cannot overwrite each other. */
+    revision: integer('revision').notNull().default(1),
+    /** Who saved it last (0060), for "Changed by ... a moment ago". */
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** On a version made by Restore: the version number it copies (0060). */
+    restoredFromVersion: integer('restored_from_version'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

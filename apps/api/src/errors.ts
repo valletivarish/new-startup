@@ -8,6 +8,10 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'conflict'
+  | 'stale_revision'
+  | 'count_changed'
+  | 'checks_failed'
+  | 'publish_blocked'
   | 'link_phone_conflict'
   | 'gone'
   | 'validation_failed'
@@ -19,8 +23,12 @@ export type ApiErrorCode =
   | 'call_limit_reached'
   | 'test_call_limit_reached'
   | 'service_unavailable'
+  | 'not_available'
+  | 'phone_line_unavailable'
   | 'closed_in_ats'
   | 'zoho_not_connected'
+  | 'out_of_minutes'
+  | 'membership_paused'
   | 'internal';
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -28,6 +36,10 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  stale_revision: 409,
+  count_changed: 409,
+  checks_failed: 422,
+  publish_blocked: 422,
   link_phone_conflict: 409,
   gone: 410,
   validation_failed: 422,
@@ -39,8 +51,12 @@ const STATUS: Record<ApiErrorCode, number> = {
   call_limit_reached: 429,
   test_call_limit_reached: 429,
   service_unavailable: 503,
+  not_available: 503,
+  phone_line_unavailable: 503,
   closed_in_ats: 409,
   zoho_not_connected: 409,
+  out_of_minutes: 402,
+  membership_paused: 402,
   internal: 500,
 };
 

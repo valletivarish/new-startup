@@ -1,5 +1,8 @@
 # Voice selection: Google Chirp 3 HD
 
+> Since 23 Dec 2026 new jobs start with **Anika** (ElevenLabs v4 Turbo, a premium voice), not Kore: the founder's
+> choice after hearing live test calls. This test covers the eight standard Google voices only.
+
 Chosen from our own clarity test (2026-10-18/19), not from memory. Full data is in
 `apps/web/public/voice-samples/multilingual/results.json`.
 

@@ -35,6 +35,8 @@ class CallMeter:
     stt_seconds: float = 0.0
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
+    # Of llm_input_tokens, those the model served from its prompt cache (cheaper).
+    llm_cached_input_tokens: int = 0
     tts_characters: int = 0
     interruptions: int = 0
     response_ms: list[float] = field(default_factory=list)
@@ -65,6 +67,7 @@ class CallMeter:
             "sttSeconds": int(round(self.stt_seconds)),
             "llmInputTokens": self.llm_input_tokens,
             "llmOutputTokens": self.llm_output_tokens,
+            "llmCachedInputTokens": self.llm_cached_input_tokens,
             "ttsCharacters": self.tts_characters,
             "responseP50Ms": percentile(self.response_ms, 50),
             "responseP90Ms": percentile(self.response_ms, 90),
@@ -97,6 +100,7 @@ class MeterObserver(BaseObserver):
                 if isinstance(item, LLMUsageMetricsData):
                     self._meter.llm_input_tokens += item.value.prompt_tokens or 0
                     self._meter.llm_output_tokens += item.value.completion_tokens or 0
+                    self._meter.llm_cached_input_tokens += item.value.cache_read_input_tokens or 0
                 elif isinstance(item, TTSUsageMetricsData):
                     self._meter.tts_characters += item.value or 0
                 elif isinstance(item, STTUsageMetricsData):

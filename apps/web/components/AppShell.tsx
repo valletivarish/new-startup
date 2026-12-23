@@ -23,11 +23,15 @@ import { OfflineBanner } from '@/components/ui/offline-banner';
 import { openCommandMenu, searchTitle } from '@/components/layout/CommandMenu';
 import { UserMenu } from '@/components/layout/app-shell/account';
 import { MobileTabBar, MobileTopBar } from '@/components/layout/app-shell/mobile';
+import { useFirstGoal } from '@/components/home/first-goal';
 import { buildNav, isAppPath, routeHeader } from '@/components/layout/app-shell/nav';
+import { productOfPath } from '@/lib/products';
 import { Sidebar } from '@/components/layout/app-shell/sidebar';
+import { ProductSwitcher } from '@/components/layout/app-shell/product-switcher';
 import { HelpButton } from '@/components/support/help-panel';
 import { ProductTour } from '@/components/tour/product-tour';
 import { NoWorkspace } from '@/components/layout/no-workspace';
+import { VerifyEmailBar } from '@/components/layout/verify-email-bar';
 
 const noSubscribe = () => () => {};
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform);
@@ -142,7 +146,9 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
   const profile = pageProfile ?? me.data ?? null;
   const online = useOnline();
   const { labels } = useUseCase();
-  const nav = useMemo(() => buildNav(labels), [labels]);
+  const product = productOfPath(pathname);
+  const [goal] = useFirstGoal(profile?.activeOrganization?.id);
+  const nav = useMemo(() => buildNav(labels, product, goal), [labels, product, goal]);
   const apple = useSyncExternalStore(noSubscribe, isApple, () => true);
 
   // Pages still load their own profile. Keep the shared cache on it, so the command menu and the
@@ -153,7 +159,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
 
   // undefined while unknown (gated items wait as placeholders); null when there is no workspace
   // or the profile failed to load (only ungated items show).
-  // `platform.admin` is not a workspace permission: it marks the platform owner (cost dashboard).
+  // `platform.admin` is not a company permission: it marks the platform owner (cost dashboard).
   const permissions = profile
     ? [...(profile.activeOrganization?.permissions ?? []), ...(profile.isPlatformAdmin ? ['platform.admin'] : [])]
     : me.isError
@@ -197,6 +203,8 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:py-3 md:pr-3">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-canvas bg-canvas md:rounded-canvas md:shadow-card">
             <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-border pl-6 pr-5 md:flex">
+              <ProductSwitcher />
+              {breadcrumb?.length || heading ? <span aria-hidden className="h-5 w-px shrink-0 bg-border" /> : null}
               <div className="min-w-0 flex-1">
                 {breadcrumb?.length ? (
                   <Breadcrumb items={breadcrumb} />
@@ -205,6 +213,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
                 ) : null}
               </div>
               {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+              {product.ready ? (
               <button
                 type="button"
                 onClick={() => openCommandMenu()}
@@ -215,6 +224,7 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
                 <Search aria-hidden strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{searchTitle(labels)}</span>
               </button>
+              ) : null}
               {permissions === undefined ? (
                 // Holds the help button's place until permissions arrive, so the search pill doesn't slide left.
                 <span aria-hidden className="size-10 shrink-0 [@media(pointer:coarse)]:size-11" />
@@ -233,6 +243,8 @@ function Frame({ children, pathname }: { children: ReactNode; pathname: string }
               tabIndex={-1}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
             >
+              {/* Inside the scroll, so it moves off the page title instead of sitting on it. */}
+              <VerifyEmailBar profile={profile} />
               {children}
             </div>
           </div>

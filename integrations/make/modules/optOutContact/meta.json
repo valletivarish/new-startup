@@ -1,0 +1,5 @@
+{
+  "type": "action",
+  "label": "Opt a contact out",
+  "description": "The person asked not to be called: queued calls to them are cancelled. Nothing here can undo it."
+}

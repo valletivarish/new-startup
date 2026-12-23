@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { formatDuration, formatPhone, formatPhoneMasked, formatWhen, shortRef } from './format';
 
 describe('formatWhen', () => {
+  it('can read the clock of a named zone, whatever the browser is on', () => {
+    expect(formatWhen('2026-12-23T01:00:00Z', new Date('2026-12-23T12:00:00Z'), 'Asia/Kolkata')).toBe('23 Dec, 6:30 am, India time');
+  });
   const now = new Date(2026, 9, 1, 18, 0);
 
   it('reads en-IN with a 24-hour time', () => {
@@ -50,6 +53,7 @@ describe('formatPhone', () => {
     expect(formatPhone('+919000000211')).toBe('+91 90000 00211');
     expect(formatPhone('+91 98765 43210')).toBe('+91 98765 43210');
     expect(formatPhone('+6512345678')).toBe('+65 12345678');
+    expect(formatPhone('+14155550132')).toBe('+1 415 555 0132');
   });
 
   it('shows missing as missing', () => {

@@ -74,6 +74,11 @@ async function createKey(
   return JSON.parse(res.body);
 }
 
+/** A route a usage-only key may not call (it may call /v1/ping: any key can prove it works). */
+function jobs(key: string) {
+  return api.request({ method: 'GET', url: '/v1/jobs', headers: { authorization: `Bearer ${key}` } });
+}
+
 function ping(key: string) {
   return api.request({
     method: 'GET',
@@ -85,7 +90,7 @@ function ping(key: string) {
 describe('company API keys', () => {
   it('creates a key shown once and lists it by prefix only', async () => {
     const created = await createKey(owner, ['jobs'], 'live');
-    expect(created.key).toMatch(/^hrv_live_[A-Za-z0-9]{32}$/);
+    expect(created.key).toMatch(/^nx_live_[A-Za-z0-9]{32}$/);
     expect(created.prefix).toBe(created.key.slice(0, 12));
 
     const list = await api.request({
@@ -109,7 +114,7 @@ describe('company API keys', () => {
     });
 
     const test = await createKey(owner, ['jobs'], 'test');
-    expect(test.key).toMatch(/^hrv_test_[A-Za-z0-9]{32}$/);
+    expect(test.key).toMatch(/^nx_test_[A-Za-z0-9]{32}$/);
   });
 
   it("Bearer key reaches GET /v1/ping with the key's org", async () => {
@@ -124,7 +129,7 @@ describe('company API keys', () => {
 
   it('scopes limit permissions', async () => {
     const created = await createKey(owner, ['usage']);
-    const res = await ping(created.key);
+    const res = await jobs(created.key);
     expect(res.statusCode).toBe(403);
   });
 
@@ -249,6 +254,7 @@ describe('company API keys', () => {
         email: PLATFORM_ADMIN_EMAIL,
         password: 'correct-horse-battery-staple',
         name: 'platform-admin',
+        acceptedTerms: true,
       },
     });
     expect(signUp.statusCode).toBe(200);
@@ -322,7 +328,7 @@ describe('company API keys', () => {
 
   it("a key's permission denial is audited with the key id", async () => {
     const created = await createKey(owner, ['usage']);
-    expect((await ping(created.key)).statusCode).toBe(403);
+    expect((await jobs(created.key)).statusCode).toBe(403);
     const rows = await auditFor('authz.denied', created.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.actor_user_id).toBe(owner.userId);
@@ -344,6 +350,7 @@ describe('company API keys', () => {
         roleId: 'r',
         roleKey: 'owner',
         permissions: new Set(['candidates.read_pii']),
+        products: ['hrvoice'],
       },
       apiKey: { id: 'key-1', name: 'ATS', mode: 'test' },
     };

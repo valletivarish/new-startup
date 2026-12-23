@@ -10,6 +10,7 @@ import {
   Circle,
   CircleCheck,
   CircleDashed,
+  ChevronRight,
   FileText,
   Hourglass,
   PenLine,
@@ -20,13 +21,14 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { VoicePicker } from '@/components/voice/voice-picker';
-import { DEFAULT_VOICE, DEFAULT_VOICE_STYLE, type VoiceStyle } from '@/lib/voices';
-import { callCardText, callVoiceLine, cleanQuestions, jobReadiness, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
+import { DEFAULT_VOICE, DEFAULT_VOICE_STYLE, PREMIUM_LANGUAGES, type VoiceStyle } from '@/lib/voices';
+import { callVoiceLine, cleanQuestions, jobReadiness, knowledgeWarningLines, readinessLine, sameQuestions } from '@/components/jobs/setup';
 import { lineOf } from '@/features/readiness/model';
 import { jobReadinessQueryKey, useJobReadiness } from '@/features/readiness/use-job-readiness';
 import { requirementsDirty, toForm, type RequirementsForm } from '@/components/jobs/requirements';
 import { RequirementsEditor, RequirementsSummary } from '@/components/jobs/requirements-form';
 import { CareersPagePanel } from '@/components/jobs/careers-page-panel';
+import { BrowserCallPanel } from '@/components/candidates/browser-call-panel';
 import { JobPageHeader } from '@/components/jobs/job-page-header';
 import { JOB_ACTION_LABEL } from '@/lib/status-labels';
 import { Button } from '@/components/ui/button';
@@ -114,6 +116,8 @@ function JobSetup({ publicId }: { publicId: string }) {
   const { labels } = useUseCase();
 
   const [job, setJob] = useState<Job | null>(null);
+  /** Which setup step is open; null until the person picks one, then the first step is open while it's empty. */
+  const [openCard, setOpenCard] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [docsPreparing, setDocsPreparing] = useState(false);
@@ -133,7 +137,11 @@ function JobSetup({ publicId }: { publicId: string }) {
   const [changingStatus, setChangingStatus] = useState<JobStatus | null>(null);
   // null when the roster couldn't be read: shown as unknown, never as 0.
   const [peopleTotal, setPeopleTotal] = useState<number | null>(null);
+  // The first person on the job, whom the practice call plays.
+  const [firstPerson, setFirstPerson] = useState<{ id: string; name: string } | null>(null);
   const hydrated = useRef(false);
+  // The roster is refused without candidates.read, so a Viewer never asks for it.
+  const canReadPeople = useRef(false);
   const questionInputs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const addQuestionButton = useRef<HTMLButtonElement>(null);
 
@@ -155,6 +163,17 @@ function JobSetup({ publicId }: { publicId: string }) {
     }
   }, [jobId]);
 
+  const reloadPeopleTotal = useCallback(async () => {
+    try {
+      const roster = await listJobCandidates(jobId, { limit: 1 });
+      setPeopleTotal(roster.totals.all);
+      const first = roster.candidates[0];
+      setFirstPerson(first ? { id: first.candidateId, name: first.candidate.fullName } : null);
+    } catch {
+      setPeopleTotal(null);
+    }
+  }, [jobId]);
+
   const reload = useCallback(async () => {
     setLoading(true);
     try {
@@ -172,18 +191,13 @@ function JobSetup({ publicId }: { publicId: string }) {
         setRequirementsForm(toForm(j.requirements));
       }
       void reloadJobKnowledge();
-      try {
-        const roster = await listJobCandidates(jobId, { limit: 1 });
-        setPeopleTotal(roster.totals.all);
-      } catch {
-        setPeopleTotal(null);
-      }
+      if (canReadPeople.current) await reloadPeopleTotal();
     } catch (e) {
       setLoadError(e);
     } finally {
       setLoading(false);
     }
-  }, [jobId, queryClient, reloadJobKnowledge]);
+  }, [jobId, queryClient, reloadJobKnowledge, reloadPeopleTotal]);
 
   useEffect(() => {
     void reload();
@@ -220,6 +234,13 @@ function JobSetup({ publicId }: { publicId: string }) {
 
   const permissions = me.data?.activeOrganization?.permissions ?? [];
   const canEdit = permissions.includes('jobs.update');
+  const canSeePeople = permissions.includes('candidates.read');
+  const canTry = permissions.includes('calls.initiate') || permissions.includes('agents.test');
+  canReadPeople.current = canSeePeople;
+  // The profile may arrive after the first load.
+  useEffect(() => {
+    if (canSeePeople) void reloadPeopleTotal();
+  }, [canSeePeople, reloadPeopleTotal]);
   // The same calling-number check as Settings and the candidates board.
   const line = lineOf(useJobReadiness(publicId).readiness);
   const showSkeleton = useHeldLoading(loading && !job);
@@ -250,7 +271,7 @@ function JobSetup({ publicId }: { publicId: string }) {
         withDescription
           ? 'Description and questions saved.'
           : cleaned.length === 0
-            ? 'Saved. Calls ask no must-ask questions.'
+            ? 'Saved. Calls ask only the standard screening questions.'
             : 'Questions saved.',
       );
       await reload();
@@ -449,6 +470,8 @@ function JobSetup({ publicId }: { publicId: string }) {
   }
 
   const readiness = jobReadiness(job, jobKnowledge, line);
+  const openStep = openCard ?? (canEdit && readiness.description === 'missing' ? 'job-description' : null);
+  const card = (id: string) => ({ open: openStep === id, onToggle: () => setOpenCard(openStep === id ? '' : id) });
 
   return (
     <AppShell
@@ -483,6 +506,7 @@ function JobSetup({ publicId }: { publicId: string }) {
           <div className="min-w-0 space-y-6">
             <SetupCard
               id="job-description"
+              {...card('job-description')}
               step={canEdit ? 1 : undefined}
               title="Job description"
               description="Used on every call for this job."
@@ -524,7 +548,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                         maxLength={MAX_DESCRIPTION_CHARS}
                         aria-labelledby="job-description-title"
                         aria-describedby="job-description-count"
-                        placeholder="Paste the job description here. Or write a few lines about the job and choose Draft from notes."
+                        placeholder="Paste the job description here. Or write a few lines about the job and choose Write it for me from my notes."
                       />
                       <p id="job-description-count" className="m-0 text-meta tabular-nums text-text-3">
                         {jdText.length.toLocaleString('en-IN')} of {MAX_DESCRIPTION_CHARS.toLocaleString('en-IN')} characters
@@ -539,7 +563,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                           onClick={() => void onAssistJd('generate')}
                         >
                           <Sparkles aria-hidden strokeWidth={1.5} />
-                          Draft from notes
+                          Write it for me from my notes
                         </Button>
                         <Button
                           type="button"
@@ -549,7 +573,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                           disabled={assisting !== null || savingJdText}
                           onClick={() => void onAssistJd('format')}
                         >
-                          Clean up formatting
+                          Tidy the text
                         </Button>
                         <Button
                           type="button"
@@ -632,9 +656,10 @@ function JobSetup({ publicId }: { publicId: string }) {
 
             <SetupCard
               id="questions"
+              {...card('questions')}
               step={canEdit ? 2 : undefined}
-              title="Must-ask questions"
-              description="Asked on every call. If you add none, HRVoice asks its standard screening questions."
+              title="Questions"
+              description="HRVoice asks these on every call. If you add none, it asks its standard screening questions."
               badge={
                 canEdit && questionsDirty ? (
                   <UnsavedBadge />
@@ -693,7 +718,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                     </ol>
                   ) : (
                     <p className="m-0 rounded-card-sm border border-dashed border-border-input px-4 py-5 text-center text-text-2">
-                      No must-ask questions yet. Add your own, or let the description suggest some.
+                      No questions yet. Add your own, or let HRVoice suggest some from the description.
                     </p>
                   )}
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -717,7 +742,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                       onClick={() => void onAssistJd('questions')}
                     >
                       <Sparkles aria-hidden strokeWidth={1.5} />
-                      Suggest from the description
+                      Write questions for me from the description
                     </Button>
                     {questions.length > 1 ? (
                       <Button
@@ -761,15 +786,16 @@ function JobSetup({ publicId }: { publicId: string }) {
                   ))}
                 </ol>
               ) : (
-                <p className="m-0 text-text-2">No must-ask questions.</p>
+                <p className="m-0 text-text-2">No questions added.</p>
               )}
             </SetupCard>
 
             <SetupCard
               id="requirements"
+              {...card('requirements')}
               step={canEdit ? 3 : undefined}
               title="Requirements"
-              description="What the role needs. After each call, the answers are checked against these, so candidates sort into Meets all, Needs a look and Doesn’t meet. You decide who moves forward."
+              description="What the person needs for the job. After each call, HRVoice checks the answers against these and marks each candidate Meets all, Needs a look or Doesn’t meet. You decide who to shortlist."
               badge={
                 canEdit && reqDirty ? (
                   <UnsavedBadge />
@@ -779,7 +805,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                   </StatusBadge>
                 ) : (
                   <StatusBadge tone="neutral" icon={CircleDashed}>
-                    Optional
+                    Needed to see who fits
                   </StatusBadge>
                 )
               }
@@ -800,9 +826,10 @@ function JobSetup({ publicId }: { publicId: string }) {
 
             <SetupCard
               id="agent"
+              {...card('agent')}
               step={canEdit ? 4 : undefined}
-              title="The call"
-              description="The voice, speaking style and language candidates hear on this job’s calls."
+              title="How HRVoice sounds"
+              description="The voice, speaking style and language candidates hear."
             >
               {canEdit ? (
                 <div className="grid gap-6">
@@ -815,7 +842,11 @@ function JobSetup({ publicId }: { publicId: string }) {
                       onStyleChange={(s) => void onStyle(s)}
                     />
                   </div>
-                  <Field label="Call language" hint="Spoken on calls for this job." className="max-w-xs">
+                  <Field
+                    label="Call language"
+                    hint={PREMIUM_LANGUAGES.includes(savedLanguage) ? 'Malayalam costs more: a 2-minute call uses 3 minutes.' : 'The language HRVoice speaks on this job’s calls.'}
+                    className="max-w-xs"
+                  >
                     <Select
                       value={savedLanguage}
                       onChange={(e) => void onLanguage(isScreeningLanguage(e.target.value) ? e.target.value : 'en')}
@@ -823,6 +854,7 @@ function JobSetup({ publicId }: { publicId: string }) {
                       {(Object.keys(SCREENING_LANGUAGE_LABEL) as ScreeningLanguage[]).map((code) => (
                         <option key={code} value={code}>
                           {SCREENING_LANGUAGE_LABEL[code]}
+                          {PREMIUM_LANGUAGES.includes(code) ? ' (costs more)' : ''}
                         </option>
                       ))}
                     </Select>
@@ -831,8 +863,17 @@ function JobSetup({ publicId }: { publicId: string }) {
               ) : (
                 <p className="m-0 text-text">{callVoiceLine(job)}</p>
               )}
-              <p className="m-0 mt-4 text-meta text-text-3">{callCardText(line)}</p>
             </SetupCard>
+            <PracticeCall
+              jobId={jobId}
+              job={job}
+              person={firstPerson}
+              canTry={canTry}
+              unsaved={jdDirty || questionsDirty}
+              describe={readiness.ready}
+              addHref={`/jobs/${toPublicId(jobId)}/people?add=1`}
+              contact={labels.contact.one.toLowerCase()}
+            />
             {permissions.includes('integrations.read') ? (
               <CareersPagePanel jobId={jobId} jobTitle={job.title} permissions={permissions} />
             ) : null}
@@ -847,6 +888,7 @@ function JobSetup({ publicId }: { publicId: string }) {
             canEdit={canEdit}
             changingStatus={changingStatus}
             onStatus={(s) => void onJobStatusChange(s)}
+            onOpen={setOpenCard}
           />
         </div>
       </PageMain>
@@ -861,7 +903,11 @@ function SetupCard({
   description,
   badge,
   children,
+  open,
+  onToggle,
 }: {
+  open: boolean;
+  onToggle: () => void;
   id: string;
   /** The step's number, for people who can edit the job. */
   step?: number;
@@ -876,22 +922,32 @@ function SetupCard({
       aria-labelledby={`${id}-title`}
       className="scroll-mt-6 rounded-card border border-border bg-canvas p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id={`${id}-title`} className="m-0 text-title font-semibold text-text">
-          {step ? (
-            <>
-              <span aria-hidden className="mr-2 tabular-nums text-text-3">
-                {step}
-              </span>
-              <span className="sr-only">Step {step}: </span>
-            </>
-          ) : null}
-          {title}
-        </h2>
-        {badge}
+      <h2 id={`${id}-title`} className="m-0 text-title font-semibold text-text">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-body`}
+          onClick={onToggle}
+          className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 text-left"
+        >
+          <span className="flex items-center gap-2">
+            <ChevronRight aria-hidden strokeWidth={1.5} className={cn('size-4 text-text-3 transition-transform duration-fast', open && 'rotate-90')} />
+            {step ? (
+              <>
+                <span aria-hidden className="tabular-nums text-text-3">{step}</span>
+                <span className="sr-only">Step {step}: </span>
+              </>
+            ) : null}
+            {title}
+          </span>
+          <span className="text-body font-normal">{badge}</span>
+        </button>
+      </h2>
+      {/* Hidden, not removed, so unsaved edits survive closing the step. */}
+      <div id={`${id}-body`} hidden={!open}>
+        <p className="mb-0 mt-1 max-w-[65ch] text-text-2">{description}</p>
+        <div className="mt-5">{children}</div>
       </div>
-      <p className="mb-0 mt-1 max-w-[65ch] text-text-2">{description}</p>
-      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -900,7 +956,7 @@ function SetupCard({
 function EngineCard({ job, onChange }: { job: Job; onChange: (job: Job) => void }) {
   const [saving, setSaving] = useState(false);
   const current = job.voiceEngine ?? GOOGLE_VOICE_ENGINE;
-  const persona = job.voicePersona ?? 'kore';
+  const persona = job.voicePersona ?? DEFAULT_VOICE;
   const ttsModel = job.ttsModel ?? 'gemini_flash';
   async function pick(engine: VoiceEngine, voice: { persona?: VoicePersona; ttsModel?: TtsModel } = {}) {
     setSaving(true);
@@ -1009,6 +1065,59 @@ function Documents({ sources }: { sources: JobKnowledgeSource[] }) {
   );
 }
 
+/**
+ * Hear a practice call for this job: the saved questions asked of its first person, played by you in the browser.
+ * ponytail: it needs a person on the job (calls are tied to one); a job with nobody is asked to add one first.
+ */
+function PracticeCall({
+  jobId,
+  job,
+  person,
+  canTry,
+  unsaved,
+  describe,
+  addHref,
+  contact,
+}: {
+  jobId: string;
+  job: Job;
+  person: { id: string; name: string } | null;
+  canTry: boolean;
+  unsaved: boolean;
+  /** The description is in, so a call has something to say. */
+  describe: boolean;
+  addHref: string;
+  contact: string;
+}) {
+  if (!canTry || !job.agentId) return null;
+  if (!describe || !person || unsaved) {
+    return (
+      <section aria-labelledby="practice-title" className="rounded-card border border-border bg-canvas p-5 sm:p-6">
+        <h2 id="practice-title" className="m-0 text-title font-semibold text-text">
+          Hear a practice call
+        </h2>
+        <p className="mb-0 mt-1 max-w-[65ch] text-text-2">
+          {!describe
+            ? `Add the job description and one ${contact}. Then you can hear a call that asks your questions. No phone rings.`
+            : unsaved
+              ? 'Save your changes first. The practice call asks the questions that are saved.'
+              : `Add one ${contact} to this job (you play them), then you can hear a call that asks your questions. No phone rings.`}
+        </p>
+        {describe && !unsaved ? (
+          <Button asChild variant="secondary" className="mt-4">
+            <Link href={addHref}>Add people</Link>
+          </Button>
+        ) : null}
+      </section>
+    );
+  }
+  return (
+    <div id="practice-call" className="scroll-mt-6">
+      <BrowserCallPanel jobId={jobId} agentId={job.agentId} candidateId={person.id} candidateName={person.name} questions={job.screeningQuestions ?? []} />
+    </div>
+  );
+}
+
 function ReadyPanel({
   readiness: r,
   peopleTotal,
@@ -1017,7 +1126,9 @@ function ReadyPanel({
   canEdit,
   changingStatus,
   onStatus,
+  onOpen,
 }: {
+  onOpen: (anchor: string) => void;
   readiness: ReturnType<typeof jobReadiness>;
   peopleTotal: number | null;
   contact: { one: string; many: string };
@@ -1026,7 +1137,7 @@ function ReadyPanel({
   changingStatus: JobStatus | null;
   onStatus: (status: JobStatus) => void;
 }) {
-  const steps: { anchor: string; href?: string; label: string; done: boolean; optional?: boolean; detail: string }[] = [
+  const steps: { anchor: string; label: string; done: boolean; optional?: boolean; detail: string }[] = [
     {
       anchor: 'job-description',
       label: 'Job description',
@@ -1035,7 +1146,7 @@ function ReadyPanel({
     },
     {
       anchor: 'questions',
-      label: 'Must-ask questions',
+      label: 'Questions',
       done: r.questions > 0,
       optional: true,
       detail: r.questions > 0 ? `${r.questions} saved` : 'Optional',
@@ -1045,19 +1156,7 @@ function ReadyPanel({
       label: 'Requirements',
       done: r.requirements > 0,
       optional: true,
-      detail: r.requirements > 0 ? `${r.requirements} set` : 'Optional. HRVoice marks who meets them',
-    },
-    {
-      anchor: 'calling-number',
-      href: '/settings/calling',
-      label: 'Calling number',
-      done: r.line === 'connected',
-      detail: {
-        connected: 'Connected',
-        'not-connected': 'Not connected yet',
-        checking: 'Checking…',
-        unknown: 'Not checked',
-      }[r.line],
+      detail: r.requirements > 0 ? `${r.requirements} set` : 'Needed to see who fits',
     },
   ];
   const left = steps.filter((s) => !s.optional && !s.done).length;
@@ -1070,10 +1169,10 @@ function ReadyPanel({
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="ready-title" className="m-0 text-title font-semibold text-text">
-          Before you call
+          Ready?
         </h2>
         <p className="m-0 text-label tabular-nums text-text-2">
-          {left === 0 ? 'Ready for phone calls' : `${left} ${left === 1 ? 'step' : 'steps'} left`}
+          {left === 0 ? 'Ready for practice calls' : `${left} ${left === 1 ? 'step' : 'steps'} left`}
         </p>
       </div>
       <ul role="list" className="m-0 mt-3 list-none p-0">
@@ -1082,7 +1181,8 @@ function ReadyPanel({
           return (
             <li key={step.anchor}>
               <Link
-                href={step.href ?? `#${step.anchor}`}
+                href={`#${step.anchor}`}
+                onClick={() => onOpen(step.anchor)}
                 className="-mx-2 flex min-h-12 items-center gap-3 rounded-input px-2 py-1.5 text-text no-underline transition-colors duration-fast hover:bg-subtle"
               >
                 <Icon
@@ -1105,13 +1205,13 @@ function ReadyPanel({
         {peopleTotal !== null ? (
           <p className="m-0 text-meta text-text-3">
             {peopleTotal === 0
-              ? `No ${contact.many.toLowerCase()} on this job yet. Add them, then call them from the list.`
-              : `${peopleTotal} ${(peopleTotal === 1 ? contact.one : contact.many).toLowerCase()} on this job.${r.ready ? ' Call them from the list.' : ''}`}
+              ? `No ${contact.many.toLowerCase()} on this job yet.`
+              : `${peopleTotal} ${(peopleTotal === 1 ? contact.one : contact.many).toLowerCase()} on this job.`}
           </p>
         ) : null}
         <Button asChild variant="secondary" className={cn('w-full', peopleTotal !== null && 'mt-3')}>
-          <Link href={boardHref}>
-            {peopleTotal === 0 ? 'Add people' : 'Go to People'}
+          <Link href={peopleTotal === 0 ? `${boardHref}?add=1` : boardHref}>
+            {peopleTotal === 0 ? 'Add people' : `Go to ${contact.many.toLowerCase()}`}
             <ArrowRight aria-hidden strokeWidth={1.5} />
           </Link>
         </Button>
@@ -1119,10 +1219,10 @@ function ReadyPanel({
 
       <div id="job-status" className="mt-4 scroll-mt-6 border-t border-border pt-4">
         <h3 className="m-0 text-label font-medium text-text">
-          Job status: <span className="font-normal text-text-2">{{ open: 'Active', draft: 'Draft', closed: 'Closed' }[r.status]}</span>
+          Job status: <span className="font-normal text-text-2">{{ open: 'Open', draft: 'Not open yet', closed: 'Closed' }[r.status]}</span>
         </h3>
         <p className="mb-0 mt-1 text-meta text-text-2">
-          Calls work whatever the status. Closing the job stops new applicants from your careers page.
+          {{ open: 'It shows on your careers page and takes applications. It does not start any calls.', draft: 'Only needed if people apply from your website. You can add people and call them without it.', closed: 'No new applicants. You can open it again.' }[r.status]}
         </p>
         {canEdit ? (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1131,7 +1231,7 @@ function ReadyPanel({
                 key={s}
                 type="button"
                 size="sm"
-                variant={s === 'open' ? (r.ready ? 'primary' : 'secondary') : 'tertiary'}
+                variant={s === 'open' ? 'secondary' : 'tertiary'}
                 loading={changingStatus === s}
                 disabled={changingStatus !== null && changingStatus !== s}
                 onClick={() => onStatus(s)}

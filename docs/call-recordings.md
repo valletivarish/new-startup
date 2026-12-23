@@ -35,7 +35,7 @@ on every redeploy. Set the bucket before real calls.
 
 ### What the founder must set up in Google Cloud (nothing is created by the code)
 
-1. **A bucket** in project `hrvoice-prod-10097299`, in an India region (for example `asia-south1`), named
+1. **A bucket** in project `project-0fe1c39a-4c3b-4786-9eb`, in an India region (for example `asia-south1`), named
    for example `hrvoice-call-recordings`. Uniform bucket-level access on, public access prevented, no
    public ACLs, versioning off (deleting a person must really delete the audio).
 2. **Access for the VM's service account** (the one the api container uses through the metadata server):

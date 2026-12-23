@@ -1,0 +1,15 @@
+{
+  "url": "/v1/agents",
+  "method": "GET",
+  "qs": {
+    "status": "published",
+    "limit": 100
+  },
+  "response": {
+    "iterate": "{{body.agents}}",
+    "output": {
+      "label": "{{item.name}}",
+      "value": "{{item.id}}"
+    }
+  }
+}

@@ -9,6 +9,7 @@ import type { AuditService } from '../audit/audit.service.js';
 import { ApiError } from '../errors.js';
 import { parse, searchText } from '../validate.js';
 import { AUDIT_SERVICE, DATABASE } from '../tokens.js';
+import { pathOnly } from '../observability/log-redact.js';
 import { countSources, listPeople, PEOPLE_DEFAULT_LIMIT, PEOPLE_MAX_LIMIT } from './people.js';
 
 const PeopleQuery = z.object({
@@ -41,7 +42,7 @@ export class PeopleController {
         organizationId: actor.organizationId,
         actorUserId: actor.userId,
         eventType: 'authz.sensitive_access',
-        metadata: { permission: 'candidates.read_pii', method: req.method, url: req.url },
+        metadata: { permission: 'candidates.read_pii', method: req.method, url: pathOnly(req.url) },
       });
     }
     const q = parse(PeopleQuery, query ?? {});

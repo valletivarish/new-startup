@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callCardText, callVoiceLine, hasJobDescription, jobReadiness, jobStatusLabel, knowledgeWarningLines, readinessLine, sameQuestions } from './setup';
+import { callVoiceLine, hasJobDescription, jobReadiness, knowledgeWarningLines, readinessLine, sameQuestions } from './setup';
 
 const job = {
   description: '',
@@ -36,11 +36,8 @@ describe('job readiness', () => {
     const r = jobReadiness({ ...job, description: longText }, [], 'not-connected');
     expect(r.ready).toBe(true);
     expect(r.phoneReady).toBe(false);
-    expect(readinessLine(r)).toBe(
-      'Phone calls start once your calling number is connected. Test calls in your browser work now.',
-    );
-    expect(jobStatusLabel(r)).toBe('Active · browser test calls only');
-    expect(jobStatusLabel({ ...r, line: 'connected' })).toBeNull();
+    // The header says it once, in the shared real-calls sentence, so this line stays empty.
+    expect(readinessLine(r)).toBeNull();
     expect(readinessLine(jobReadiness({ ...job, description: longText }, [], 'checking'))).toBeNull();
   });
 
@@ -49,14 +46,6 @@ describe('job readiness', () => {
     expect(readinessLine(jobReadiness(job, [{ readyDocs: 0, pendingDocs: 1 }], 'connected'))).toBe(
       'Before calling, wait for the description file to be read.',
     );
-  });
-
-  it('the call card never mentions a setup or an agent', () => {
-    expect(callCardText('connected')).toBe('Ready to call.');
-    expect(callCardText('not-connected')).toBe('Ready for test calls in your browser.');
-    for (const line of ['connected', 'not-connected', 'checking', 'unknown'] as const) {
-      expect(callCardText(line)).not.toMatch(/agent|setup/i);
-    }
   });
 
   it('compares questions as they will be saved', () => {

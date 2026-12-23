@@ -5,35 +5,44 @@ export interface SettingsContext {
   can: (permission: string) => boolean;
   /** A hiring system can be connected here, or one already is. */
   sourcesAvailable: boolean;
+  /** This person may use the product (the products on their membership; owners and admins have all). */
+  hasProduct: (id: string) => boolean;
 }
 
 export interface SettingsSection {
   slug: string;
   label: string;
-  /** Menu group: the workspace's settings, or the person's own. */
-  group: 'workspace' | 'you';
-  /** Needs a workspace (everything except Your account). */
+  /** Needs a company (everything except Your account). */
   permission?: string;
   visible?: (ctx: SettingsContext) => boolean;
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { slug: 'company', label: 'General', group: 'workspace' },
-  { slug: 'team', label: 'Members', group: 'workspace', visible: (c) => c.can('users.read') || c.can('users.invite') },
-  { slug: 'roles', label: 'Access levels', group: 'workspace', permission: 'roles.read' },
-  { slug: 'calling', label: 'Calling', group: 'workspace' },
-  { slug: 'documents', label: 'Company documents', group: 'workspace', permission: 'knowledge.read' },
+  { slug: 'company', label: 'General' },
+  { slug: 'team', label: 'Members', visible: (c) => c.can('users.read') || c.can('users.invite') },
+  { slug: 'roles', label: 'What each person can do', permission: 'roles.read' },
+  { slug: 'calling', label: 'Calling' },
   {
-    slug: 'sources',
-    label: 'Connected systems',
-    group: 'workspace',
-    permission: 'integrations.read',
-    visible: (c) => c.sourcesAvailable,
+    slug: 'receptionist',
+    label: 'Incoming calls',
+    permission: 'organization.read',
+    visible: (c) => c.hasProduct('receptionvoice'),
   },
-  { slug: 'activity', label: 'Activity log', group: 'workspace', permission: 'audit.read' },
-  { slug: 'advanced', label: 'Developers', group: 'workspace', permission: 'integrations.read' },
-  { slug: 'account', label: 'Your account', group: 'you' },
+  { slug: 'do-not-call', label: 'Do not call', permission: 'contacts.read' },
+  { slug: 'billing', label: 'Billing', permission: 'usage.read' },
+  { slug: 'documents', label: 'Documents', permission: 'knowledge.read' },
+  // The hiring-system page (/settings/sources) is opened from a row here; it has no menu entry of its own.
+  { slug: 'connections', label: 'Connections', permission: 'integrations.read' },
+  { slug: 'activity', label: 'Activity', permission: 'audit.read' },
+  { slug: 'account', label: 'Your account' },
+  { slug: 'advanced', label: 'For your programmer', permission: 'integrations.read' },
 ];
+
+/** The hiring-system page: for someone who may read integrations, when a hiring system can be connected here or already is. */
+export const canOpenSources = (ctx: SettingsContext): boolean => ctx.hasOrg && ctx.can('integrations.read') && ctx.sourcesAvailable;
+
+/** The menu entry that is open: the hiring-system page sits under Connections. */
+export const menuSlugFor = (current: string): string => (current === 'sources' ? 'connections' : current);
 
 export function visibleSections(ctx: SettingsContext): SettingsSection[] {
   return SETTINGS_SECTIONS.filter((s) => {
@@ -43,7 +52,7 @@ export function visibleSections(ctx: SettingsContext): SettingsSection[] {
   });
 }
 
-/** Where someone without a workspace lands: the one part of Settings that is theirs, never a blank body. */
+/** Where someone without a company lands: the one part of Settings that is theirs, never a blank body. */
 export const settingsFallbackSlug = (ctx: SettingsContext): string => visibleSections(ctx)[0]?.slug ?? 'account';
 
 /** Old /settings?section= values to the page that now holds them. */
@@ -52,7 +61,7 @@ export const LEGACY_SECTION: Record<string, string> = {
   team: 'team',
   access: 'roles',
   activity: 'activity',
-  connected: 'sources',
+  connected: 'connections',
   developers: 'advanced',
   account: 'account',
 };

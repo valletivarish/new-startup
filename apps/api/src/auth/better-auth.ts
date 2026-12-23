@@ -15,6 +15,7 @@
  */
 
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { randomUUID } from 'node:crypto';
 import type { PlatformDatabase } from '@platform/db';
@@ -23,6 +24,7 @@ import type { NotificationProvider } from '@platform/providers';
 
 import type { Env } from '../config.js';
 import { passwordResetEmail, verifyEmailEmail } from '../notifications/email-templates.js';
+import { TERMS_REQUIRED_MESSAGE, TERMS_VERSION } from './terms.js';
 
 export interface AuthDeps {
   readonly db: PlatformDatabase<Record<string, never>>;
@@ -92,6 +94,9 @@ export function createAuth(deps: AuthDeps) {
       additionalFields: {
         // Platform-level status. `input: false` — never client-settable.
         status: { type: 'string', required: false, input: false },
+        // Set by the create hook below from `acceptedTerms`, never taken from the request.
+        termsAcceptedAt: { type: 'date', required: false, input: false },
+        termsVersion: { type: 'string', required: false, input: false },
       },
     },
 
@@ -120,6 +125,13 @@ export function createAuth(deps: AuthDeps) {
     databaseHooks: {
       user: {
         create: {
+          // Every account is created by email sign-up (the sign-up page, or an invitation to someone new),
+          // and both must say yes to the Terms and Privacy Policy.
+          before: async (user, context) => {
+            const accepted = (context?.body as { acceptedTerms?: unknown } | undefined)?.acceptedTerms === true;
+            if (!accepted) throw new APIError('BAD_REQUEST', { message: TERMS_REQUIRED_MESSAGE });
+            return { data: { ...user, termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION } };
+          },
           after: async (user) => {
             await onAuthEvent({ type: 'auth.user_registered', userId: user.id });
           },

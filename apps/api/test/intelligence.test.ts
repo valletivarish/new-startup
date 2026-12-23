@@ -36,11 +36,12 @@ import {
   validateStructured,
   MAX_STRUCTURED_CHARS,
 } from '../src/intelligence/structured-output.js';
-import { createIntelligenceOrchestrator } from '../src/intelligence/orchestrator.js';
+import { createIntelligenceOrchestrator, retryDelay } from '../src/intelligence/orchestrator.js';
 import { authorizeTool } from '../src/tools/authorizer.js';
-import type { ToolExecutor } from '../src/tools/executor.js';
+import { runWithDeadline, type ToolExecutor } from '../src/tools/executor.js';
 import type { ToolRecord } from '../src/tools/registry.js';
 import {
+  assertLive,
   builtInTool,
   BUILT_IN_TOOLS,
   ToolInputInvalidError,
@@ -547,6 +548,90 @@ describe('the runtime loop bounds provider failure and reports usage', () => {
 
     expect(result.outcome.kind).toBe('ProviderFailure');
     expect(spy.calls()).toBe(1);
+  });
+
+  it('waits longer before each retry of a 429, with some of the wait random, and never retries past the deadline', async () => {
+    const waits: number[] = [];
+    const slow = { sleep: async (ms: number) => void waits.push(ms), random: () => 0.5 };
+    const spy = spyProvider(async (attempt) => {
+      if (attempt <= 2) {
+        throw new LLMProviderError({ kind: 'rate_limited', message: '429', retryable: true });
+      }
+      return ok('through');
+    });
+    const result = await run(createIntelligenceOrchestrator(spy.provider, noTools, slow));
+    expect(result.outcome.kind).toBe('FinalResponse');
+    // 400 ms then 800 ms, each a random half: 300 and 600 with the dice at one half.
+    expect(waits).toEqual([300, 600]);
+    expect(retryDelay(0, () => 0)).toBe(200);
+    expect(retryDelay(0, () => 1)).toBe(400);
+    expect(retryDelay(9, () => 1)).toBe(4_000);
+
+    // A wait that would end after the turn's deadline is not taken: the failure is reported at once.
+    const waited: number[] = [];
+    const never = spyProvider(async () => {
+      throw new LLMProviderError({ kind: 'rate_limited', message: '429', retryable: true });
+    });
+    const short = await createIntelligenceOrchestrator(never.provider, noTools, { sleep: async (ms) => void waited.push(ms) }).run({
+      actor: { organizationId: 'org', userId: 'user' },
+      sessionId: 'session',
+      configuration,
+      history: [],
+      userMessage: 'hello',
+      availableTools: [],
+      grantedPermissions: new Set(),
+      limits: { ...DEFAULT_RUNTIME_LIMITS, maxDurationMs: 100 },
+      emit: async () => {},
+    });
+    expect(short.outcome.kind).toBe('ProviderFailure');
+    expect(waited).toEqual([]);
+  });
+
+  it('drops the oldest turns when the conversation does not fit, and refuses only when nothing older is left to drop', async () => {
+    const spy = spyProvider(async () => ok('fits'));
+    const orchestrator = createIntelligenceOrchestrator(spy.provider, noTools);
+    const history = Array.from({ length: 20 }, (_, i) => ({
+      role: i % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      content: `turn-${i} ${'x'.repeat(100)}`,
+    }));
+    const turn = (limits: typeof DEFAULT_RUNTIME_LIMITS, userMessage = 'hello') =>
+      orchestrator.run({
+        actor: { organizationId: 'org', userId: 'user' },
+        sessionId: 'session',
+        configuration,
+        history,
+        userMessage,
+        availableTools: [],
+        grantedPermissions: new Set(),
+        limits,
+        emit: async () => {},
+      });
+    // Room for the instructions and only a few of the 20 turns.
+    const base = build({}).totalChars;
+    const result = await turn({ ...DEFAULT_RUNTIME_LIMITS, maxContextChars: base + 1_200 });
+    expect(result.outcome.kind).toBe('FinalResponse');
+    const sent = spy.requests[0]!.messages.map((m) => m.content).join('\n');
+    expect(sent).toContain('turn-19');
+    expect(sent).not.toContain('turn-0 ');
+    // A message that is too long alone cannot be helped by dropping old turns.
+    const tooLong = await turn({ ...DEFAULT_RUNTIME_LIMITS, maxContextChars: base + 1_200 }, 'y'.repeat(5_000));
+    expect(tooLong.outcome).toEqual({ kind: 'LimitExceeded', limit: 'max_context_chars' });
+  });
+
+  it('refuses a tool write that lands after the tool timed out', async () => {
+    const written: string[] = [];
+    const slowWrite = async (signal: AbortSignal) => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assertLive({ organizationId: 'org', sessionId: 's', idempotencyKey: 'k', signal });
+      written.push('row');
+      return 'done';
+    };
+    await expect(runWithDeadline(slowWrite, 10)).rejects.toThrow(/too long/);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(written).toEqual([]);
+    // Inside the deadline the same write lands.
+    await expect(runWithDeadline(slowWrite, 500)).resolves.toBe('done');
+    expect(written).toEqual(['row']);
   });
 
   it('normalises usage metadata across every provider call', async () => {

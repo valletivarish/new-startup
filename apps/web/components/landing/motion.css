@@ -28,6 +28,35 @@
 .lp[data-head='paper'] .nav .in {
   color: rgb(20 18 16 / 0.72);
 }
+.lp[data-head='paper'] .nav ul a[aria-current] {
+  color: #141210;
+}
+.lp[data-head='paper'] .nav .glide {
+  background: rgb(20 18 16 / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(20 18 16 / 0.1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp[data-head='paper'] .nav ul a:hover,
+  .lp[data-head='paper'] .nav .in:hover {
+    color: #141210;
+  }
+  .lp[data-head='paper'] .nav .in:hover {
+    background: rgb(20 18 16 / 0.07);
+  }
+}
+/* once the page moves, the bar firms up and lifts off the page */
+.lp .nav.is-scrolled .bar {
+  background: rgb(20 18 16 / 0.9);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 18px 40px -18px rgb(0 0 0 / 0.7);
+}
+.lp[data-head='paper'] .nav.is-scrolled .bar {
+  background: rgb(244 239 230 / 0.94);
+  box-shadow:
+    0 0 0 1px rgb(20 18 16 / 0.1),
+    0 18px 40px -20px rgb(20 18 16 / 0.35);
+}
 
 /* Hero: one screen tall; the silk ribbon runs through the band under the words. */
 .lp .hero {
@@ -272,7 +301,7 @@ html.lp-show-loader .lp-intro:not(.is-done) {
     0 0 0 5px rgb(244 239 230 / 0.04),
     0 40px 80px -40px rgb(0 0 0 / 0.7);
 }
-.lp .tx li.now::after {
+.lp .tx li.now > span::after {
   content: '';
   display: inline-block;
   width: 2px;
@@ -282,7 +311,7 @@ html.lp-show-loader .lp-intro:not(.is-done) {
   background: currentColor;
   opacity: 0;
 }
-.lp .call.is-typing .tx li.now::after {
+.lp .call.is-typing .tx li.now > span::after {
   opacity: 0.8;
 }
 .lp .meter {

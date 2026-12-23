@@ -2,7 +2,20 @@
 {$API_HOST} {
 	# Nest's voice-service routes are for apps/voice on the Docker network only.
 	respond /internal/* 404
+	# Liveness of the voice service for the uptime check (it answers {"status":"ok"}); nothing else of it is public here.
+	handle /voice-health {
+		rewrite * /health
+		reverse_proxy voice:8765
+	}
 	# Exotel Voicebot media streams (WebSocket) → apps/voice.
 	reverse_proxy /voice/* voice:8765
+	# The website passes requests on with the visitor's own address in X-Real-Ip and a secret only it knows (apps/web/vercel.json).
+	# Without this every visitor looks like one address to the API, and the per-address limits (sign-in, demo, tickets) are shared by all.
+	@website header X-Origin-Secret {$ORIGIN_SECRET}
+	reverse_proxy @website api:3001 {
+		header_up X-Forwarded-For {header.X-Real-Ip}
+		header_up -X-Origin-Secret
+	}
+	# No `handle` around these: it would run before the /internal rule above and open those routes.
 	reverse_proxy api:3001
 }

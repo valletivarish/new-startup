@@ -15,7 +15,15 @@ import {
   PhoneOutgoing,
   UsersRound,
 } from 'lucide-react';
-import { getJob, getJobCandidateResults, startOutboundCall, type HiringQueueItem } from '@/lib/api';
+import {
+  confirmCandidateConsent,
+  getJob,
+  getJobCandidateResults,
+  consentQuestion,
+  isConsentRequired,
+  startOutboundCall,
+  type HiringQueueItem,
+} from '@/lib/api';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import {
@@ -39,7 +47,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Alert } from '@/components/ui/notice';
 import { StatusTag } from '@/components/ui/state-tag';
 import { ListCell, ListRow, ListRowPrimary, RowLayoutContext } from '@/components/ui/strip';
-import { callGate, NO_LINE_REASON } from './copy';
+import { callGate } from './copy';
+import { RealCallsOff } from '../calling/real-calls-off';
 
 /*
   Home once setup is done. What needs the recruiter now leads: calls ready for review, full
@@ -106,7 +115,7 @@ function Showing({ shown, total, children }: { shown: number; total: number; chi
 function NoNames({ who }: { who: string }) {
   return (
     <p className="m-0 border-t border-border px-5 py-6 text-text-2">
-      Ask a workspace admin for access to {who} to see who.
+      Ask an admin of your company for access to {who} to see who.
     </p>
   );
 }
@@ -126,15 +135,18 @@ function useCallAction() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The API held the call back: nobody has said this person agreed to be called.
+  const [needConsent, setNeedConsent] = useState<{ title: string; body: string } | null>(null);
   const placed = useRef(false);
 
   const ask: AskCall = (item, again, returnFocus) => {
     setRequest({ item, again, returnFocus });
+    setNeedConsent(null);
     setError(null);
     setOpen(true);
   };
 
-  async function place() {
+  async function place(afterConsent = false) {
     if (!request || busy) return;
     setBusy(true);
     setError(null);
@@ -147,24 +159,48 @@ function useCallAction() {
       void queryClient.invalidateQueries({ queryKey: homeQueryKey });
       void queryClient.invalidateQueries({ queryKey: hiringPeopleQueryKey });
     } catch (e) {
-      const message = toUserMessage(e, 'place the call');
-      setError(messageText(message));
+      // Consent was just recorded and the API still holds the call: say so, don't repeat the question.
+      if (isConsentRequired(e) && afterConsent) {
+        setNeedConsent(null);
+        setError(messageText(toUserMessage(e, 'place the call')));
+      } else if (isConsentRequired(e)) setNeedConsent(consentQuestion(e, request.item.fullName));
+      else setError(messageText(toUserMessage(e, 'place the call')));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function agreed() {
+    if (!request || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await confirmCandidateConsent(request.item.jobId, request.item.candidateId);
+      setNeedConsent(null);
+    } catch (e) {
+      setError(messageText(toUserMessage(e, 'save that')));
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    await place(true);
   }
 
   const dialog = request ? (
     <ConfirmDialog
       open={open}
       onOpenChange={setOpen}
-      title={`Call ${request.item.fullName} ${request.again ? 'again' : 'now'}?`}
-      body={`This places a real phone call. HRVoice asks ${request.item.fullName} the questions you set for ${request.item.jobTitle}.`}
-      confirmLabel={request.again ? 'Call again' : 'Call now'}
+      title={needConsent ? needConsent.title : `Call ${request.item.fullName} ${request.again ? 'again' : 'now'}?`}
+      body={
+        needConsent
+          ? needConsent.body
+          : `This places a real phone call. HRVoice asks ${request.item.fullName} the questions you set for ${request.item.jobTitle}.`
+      }
+      confirmLabel={needConsent ? 'Yes, call now' : request.again ? 'Call again' : 'Call now'}
       tone="real-world"
       busy={busy}
       error={error}
-      onConfirm={() => void place()}
+      onConfirm={() => void (needConsent ? agreed() : place())}
       onCloseAutoFocus={(event) => {
         // The row that opened the dialog leaves the list once the call is placed.
         if (!placed.current) return;
@@ -340,12 +376,9 @@ type CallGate = ReturnType<typeof callGate>;
 /** Why the call buttons are off, said once per card; each button points at it. */
 function NoLineNote({ id }: { id: string }) {
   return (
-    <p id={id} className="m-0 px-5 pb-3 text-meta text-text-2">
-      {NO_LINE_REASON}{' '}
-      <Link href="/settings/calling" className="font-medium text-text underline underline-offset-4 hover:decoration-2">
-        See your calling number
-      </Link>
-    </p>
+    <div id={id} className="px-5 pb-3 text-meta">
+      <RealCallsOff />
+    </div>
   );
 }
 
@@ -623,7 +656,7 @@ export function Queues({ snapshot, can }: { snapshot: HomeSnapshot; can: (permis
         <ReviewCard queue={queues.readyForReview} canSeePeople={can('candidates.read')} />
       ) : (
         <Alert kind="info" title="Candidates aren’t shared with you">
-          Ask a workspace admin for access to see calls to review and retry.
+          Ask an admin of your company for access to see calls to review and retry.
         </Alert>
       )}
       <div className="grid items-start gap-4 xl:grid-cols-12">

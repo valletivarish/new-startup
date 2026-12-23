@@ -207,6 +207,8 @@ export const agentKnowledgeSources = pgTable(
     sourceId: uuid('source_id')
       .notNull()
       .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
+    /** The assistant's own order, first to last (0071): of two documents that disagree, the earlier one wins. */
+    position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

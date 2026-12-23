@@ -86,6 +86,8 @@ export function toV1Result(
     ...(allowRecording && r.recordingAvailable && opts.recordingUrl
       ? { recordingUrl: opts.recordingUrl }
       : {}),
-    ...(r.status === 'failed' ? { failureReason: 'call_failed' } : {}),
+    ...(r.status === 'failed'
+      ? { failureReason: r.failureReason === 'callback_requested' ? 'callback_requested' : 'call_failed' }
+      : {}),
   };
 }

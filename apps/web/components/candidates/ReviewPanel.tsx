@@ -30,6 +30,7 @@ export function ReviewPanel({
   canReadTranscript,
   canCallAgain,
   calling,
+  followUpPlanned = false,
   onCallAgain,
   onGoToCall,
 }: {
@@ -43,6 +44,8 @@ export function ReviewPanel({
   canReadTranscript: boolean;
   canCallAgain: boolean;
   calling: boolean;
+  /** A call is still planned for this person. Only their newest call can say "asked to be called later". */
+  followUpPlanned?: boolean;
   /** Asks to call again; the sheet confirms first. */
   onCallAgain?: () => void;
   /** Shown on the empty state: the way to the Call tab. */
@@ -177,12 +180,12 @@ export function ReviewPanel({
         agent="idle"
         headingLevel={3}
         title="No calls yet"
-        description={`When ${first} is called, the summary, answers, transcript and recording land here.`}
+        description={`When ${first} is called, the summary, answers, what was said and the recording land here.`}
         action={
           onGoToCall ? (
             <Button type="button" variant="secondary" onClick={onGoToCall}>
               <PhoneOutgoing aria-hidden strokeWidth={1.5} />
-              Go to Call
+              Call or practise
             </Button>
           ) : null
         }
@@ -209,8 +212,8 @@ export function ReviewPanel({
 
       {statusOnly && !canReadTranscript ? (
         <Alert kind="info" title="You can see that a call happened">
-          Its transcript and answers are kept for the people allowed to read call content. Ask a
-          workspace admin if you need them.
+          What was said and the answers are kept for the people allowed to read call content. Ask an
+          admin of your company if you need them.
         </Alert>
       ) : null}
 
@@ -242,7 +245,7 @@ export function ReviewPanel({
                 <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-card-sm border border-border bg-canvas px-4 py-2.5 transition-colors duration-fast marker:content-none hover:bg-subtle group-open:mb-4 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-label font-medium text-text">
-                      {formatWhen(session.startedAt) || 'Call'}
+                      {session.isPractice ? 'Practice call · ' : ''}{formatWhen(session.startedAt) || 'Call'}
                     </span>
                     {bits.length ? (
                       <span className="mt-0.5 block truncate text-meta tabular-nums text-text-3">{bits.join(' · ')}</span>
@@ -254,6 +257,7 @@ export function ReviewPanel({
                     stage={stage}
                     hasResults={sessionHasResults(session)}
                     failureReason={session.failureReason}
+                    followUpPlanned={index === 0 && followUpPlanned}
                   />
                   <ChevronDown
                     aria-hidden
@@ -272,6 +276,7 @@ export function ReviewPanel({
                       canPlayRecording={canPlayRecording}
                       canCallAgain={canCallAgain && index === 0 && !live}
                       calling={calling}
+                      followUpPlanned={index === 0 && followUpPlanned}
                       onCallAgain={onCallAgain}
                     />
                     {sessionHasResults(session) && canReadTranscript ? (
@@ -298,7 +303,7 @@ export function ReviewPanel({
 
 // No "Summarize this call": the summary already leads the call card above.
 const PRESETS = [
-  ['Draft follow-up questions', 'Draft questions for a follow-up call about anything this call left open'],
+  ['Write follow-up questions for me', 'Draft questions for a follow-up call about anything this call left open'],
   ['What was unclear?', 'What answers were missing or unclear on this call?'],
 ] as const;
 
@@ -324,9 +329,9 @@ function AskAboutCall({
   return (
     <section aria-labelledby={headingId} className="rounded-card-sm bg-subtle p-4">
       <h3 id={headingId} className="m-0 text-label font-semibold text-text">
-        Ask about this call
+        Ask HRVoice about this call
       </h3>
-      <p className="mb-3 mt-1 text-meta text-text-2">Answers come only from this call’s transcript and answers.</p>
+      <p className="mb-3 mt-1 text-meta text-text-2">Type a question, or pick one below. Answers come only from this call.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {PRESETS.map(([label, prompt]) => (
           <Button key={label} type="button" variant="secondary" size="sm" disabled={asking} onClick={() => onAsk(prompt)}>

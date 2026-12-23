@@ -16,6 +16,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -32,6 +33,7 @@ import {
 } from '../tokens.more.js';
 import type { AgentsService } from './agents.service.js';
 import { listEnabledPacks } from './packs/index.js';
+import { defaultVoiceNote, listStartingPoints } from './starting-points.js';
 import type { SessionsService } from './sessions.service.js';
 
 function actorOf(req: RequestWithAuth) {
@@ -53,6 +55,9 @@ const CreateAgent = z
     purpose: z.string().trim().min(1).max(2000).optional(),
     type: z.string().trim().max(64).optional(),
     agentType: z.enum(['hiring']).default('hiring'),
+    // An assistant made from a starting point; without it the old hiring body above applies.
+    startingPoint: z.string().trim().min(1).max(40).optional(),
+    affectsAPerson: z.boolean().optional(),
     // Accepted for backward compatibility but ignored — must-ask lives on Job.
     mustAskQuestions: z.array(z.string().trim().min(1).max(300)).max(30).default([]),
     transferPhones: z.array(z.string().trim().min(5).max(20)).max(10).default([]),
@@ -81,8 +86,20 @@ export class AgentsController {
 
   @RequirePermission('agents.read')
   @Get()
-  async list(@Req() req: RequestWithAuth) {
-    return { agents: await this.agents.list(actorOf(req)) };
+  async list(
+    @Req() req: RequestWithAuth,
+    @Query('archived') archived?: string,
+    @Query('engine') engine?: string,
+  ) {
+    const on = (v?: string) => v === '1' || v === 'true';
+    return { agents: await this.agents.list(actorOf(req), { archived: on(archived), engine: on(engine) }) };
+  }
+
+  /** The chooser's cards: data, so a new starting point needs no code here. */
+  @RequireAnyPermission('agents.read', 'agents.create')
+  @Get('starting-points')
+  startingPoints() {
+    return { startingPoints: listStartingPoints(), defaultVoice: defaultVoiceNote(), handoverAvailable: this.agents.handoverAvailable() };
   }
 
   @RequireAnyPermission('agents.read', 'agents.create')
@@ -94,7 +111,45 @@ export class AgentsController {
   @RequirePermission('agents.create')
   @Post()
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
-    return this.agents.create(actorOf(req), parse(CreateAgent, body));
+    const actor = actorOf(req);
+    const created = await this.agents.create(actor, parse(CreateAgent, body));
+    return { ...(await this.agents.get(actor, created.id)), versionId: created.versionId };
+  }
+
+  @RequirePermission('agents.create')
+  @Post(':id/duplicate')
+  async duplicate(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    const actor = actorOf(req);
+    const copy = await this.agents.duplicate(actor, parse(Uuid, id));
+    return { ...(await this.agents.get(actor, copy.id)), versionId: copy.versionId };
+  }
+
+  /** The open draft: `revision` null opens one, a number saves over exactly that revision. */
+  @RequirePermission('agents.update')
+  @Put(':id/draft')
+  async saveDraft(@Req() req: RequestWithAuth, @Param('id') id: string, @Body() body: unknown) {
+    const input = parse(z.object({ configuration: z.unknown(), revision: z.number().int().min(1).nullable() }).strict(), body);
+    return this.agents.saveDraft(actorOf(req), parse(Uuid, id), input.configuration, input.revision);
+  }
+
+  @RequirePermission('agents.read')
+  @Get(':id/publish-check')
+  async publishCheck(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    return this.agents.publishCheck(actorOf(req), parse(Uuid, id));
+  }
+
+  @RequirePermission('agents.deploy')
+  @Post(':id/publish-draft')
+  async publishDraft(@Req() req: RequestWithAuth, @Param('id') id: string, @Body() body: unknown) {
+    const input = parse(z.object({ revision: z.number().int().min(1) }).strict(), body);
+    return this.agents.publishDraft(actorOf(req), parse(Uuid, id), input.revision);
+  }
+
+  /** Restoring publishes, so it is the same authority as publishing. */
+  @RequirePermission('agents.deploy')
+  @Post(':id/versions/:versionId/restore')
+  async restore(@Req() req: RequestWithAuth, @Param('id') id: string, @Param('versionId') versionId: string) {
+    return this.agents.restore(actorOf(req), parse(Uuid, id), parse(Uuid, versionId));
   }
 
   @RequirePermission('agents.read')
@@ -160,6 +215,15 @@ export class AgentsController {
     const input = parse(z.object({ sourceId: z.string().uuid() }), body);
     await this.agents.attachKnowledge(actorOf(req), parse(Uuid, id), input.sourceId);
     return { attached: true };
+  }
+
+  /** The whole list in order, at once: the document higher in the list wins when two disagree (I7). */
+  @RequirePermission('agents.update')
+  @Put(':id/knowledge')
+  async setKnowledge(@Req() req: RequestWithAuth, @Param('id') id: string, @Body() body: unknown) {
+    const input = parse(z.object({ sourceIds: z.array(z.string().uuid()).max(20) }).strict(), body);
+    await this.agents.setKnowledge(actorOf(req), parse(Uuid, id), input.sourceIds);
+    return { sources: await this.agents.listKnowledge(actorOf(req), parse(Uuid, id)) };
   }
 
   @RequirePermission('agents.update')

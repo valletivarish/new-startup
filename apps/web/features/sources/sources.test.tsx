@@ -23,10 +23,10 @@ describe('sources', () => {
   it('maps every stored value to a plain tag', () => {
     expect(sourceTag('manual')).toBe('Typed in');
     expect(sourceTag('resume')).toBe('Resume');
-    expect(sourceTag('csv')).toBe('CSV');
+    expect(sourceTag('csv')).toBe('Spreadsheet');
     expect(sourceTag('careers_form')).toBe('Careers page');
     expect(sourceTag('zoho')).toBe('Zoho Recruit');
-    expect(sourceTag('api')).toBe('API');
+    expect(sourceTag('api')).toBe('Another app');
     expect(sourceTag('link')).toBe('Link');
     expect(sourceTag(null)).toBe('Typed in');
     expect(sourceTag('something-new')).toBe('Added');
@@ -45,12 +45,15 @@ describe('sources', () => {
     }
   });
 
-  it('shows every option with its one-line description', () => {
+  it('leads with the spreadsheet, then one person, and folds the ways that need a programmer under More ways', () => {
+    expect(ids(everything).slice(0, 2)).toEqual(['csv', 'manual']);
     const html = menuHtml(everything);
-    for (const { manifest } of menuSources(everything)) {
+    for (const { manifest } of menuSources(everything).filter((o) => !o.manifest.more)) {
       expect(html).toContain(manifest.label);
       expect(html).toContain(manifest.description);
     }
+    expect(html).toContain('More ways');
+    expect(html).not.toContain('Connect your other software');
   });
 
   it('a source registered later shows in the menu and as a row tag, with no consumer edited', () => {

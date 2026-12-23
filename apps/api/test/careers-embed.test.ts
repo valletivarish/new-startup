@@ -145,7 +145,7 @@ describe('careers-page form: the key', () => {
     const { key } = JSON.parse(res.body) as {
       key: { id: string; publicKey: string; mode: string; allowedOrigins: string[] };
     };
-    expect(key.publicKey).toMatch(/^hrv_pub_[A-Za-z0-9]{32}$/);
+    expect(key.publicKey).toMatch(/^nx_pub_[A-Za-z0-9]{32}$/);
     expect(key.mode).toBe('live');
     expect(key.allowedOrigins).toEqual([SITE, 'http://localhost:4100']);
     pub = key.publicKey;

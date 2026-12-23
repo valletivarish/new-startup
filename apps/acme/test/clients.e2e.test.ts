@@ -69,7 +69,7 @@ interface Org {
 }
 
 async function signUp(email: string): Promise<string> {
-  const r = await http('POST', '/api/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Acme Admin' } });
+  const r = await http('POST', '/api/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Acme Admin', acceptedTerms: true } });
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   return r.cookie;
 }
@@ -225,9 +225,10 @@ describe('Acme Hiring on HR Voice /v1', () => {
     expect(bytes.subarray(0, 3).toString('latin1') === 'ID3' || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)).toBe(true);
   });
 
-  it('4. /v1/usage shows 0 completed screens for test calls', async () => {
+  it('4. /v1/usage charges nothing for test calls', async () => {
     const u = await hv.getUsage();
-    expect(u.completedScreens).toBe(0);
+    expect(u.callsCharged).toBe(0);
+    expect(u.minutesUsed).toBe(0);
     expect(u.callsPlaced).toBe(0);
   });
 
@@ -455,5 +456,34 @@ describe('Acme Hiring on HR Voice /v1', () => {
     }
     const left = await hv.listWebhookEndpoints();
     expect(left.map((e) => e.url)).not.toContain(targetUrl);
+  });
+
+  it('13. Acme Orders: an assistant calls a customer on the fake line through the new routes, and stops when asked', async () => {
+    // A practice key with the R4 scopes; the old all-scopes key of check 1 does not hold them.
+    const { key } = await org.mintKey('test', [...ALL_SCOPES, 'agents', 'contacts', 'campaigns']);
+    const orders = new HRVoice({ apiKey: key, baseUrl: API });
+    const shop = createAcme(orders);
+    const assistant = await orders.agents.create({ name: `Acme order check ${randomUUID().slice(0, 6)}`, startingPoint: 'order_confirmation' });
+    expect(assistant.status).toBe('draft');
+    expect((await orders.agents.publish(assistant.id)).status).toBe('published');
+
+    const customer = await shop.addCustomer('Meera Iyer', '9810000731');
+    const call = await shop.confirmOrder(customer.id, assistant.id, { number: 'A1042' });
+    expect(call).toMatchObject({ agentId: assistant.id, contactId: customer.hrvoiceContactId, direction: 'outbound' });
+    const done = await until('the practice call to the customer to end', async () => {
+      const c = await orders.calls.get(call.id);
+      return c.status === 'completed' || c.status === 'failed' ? c : undefined;
+    });
+    expect(done.metadata).toEqual({ acmeCustomer: customer.id });
+    expect(keysOf(done).filter((k) => SCORE_KEYS.test(k))).toEqual([]);
+    // A practice call costs nothing, and a live key cannot see it.
+    expect((await orders.getUsage()).minutesUsed).toBe(0);
+    await expect(new HRVoice({ apiKey: (await org.mintKey('live', ['calls'])).key, baseUrl: API }).calls.get(call.id)).rejects.toMatchObject({ status: 404 });
+
+    // The customer says stop: the next call is refused with a reason, and nothing is queued.
+    await shop.stopCalling(customer.id);
+    await expect(shop.confirmOrder(customer.id, assistant.id, { number: 'A1043' })).rejects.toMatchObject({
+      status: 409, code: 'conflict', details: { reason: 'opted_out' },
+    });
   });
 });

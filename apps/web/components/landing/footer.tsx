@@ -31,7 +31,7 @@ export function Footer() {
             {WORDMARK}
           </Link>
           <p>
-            Phones your job applicants, asks your questions and sends you the answers and the recording. Made in India.
+            Takes the calls your team repeats every day off its hands and brings back the answers. Made in India.
           </p>
         </div>
         <nav aria-label="On this page">
@@ -70,7 +70,6 @@ export function Footer() {
               </Link>
             ))}
           </span>
-          <span>Calls go out between 9 am and 8 pm IST.</span>
         </div>
       </footer>
     </div>

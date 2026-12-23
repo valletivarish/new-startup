@@ -10,6 +10,7 @@ import { createServer, type Server } from 'node:http';
 import { API_URL, HOOK_PORT, OWNER_STATE, account, expect, saveAccount, test, type Account } from './helpers';
 
 test.use({ storageState: OWNER_STATE });
+test.skip(!process.env.UI_PROVIDERS, 'needs the real voice loop: run with UI_PROVIDERS=1 (spends provider quota)');
 
 interface Seed extends Account {
   seedJobId?: string;
@@ -119,14 +120,14 @@ test('Jobs lists the test job with its Test tag, and Needs you has the people to
 test('the job’s People tab shows who was called, and a person’s Results show what they said', async ({ page }) => {
   await page.goto('/jobs');
   await page.getByRole('link', { name: seed().seedJobTitle! }).first().click();
-  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^People/ }).click();
+  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^Candidates/ }).click();
   const list = page.getByRole('list', { name: /^Candidates on / });
   await expect(list.getByRole('listitem').filter({ hasText: 'Seed Asha' })).not.toContainText('Not called yet');
   await expect(list.getByRole('listitem').filter({ hasText: 'Seed Chitra' })).toContainText('Not called yet');
   await page.getByRole('button', { name: 'Seed Asha' }).click();
   const sheet = page.getByRole('dialog', { name: 'Seed Asha' });
-  await sheet.getByRole('tab', { name: 'Results' }).click();
-  const results = sheet.getByRole('tabpanel', { name: 'Results' });
+  await sheet.getByRole('tab', { name: 'What they said' }).click();
+  const results = sheet.getByRole('tabpanel', { name: 'What they said' });
   await expect(results).toContainText(/notice period/i);
   await expect(results).toContainText(/thirty|30|notice/i);
 });
@@ -134,15 +135,15 @@ test('the job’s People tab shows who was called, and a person’s Results show
 test('a person’s Results: summary, answers, transcript with play points, and the recording route answers', async ({ page }) => {
   await page.goto('/jobs');
   await page.getByRole('link', { name: seed().seedJobTitle! }).first().click();
-  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^People/ }).click();
+  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^Candidates/ }).click();
   await page.getByRole('button', { name: 'Seed Bala' }).click();
   const sheet = page.getByRole('dialog', { name: 'Seed Bala' });
-  await sheet.getByRole('tab', { name: 'Results' }).click();
-  const results = sheet.getByRole('tabpanel', { name: 'Results' });
+  await sheet.getByRole('tab', { name: 'What they said' }).click();
+  const results = sheet.getByRole('tabpanel', { name: 'What they said' });
   await expect(results.getByRole('heading', { name: 'Summary' })).toBeVisible();
   await expect(results.getByRole('heading', { name: 'Answers' })).toBeVisible();
   await expect(results.getByText('What is your notice period?')).toBeVisible();
-  await expect(results.getByRole('region', { name: /^Transcript of the call with/ })).toBeVisible();
+  await expect(results.getByRole('region', { name: /^What was said in the call with/ })).toBeVisible();
   await expect(results.getByRole('button', { name: /^Play from/ }).first()).toBeVisible();
   // The fake line records a stub (8 bytes), so the player may say it can't load it; the route itself must answer.
   await expect
@@ -163,11 +164,11 @@ test('Ask about this call: the answer comes from the call, or a plain-words reas
   allow(429, /review-chat/);
   await page.goto('/jobs');
   await page.getByRole('link', { name: seed().seedJobTitle! }).first().click();
-  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^People/ }).click();
+  await page.getByRole('navigation', { name: 'Job sections' }).getByRole('link', { name: /^Candidates/ }).click();
   await page.getByRole('button', { name: 'Seed Bala' }).click();
   const sheet = page.getByRole('dialog', { name: 'Seed Bala' });
-  await sheet.getByRole('tab', { name: 'Results' }).click();
-  const ask = sheet.getByRole('region', { name: 'Ask about this call' });
+  await sheet.getByRole('tab', { name: 'What they said' }).click();
+  const ask = sheet.getByRole('region', { name: 'Ask HRVoice about this call' });
   await ask.getByRole('textbox', { name: 'Your question about this call' }).fill('What did they say about notice period?');
   await ask.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(ask.getByText(/thirty|30 days|notice/i).or(ask.getByRole('alert')).first()).toBeVisible({ timeout: 100_000 });
@@ -181,16 +182,17 @@ test('Review lists answered calls nobody has decided on, and a decision there mo
   await expect(list.getByRole('listitem').filter({ hasText: 'Seed Asha' })).toBeVisible();
   await page.getByRole('button', { name: 'Seed Asha' }).click();
   const sheet = page.getByRole('dialog', { name: 'Seed Asha' });
-  await sheet.getByRole('button', { name: 'Move forward' }).click();
+  await sheet.getByRole('button', { name: 'Shortlist' }).click();
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.getByRole('list', { name: /^Candidates on / }).getByRole('listitem').filter({ hasText: 'Seed Asha' })).toHaveCount(0);
 });
 
 test('Reports counts the calls', async ({ page }) => {
-  await page.goto('/reports');
+  await page.goto('/reports?view=hiring');
   await expect(page.getByRole('heading', { level: 1, name: /Reports on your calls/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'By job' })).toContainText(seed().seedJobTitle!);
+  await expect(page.getByText(/latest \d+ calls/i)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Last month' }).check();
   await expect(page.getByRole('region', { name: /Calls in/ })).toBeVisible();
   await page.getByRole('radio', { name: 'This month' }).check();
@@ -198,9 +200,12 @@ test('Reports counts the calls', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Where candidates are now' })).toBeVisible();
 });
 
-test('Calls lists every call on the record', async ({ page }) => {
+// /calls is gone: a person's call history is on their own page. The old address still lands on People, with a note.
+test('the old Calls address lands on People, where each person’s calls are', async ({ page }) => {
   await page.goto('/calls');
-  await expect(page.getByRole('heading', { level: 1, name: /Every call, on the record/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/people/);
+  await expect(page.getByRole('heading', { level: 1, name: /People across your jobs/ })).toBeVisible();
+  await expect(page.getByText(/Calls is now|moved/i).first()).toBeVisible();
   await expect(page.getByText('Seed Asha').first()).toBeVisible();
 });
 

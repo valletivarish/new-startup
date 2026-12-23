@@ -1,0 +1,5 @@
+{
+  "type": "action",
+  "label": "Add or update a contact",
+  "description": "Adds a person. A number already in HRVoice updates that person and never makes a second."
+}

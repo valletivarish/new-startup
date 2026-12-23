@@ -1,0 +1,27 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "Contact ID"
+  },
+  {
+    "name": "fullName",
+    "type": "text",
+    "label": "Name"
+  },
+  {
+    "name": "phone",
+    "type": "text",
+    "label": "Phone"
+  },
+  {
+    "name": "optedOut",
+    "type": "boolean",
+    "label": "Opted out"
+  },
+  {
+    "name": "created",
+    "type": "boolean",
+    "label": "Newly created"
+  }
+]

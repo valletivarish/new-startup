@@ -48,7 +48,7 @@ async function signUp(email: string): Promise<string> {
   const res = await api.request({
     method: 'POST',
     url: '/api/auth/sign-up/email',
-    payload: { email, password: 'correct-horse-battery-staple', name: 'Admin' },
+    payload: { email, password: 'correct-horse-battery-staple', name: 'Admin', acceptedTerms: true },
   });
   expect(res.statusCode).toBe(200);
   const raw = res.headers['set-cookie'];

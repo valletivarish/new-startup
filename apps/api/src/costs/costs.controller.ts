@@ -21,6 +21,8 @@ import { TTS_MODELS, VOICE_PERSONAS } from '../hiring/jobs.service.js';
 const ServicePatch = z
   .object({
     rateInr: z.number().min(0).max(1_000_000).optional(),
+    /** The supplier's price in dollars, for a service priced in dollars. */
+    supplierRate: z.number().min(0).max(1_000_000).optional(),
     status: z.enum(['in_use', 'testing', 'off']).optional(),
     notes: z.string().max(500).nullable().optional(),
   })
@@ -53,7 +55,7 @@ const LimitsBody = z
     callsPerDay: z.number().int().min(0).max(1_000_000),
     maxConcurrent: z.number().int().min(0).max(10_000),
     monthlyCap: z.number().int().min(0).max(100_000_000).nullable(),
-    pricePerScreenInr: z.number().min(0).max(1_000_000).nullable(),
+    maxCallMinutes: z.number().min(1).max(30).nullable(),
   })
   .strict();
 
@@ -102,6 +104,15 @@ export class AdminCostsController {
     const userId = this.adminUserId(req);
     const { month } = parse(MonthQuery, query);
     return { summary: await this.costs.adminSummary(userId, `${month ?? currentMonth()}-01`) };
+  }
+
+  /** L10: cost per workspace and per assistant for the month; `billedInr` compares it with what the suppliers billed. */
+  @Authenticated()
+  @Get('assistants')
+  async assistants(@Req() req: RequestWithAuth, @Query() query: unknown) {
+    const userId = this.adminUserId(req);
+    const { month, billedInr } = parse(MonthQuery.extend({ billedInr: z.coerce.number().min(0).max(1_000_000_000).optional() }), query);
+    return { costs: await this.costs.adminAssistantCosts(userId, `${month ?? currentMonth()}-01`, billedInr) };
   }
 
   @Authenticated()
@@ -155,7 +166,7 @@ export class AdminCostsController {
     };
   }
 
-  /** One row per company: completed screens x per-screen price for the month. */
+  /** One row per company: calls and minutes used in the month, and minutes left now. */
   @Authenticated()
   @Get('invoice.csv')
   async invoice(
@@ -166,11 +177,11 @@ export class AdminCostsController {
     const userId = this.adminUserId(req);
     const month =
       parse(MonthQuery, query).month ?? new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
-    const lines = ['organization,month,completed_screens,price_per_screen_inr,amount_inr'];
+    const lines = ['organization,month,calls_placed,calls_charged,minutes_used,minutes_left'];
     for (const org of await this.costs.adminListOrganizations(userId)) {
       const u = await this.usage.month(org.id, month);
       lines.push(
-        [org.name, month, u.completedScreens, u.pricePerScreenInr?.toFixed(2) ?? null, u.amountInr?.toFixed(2) ?? null].map(csvCell).join(','),
+        [org.name, month, u.callsPlaced, u.callsCharged, u.minutesUsed, u.minutesLeft].map(csvCell).join(','),
       );
     }
     void reply.header('content-type', 'text/csv; charset=utf-8');

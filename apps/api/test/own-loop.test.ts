@@ -145,7 +145,7 @@ describe('internal voice routes', () => {
     );
     await superDb.close();
     expect(rows[0]!.stt_provider).toBe('google');
-    expect(Number(rows[0]!.stt_cost)).toBeCloseTo(2.82); // 2 min × 1.41
+    expect(Number(rows[0]!.stt_cost)).toBeCloseTo(2.9536, 3); // 2 min × USD 0.016 × 92.3
   });
 
   it('are 404 for unknown, stale, or baseline-provider call ids', async () => {
@@ -213,8 +213,8 @@ describe('internal voice routes', () => {
     expect(vs[0]!.transcript).toHaveLength(2);
     expect(ledger[0]).toMatchObject({ engine: 'own_loop_sarvam_voice', outcome: 'completed', response_p50_ms: 820, interruptions: 2 });
     expect(Number(ledger[0]!.telephony_cost)).toBeCloseTo(2.25); // 3 started minutes × 0.75
-    expect(Number(ledger[0]!.stt_cost)).toBeCloseTo(1.36); // 2 min × 0.68
-    expect(Number(ledger[0]!.tts_cost)).toBeCloseTo(3.0); // 2k chars × 1.50
+    expect(Number(ledger[0]!.stt_cost)).toBeCloseTo(1.0707, 3); // 2 min × USD 0.0058 × 92.3
+    expect(Number(ledger[0]!.tts_cost)).toBeCloseTo(6.0); // 2k chars × Rs 3.00 (Bulbul v3)
   });
 
   it('an engine error marks the call failed with that reason', async () => {
@@ -240,7 +240,7 @@ describe('job voice engine', () => {
     const res = await api.request({
       method: 'POST',
       url: '/api/auth/sign-up/email',
-      payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Admin' },
+      payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Admin', acceptedTerms: true },
     });
     const raw = res.headers['set-cookie'];
     const cookie = (Array.isArray(raw) ? raw : [String(raw)]).map((c) => c.split(';')[0]).join('; ');
@@ -248,10 +248,10 @@ describe('job voice engine', () => {
     const job = await api.request({ method: 'POST', url: '/jobs', cookie, payload: { title: 'Java dev' } });
     expect(job.statusCode).toBe(201);
     const jobId = (JSON.parse(job.body) as { id: string }).id;
-    // Migration 0033: new jobs run on our loop with the Kore Chirp 3 HD voice.
+    // New jobs run on our loop and start with Anika (hiring/voice.ts).
     expect(JSON.parse((await api.request({ method: 'GET', url: `/jobs/${jobId}`, cookie })).body)).toMatchObject({
       voiceEngine: 'own_loop_google_voice',
-      voicePersona: 'kore',
+      voicePersona: 'anika',
       ttsModel: 'gemini_flash',
     });
 
@@ -306,9 +306,9 @@ describe('migration 0033: Google voice', () => {
     `);
     await superDb.close();
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
-    expect(Number(byKey['google_tts']!.rate_inr)).toBeCloseTo(2.64);
+    expect(Number(byKey['google_tts']!.rate_inr)).toBeCloseTo(2.769, 3); // USD 0.03 × 92.3 (0056)
     expect(byKey['google_tts']!.status).toBe('in_use');
-    expect(Number(byKey['gemini_flash_tts']!.rate_inr)).toBeCloseTo(1.3);
+    expect(Number(byKey['gemini_flash_tts']!.rate_inr)).toBeCloseTo(1.5383, 3); // USD 0.016667 × 92.3 (0056)
     for (const k of ['elevenlabs_tts', 'elevenlabs_agent', 'elevenlabs_plan']) expect(byKey[k]!.status).toBe('off');
   });
 

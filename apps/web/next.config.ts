@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   // Dev browser often uses 127.0.0.1 while Next binds localhost.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   // The page's CSS (about 20 KB) rides in the HTML, so the first paint doesn't wait for a stylesheet.
+  // viewTransition: pages cross-fade on navigation (app/template.tsx).
   experimental: { inlineCss: true },
   // The hero and band photos ask for these qualities; Next 16 will refuse any not listed.
   images: { qualities: [75, 78, 80, 82] },
@@ -25,11 +26,11 @@ const nextConfig: NextConfig = {
     return [
       // Belt and braces with robots.txt and the page-level robots tag: the app is never listed.
       {
-        source: '/:area(jobs|people|reports|settings|agents|admin|c|invitations|reset-password|design-system|status)/:path*',
+        source: '/:area(jobs|assistants|campaigns|people|contacts|calls|reports|products|settings|agents|admin|c|invitations|reset-password|design-system|status)/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       {
-        source: '/:area(jobs|people|reports|settings|agents|admin|c|invitations|reset-password|design-system|status)',
+        source: '/:area(jobs|assistants|campaigns|people|contacts|calls|reports|products|settings|agents|admin|c|invitations|reset-password|design-system|status)',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       {

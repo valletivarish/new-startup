@@ -114,7 +114,7 @@ const ENTRIES: readonly Entry[] = [
   },
   {
     id: 'how',
-    ask: 'How does a screening call work?',
+    ask: 'How does a call work?',
     words: [
       'work',
       'screening call',
@@ -133,8 +133,8 @@ const ENTRIES: readonly Entry[] = [
       'asked',
     ],
     answer:
-      'Add a job, the questions every candidate must answer and your requirements. HRVoice phones each candidate between 9 am and 8 pm IST and asks your questions in your order. It follows up on what they say and answers their questions from your job description. You get the recording, the transcript and each candidate marked Meets all, Needs a look or Doesn’t meet. You decide who moves forward.',
-    link: { href: '#sample-call', label: 'Hear a sample call' },
+      'You choose what the call is for and the questions to ask. HRVoice phones each person in the calling hours you set, asks your questions and follows up on what they say. Your team gets the answers, a short summary, the recording and the transcript, so nobody spends the day dialling. When you’re hiring, each applicant is also marked Meets all, Needs a look or Doesn’t meet. To hear it for yourself, go to the Try it section of this page and introduce yourself. It interviews you in your browser, with no account.',
+    link: { href: '#sample-call', label: 'Play the sample call' },
   },
   {
     id: 'cost',
@@ -165,7 +165,7 @@ const ENTRIES: readonly Entry[] = [
       'free',
     ],
     answer:
-      '₹20 per completed call, plus 18% GST. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Calls that don’t connect cost nothing, and test calls in your browser are free. No fee per user, no lock-in and no monthly minimum. For example, 100 completed calls is ₹2,000 plus GST.',
+      '₹4 per minute or less, charged by the second from when someone answers. Unanswered calls, busy lines, voicemail and calls of 10 seconds or less cost nothing. Premium voices (Anika, Tara, Raju and Aakash) and Malayalam calls use 1.5× minutes, because they cost more to run. You buy a membership for 1, 3, 6 or 12 months: 500, 2,000 or 5,000 minutes every 30 days, for ₹2,000, ₹7,200 or ₹17,500 a month. For example, 100 calls of 5 minutes each is 500 minutes, the ₹2,000 plan. Extra minutes cost ₹4 each. No fee per user. Memberships are non-refundable. You can cancel any time; your membership keeps working until its end date, and it won’t renew.',
     link: { href: SIGNUP_HREF, label: 'Create account' },
   },
   {
@@ -188,12 +188,12 @@ const ENTRIES: readonly Entry[] = [
       'account',
     ],
     answer:
-      'Create your account, add one real job and try a test call in your browser. You don’t need a calling number for that. Before it calls real candidates, we set up your company’s calling number with you.',
-    link: { href: SIGNUP_HREF, label: 'Create account' },
+      'You can try it now, with no account: press the button in the Try it section, introduce yourself, and HRVoice interviews you in your browser. To use it for real, create an account and choose one kind of call. You don’t need a calling number for browser calls. Calls to people’s phones start once we switch them on for your account.',
+    link: { href: '#try', label: 'Talk to HRVoice now' },
   },
   {
     id: 'decide',
-    ask: 'Does it decide who gets hired?',
+    ask: 'Does it make decisions for my business?',
     words: [
       'decide',
       'decision',
@@ -209,7 +209,7 @@ const ENTRIES: readonly Entry[] = [
       'fair',
     ],
     answer:
-      'No. It makes the call and writes down what the candidate said. It marks each candidate Meets all, Needs a look or Doesn’t meet, against the requirements you wrote. You listen, read and decide. It never rejects anyone.',
+      'No. It brings you the facts and your team decides. When you’re hiring, it shows how each applicant compares with the requirements you wrote: Meets all, Needs a look or Doesn’t meet. It never rejects anyone.',
   },
   {
     id: 'natural',
@@ -228,8 +228,8 @@ const ENTRIES: readonly Entry[] = [
       'follow-up',
     ],
     answer:
-      'Like a short chat, not a form. It asks one question at a time and follows up on what the candidate says, for example “What’s behind the eighteen?” If the candidate cuts in, it stops and answers. Play the 83-second sample call and judge for yourself.',
-    link: { href: '#sample-call', label: 'Hear a sample call' },
+      'Like a short chat, not a form. It asks one question at a time and follows up on the answer, for example “What’s the eighteen based on?” when someone names a salary. If the person cuts in, it stops and answers. Play the sample call and judge for yourself.',
+    link: { href: '#sample-call', label: 'Play the sample call' },
   },
   {
     id: 'language',
@@ -253,7 +253,7 @@ const ENTRIES: readonly Entry[] = [
       'multilingual',
     ],
     answer:
-      'Calls run in English and ten Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and Punjabi. You pick the language for each job. English is the most tested, so hear a test call in your language before you go live.',
+      'Calls run in English and ten Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and Punjabi. You pick the language for each kind of call. English is the most tested, so hear a test call in your language before you go live.',
   },
   {
     id: 'line',
@@ -264,19 +264,19 @@ const ENTRIES: readonly Entry[] = [
       'number',
       'sim',
       'sims',
-      'kyc',
       'telecom',
       'carrier',
       'caller id',
       'calling number',
       'own number',
+      'verification',
     ],
     answer:
-      'Not to start: you can make a test call in your browser today. To call candidates’ real phones, your company needs its own calling number. The phone company runs a KYC check on your company first, and we help you with it.',
+      'No. You can make a test call in your browser today. Calls to people’s phones go out from a shared HRVoice number, once we switch them on for your account. Each call opens with your company name. There is no number to buy and no company check to complete.',
   },
   {
     id: 'candidate',
-    ask: 'What does the candidate need to do?',
+    ask: 'What do the people it calls need to do?',
     words: [
       'download',
       'install',
@@ -289,7 +289,7 @@ const ENTRIES: readonly Entry[] = [
       'for candidates',
       'candidate experience',
     ],
-    answer: 'Nothing. They pick up an ordinary phone call, between 9 am and 8 pm IST. No account and no app.',
+    answer: 'Nothing. They pick up an ordinary phone call, in the calling hours you set. No account and no app.',
   },
   {
     id: 'person',
@@ -308,7 +308,7 @@ const ENTRIES: readonly Entry[] = [
       'bot',
     ],
     answer:
-      'No. HRVoice doesn’t pass a call to your team. If a candidate asks whether they are talking to a person, it says plainly that it is an automated screening assistant, then carries on. Your team gets the recording, the answers and a summary, and follows up with the candidate.',
+      'No. HRVoice doesn’t pass a call to your team. If someone asks whether they are talking to a person, it says plainly that it is an automated assistant, then carries on. Your team gets the answers, a summary and the recording, and follows up.',
   },
   {
     id: 'data',
@@ -334,7 +334,7 @@ const ENTRIES: readonly Entry[] = [
   },
   {
     id: 'missed',
-    ask: 'What if a candidate doesn’t pick up?',
+    ask: 'What if someone doesn’t pick up?',
     words: [
       'pick',
       'answer',
@@ -406,7 +406,7 @@ const ENTRIES: readonly Entry[] = [
       'reminder',
     ],
     answer:
-      'Hiring is live today. Support calls, sales follow-ups and appointment reminders are coming later on the same platform.',
+      'Yes. HRVoice already makes calls for hiring, appointment reminders, order confirmations, enquiries and feedback. Support, sales and reception calls are coming later. The Try it section of this page has a hiring call you can take in your browser. To try the others, create an account and make a practice call.',
   },
 ];
 

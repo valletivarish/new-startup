@@ -16,6 +16,7 @@
  *   inviting an existing member → checked and refused
  */
 
+import { textArray } from './members.service.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   sql,
@@ -62,7 +63,7 @@ export interface InvitationsService {
   list(actor: Actor): Promise<readonly InvitationRow[]>;
   create(
     actor: Actor,
-    params: { readonly email: string; readonly roleKey: string },
+    params: { readonly email: string; readonly roleKey: string; readonly products?: readonly string[] },
   ): Promise<{ readonly id: string; readonly acceptUrl: string }>;
   revoke(actor: Actor, invitationId: string): Promise<void>;
   /**
@@ -93,6 +94,8 @@ export interface InvitationsService {
     readonly name: string;
     readonly password: string;
     readonly email?: string | undefined;
+    /** Said yes to the Terms and Privacy Policy; stored on the new account. */
+    readonly acceptedTerms: true;
   }): Promise<{
     readonly organizationId: string;
     readonly userId: string;
@@ -224,9 +227,9 @@ export function createInvitationsService(
         try {
           await tx.execute(sql`
             insert into organization_memberships
-              (organization_id, user_id, role_id, invited_by_user_id)
-            values (${invitation.organization_id}, ${userId}, ${invitation.role_id},
-                    (select invited_by_user_id from organization_invitations where id = ${invitation.id}))
+              (organization_id, user_id, role_id, invited_by_user_id, products)
+            select organization_id, ${userId}, role_id, invited_by_user_id, products
+            from organization_invitations where id = ${invitation.id}
           `);
         } catch (error) {
           if ((error as { cause?: { code?: string } }).cause?.code === '23505') {
@@ -295,7 +298,7 @@ export function createInvitationsService(
       }));
     },
 
-    async create(actor, { email, roleKey }) {
+    async create(actor, { email, roleKey, products = ['hrvoice'] }) {
       if (!isSystemRole(roleKey)) {
         throw ApiError.validation([{ field: 'roleKey', message: 'Unknown role' }]);
       }
@@ -329,9 +332,10 @@ export function createInvitationsService(
           try {
             const rows = await tx.execute<{ id: string }>(sql`
               insert into organization_invitations
-                (organization_id, email, role_id, token_hash, invited_by_user_id, expires_at)
+                (organization_id, email, role_id, token_hash, invited_by_user_id, expires_at, products)
               select ${actor.organizationId}, ${email}, r.id, ${tokenHash},
-                     ${actor.userId}, now() + make_interval(hours => ${INVITATION_TTL_HOURS})
+                     ${actor.userId}, now() + make_interval(hours => ${INVITATION_TTL_HOURS}),
+                     ${textArray(products)}
               from roles r
               where r.organization_id is null and r.key = ${roleKey}
               returning id
@@ -468,7 +472,7 @@ export function createInvitationsService(
       let created;
       try {
         created = await auth.api.signUpEmail({
-          body: { email: preview.email, password, name },
+          body: { email: preview.email, password, name, acceptedTerms: true } as { email: string; password: string; name: string },
           returnHeaders: true,
         });
       } catch (error) {

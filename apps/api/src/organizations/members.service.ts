@@ -32,6 +32,10 @@ import { ApiError } from '../errors.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { SessionService } from '../auth/session.service.js';
 
+/** A text[] built from parameters, never spliced into the SQL. */
+export const textArray = (items: readonly string[]) =>
+  sql`ARRAY[${sql.join(items.map((i) => sql`${i}`), sql`, `)}]::text[]`;
+
 export interface MemberRow {
   readonly membershipId: string;
   readonly userId: string;
@@ -40,6 +44,8 @@ export interface MemberRow {
   readonly roleKey: string;
   readonly status: string;
   readonly joinedAt: string;
+  /** Products this member sees (owners and administrators see all, whatever this says). */
+  readonly products: readonly string[];
 }
 
 interface Actor {
@@ -51,6 +57,8 @@ interface Actor {
 export interface MembersService {
   list(actor: Actor): Promise<readonly MemberRow[]>;
   changeRole(actor: Actor, membershipId: string, roleKey: string): Promise<void>;
+  /** Which products a member sees. */
+  setProducts(actor: Actor, membershipId: string, products: readonly string[]): Promise<void>;
   changeStatus(actor: Actor, membershipId: string, status: 'active' | 'suspended'): Promise<void>;
   remove(actor: Actor, membershipId: string): Promise<void>;
   /** Looks the member up in the caller's company, then hands their email to `send`. */
@@ -177,9 +185,10 @@ export function createMembersService(
             role_key: string;
             status: string;
             joined_at: string;
+            products: string[];
           }>(sql`
             select m.id as membership_id, m.user_id, u.name, u.email,
-                   r.key as role_key, m.status, m.joined_at::text
+                   r.key as role_key, m.status, m.joined_at::text, m.products
             from organization_memberships m
             join users u on u.id = m.user_id
             join roles r on r.id = m.role_id
@@ -195,7 +204,30 @@ export function createMembersService(
         roleKey: r.role_key,
         status: r.status,
         joinedAt: r.joined_at,
+        products: r.products,
       }));
+    },
+
+    async setProducts(actor, membershipId, products) {
+      await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        async (tx) => {
+          await lockTarget(tx, actor.organizationId, membershipId);
+          await tx.execute(sql`
+            update organization_memberships set products = ${textArray(products)}, updated_at = now()
+            where id = ${membershipId} and organization_id = ${actor.organizationId}
+          `);
+        },
+      );
+      await audit.record({
+        organizationId: actor.organizationId,
+        actorUserId: actor.userId,
+        eventType: 'membership.products_changed',
+        resourceType: 'membership',
+        resourceId: membershipId,
+        metadata: { products: products.join(',') },
+      });
     },
 
     async changeRole(actor, membershipId, roleKey) {

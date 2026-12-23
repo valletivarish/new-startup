@@ -3,7 +3,7 @@
 n8n community nodes for HRVoice, a thin layer over the public `/v1` API.
 
 - **HRVoice API** credential: API key (sent as `Authorization: Bearer …`) and the API URL (default `https://nexstopp.com/backend`). Tested with `GET /v1/ping`.
-- **HRVoice** node: Add Candidate (consent is a required switch; the node refuses before sending anything without it), Start Screening Call (placed 9:00–20:00 India time, otherwise held until 9:00), Raise Support Ticket, Create Job, Find Candidate (your ID or phone). Jobs load into a dropdown.
+- **HRVoice** node: Add Candidate (consent is a required switch; the node refuses before sending anything without it), Start Screening Call (placed in the company’s calling hours, otherwise held until they open), Raise Support Ticket, Create Job, Find Candidate (your ID or phone). Jobs load into a dropdown.
 - **HRVoice Trigger** node: Call Completed and/or Call Failed. Activating the workflow creates a `/v1/webhook-endpoints` entry for the n8n webhook URL and keeps its signing secret in the node's static data; every delivery's `HRVoice-Signature` is checked (HMAC-SHA256, 5-minute window) and anything else gets a 401 and never starts the workflow. Deactivating deletes the endpoint.
 
 The API key needs the scopes `jobs`, `candidates`, `calls`, `results`, `webhooks` and `support`. No runtime dependencies; `n8n-workflow` is a peer dependency provided by n8n.

@@ -128,6 +128,8 @@ export const candidates = pgTable(
     externalId: text('external_id'),
     consentAt: timestamp('consent_at', { withTimezone: true }),
     consentSource: text('consent_source'),
+    /** The person behind this candidate, across jobs (0054; FK contacts, set null). */
+    contactId: uuid('contact_id'),
     isTest: boolean('is_test').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

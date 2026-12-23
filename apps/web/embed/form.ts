@@ -33,12 +33,21 @@ export function validate(v: FormValues): FormErrors {
 
 export const firstName = (fullName: string) => fullName.trim().split(/\s+/)[0] ?? '';
 
-/** The thank-you line. `callAfter` is set when the call waits for calling hours (9 am to 8 pm IST). */
+/** "9 am", "noon", "8 pm": the India-time hour of an ISO instant. */
+function indiaHour(iso: string): string {
+  const d = new Date(iso);
+  const hour = Math.floor(((d.getUTCHours() * 60 + d.getUTCMinutes() + 330) % 1440) / 60);
+  if (hour === 0) return 'midnight';
+  if (hour === 12) return 'noon';
+  return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
+}
+
+/** The thank-you line. `callAfter` is set when the call waits for the company's calling hours to open. */
 export function confirmation(fullName: string, callAfter: string | null): string {
   const name = firstName(fullName);
   const thanks = name ? `Thanks, ${name}.` : 'Thanks.';
   return callAfter
-    ? `${thanks} You’ll get a call from our hiring team’s screening assistant after 9 am India time.`
+    ? `${thanks} You’ll get a call from our hiring team’s screening assistant after ${indiaHour(callAfter)} India time.`
     : `${thanks} You’ll get a call from our hiring team’s screening assistant shortly.`;
 }
 

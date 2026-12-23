@@ -59,4 +59,17 @@ describe('Make app', () => {
     const all = files.map((f) => readFileSync(join(root, f), 'utf8')).join('\n');
     expect(all).not.toMatch(/fitPercent|score|recommend/i);
   });
+
+  it('the modules for people, calls and campaigns send the documented bodies', () => {
+    expect(read('modules/addContact/api.json')).toMatchObject({
+      url: '/v1/contacts', method: 'POST', body: { phone: '{{parameters.phone}}', consent: { purpose: 'service', given: '{{parameters.consent}}' } },
+    });
+    const consent = (read('modules/addContact/expect.json') as unknown as Json[]).find((p) => p['name'] === 'consent')!;
+    expect(consent).toMatchObject({ type: 'boolean', required: true, default: false });
+    expect(read('modules/callContact/api.json')['body']).toEqual({ agentId: '{{parameters.agentId}}', contactId: '{{parameters.contactId}}' });
+    expect(read('modules/optOutContact/api.json')['url']).toBe('/v1/contacts/{{parameters.contactId}}/opt-out');
+    expect(read('modules/startCampaign/api.json')['url']).toBe('/v1/campaigns/{{parameters.campaignId}}/start');
+    expect(read('modules/pauseCampaign/api.json')['url']).toBe('/v1/campaigns/{{parameters.campaignId}}/pause');
+    expect(read('rpcs/listAgents/api.json')['qs']).toEqual({ status: 'published', limit: 100 });
+  });
 });

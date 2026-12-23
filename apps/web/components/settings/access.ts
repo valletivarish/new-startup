@@ -1,4 +1,4 @@
-// Access levels (the API's roles) in plain words, shared by Settings › Team and › Access levels.
+// What each person can do (the API's roles) in plain words, shared by Settings › Members and › What each person can do.
 // Relative imports, so vitest (no @ alias) can load this file.
 import type { PermissionInfo, Role } from '../../lib/api';
 import type { UseCaseDefinition } from '../../lib/use-case-definitions';
@@ -17,24 +17,24 @@ const lower = (s: string) => s.toLowerCase();
 
 // The built-in levels, least access first. Blurbs follow the permission sets the API grants each one.
 const BUILT_IN: Record<string, { name: string; blurb: (l: Labels) => string }> = {
-  viewer: { name: 'Viewer', blurb: (l) => `Sees ${lower(l.workItem.many)}, outcomes and reports. No personal data.` },
-  analyst: { name: 'Analyst', blurb: () => 'Reports and outcomes. No contact details, transcripts or recordings.' },
+  viewer: { name: 'Viewer', blurb: (l) => `Sees ${lower(l.workItem.many)}, results and reports as totals. Cannot see names, phone numbers or recordings. To let someone see names, choose Recruiter: they can also make changes.` },
+  analyst: { name: 'Analyst', blurb: () => 'Sees reports and results. Cannot see phone numbers, what was said or recordings.' },
   recruiter: {
     name: 'Recruiter',
     blurb: (l) =>
-      `${l.workItem.many}, ${lower(l.contact.many)} and calls, including phone numbers, transcripts and recordings.`,
+      `Works with ${lower(l.workItem.many)}, ${lower(l.contact.many)} and calls. Can see phone numbers, what was said and recordings.`,
   },
   knowledge_manager: {
     name: 'Knowledge manager',
-    blurb: (l) => `Adds and edits what HRVoice answers from. No ${lower(l.contact.many)} or calls.`,
+    blurb: (l) => `Adds and edits the documents HRVoice answers from. Cannot see ${lower(l.contact.many)} or calls.`,
   },
   agent_manager: {
     // Display only: the stored key stays agent_manager.
     name: 'Call setup manager',
-    blurb: () => 'Changes the questions, voice and language of calls, and makes test calls.',
+    blurb: () => 'Changes the questions, voice and language of calls, and makes practice calls.',
   },
-  administrator: { name: 'Administrator', blurb: () => 'Everything except deleting the workspace.' },
-  owner: { name: 'Owner', blurb: () => 'Everything, including deleting the workspace.' },
+  administrator: { name: 'Administrator', blurb: () => 'Everything except deleting the company.' },
+  owner: { name: 'Owner', blurb: () => 'Everything, including deleting the company.' },
 };
 const BUILT_IN_ORDER = Object.keys(BUILT_IN);
 
@@ -44,10 +44,10 @@ function humanize(key: string): string {
     .replace(/^custom_/, '')
     .replace(/_/g, ' ')
     .trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Unnamed access level';
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Unnamed role';
 }
 
-/** The level's name: ours for built-in ones, the workspace's own for custom ones. */
+/** The level's name: ours for built-in ones, the company's own for custom ones. */
 export function accessName(key: string, apiName?: string | null): string {
   return BUILT_IN[key]?.name ?? (apiName?.trim() || humanize(key));
 }
@@ -95,7 +95,7 @@ export function sortLevels(roles: readonly Role[]): Role[] {
 }
 
 export interface Granter {
-  /** The active workspace's role key. */
+  /** The active company's role key. */
   role: string;
   permissions: readonly string[];
 }
@@ -127,20 +127,20 @@ const GROUP_ORDER = [
 
 // The API's labels, where they use words the product doesn't (roles, company, demo, conversations).
 const LABEL: Record<string, string> = {
-  'organization.read': 'See workspace settings',
-  'organization.update': 'Edit workspace settings',
-  'organization.delete': 'Delete the workspace',
-  'roles.read': 'See access levels',
-  'roles.assign': 'Change someone’s access level',
-  'roles.manage': 'Create and edit access levels',
-  'agents.test': 'Make test calls in the browser',
-  'agents.read': 'See call setups',
-  'agents.create': 'Create call setups',
-  'agents.update': 'Edit call setups',
-  'agents.delete': 'Delete call setups',
-  'agents.deploy': 'Publish call setups',
+  'organization.read': 'See company settings',
+  'organization.update': 'Change company settings',
+  'organization.delete': 'Delete the company',
+  'roles.read': 'See what each person can do',
+  'roles.assign': 'Change what someone can do',
+  'roles.manage': 'Create and edit what each person can do',
+  'agents.test': 'Make practice calls in the browser',
+  'agents.read': 'See assistants',
+  'agents.create': 'Create assistants',
+  'agents.update': 'Edit assistants',
+  'agents.delete': 'Delete assistants',
+  'agents.deploy': 'Make assistants live',
   'agents.pause': 'Pause calls',
-  'agents.archive': 'Archive call setups',
+  'agents.archive': 'Archive assistants',
   'agents.sessions.read': 'See the calls',
   'agents.sessions.manage': 'Start and end calls',
 };
@@ -168,9 +168,9 @@ export function groupPermissions(catalogue: readonly PermissionInfo[], labels: L
       : g === 'People'
         ? labels.contact.many
         : g === 'Company'
-          ? 'Workspace'
+          ? 'Company'
           : g === 'Agents'
-            ? 'Call setup'
+            ? 'Assistants'
             : g === 'Knowledge'
               ? 'Company info'
               : g === 'Analytics and usage'

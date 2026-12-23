@@ -1,13 +1,15 @@
 'use client';
 
 import { CallingDayStrip } from '@/components/home/calling-day';
-import { ActivityDashboard, ActivityDashboardPlaceholder, hasActivity, useHiringActivity } from '@/components/home/activity';
+import { ActivityDashboardPlaceholder, CallsOverTime, hasActivity, Pipeline, TODAY_FIGURES, TodayNumbers, Usage, useHiringActivity } from '@/components/home/activity';
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BriefcaseBusiness, Lock, Plus } from 'lucide-react';
+import { BriefcaseBusiness, LayoutGrid, Lock, Plus } from 'lucide-react';
+import { CustomDashboard, useDashboardPrefs, type Widget } from '@/components/home/custom-dashboard';
 import { AppShell } from '@/components/AppShell';
-import { GettingStarted } from '@/components/home/first-run';
+import { FirstScreen } from '@/components/home/first-run';
+import { useFirstGoal } from '@/components/home/first-goal';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,7 +40,7 @@ import { NeedsYou, NeedsYouPlaceholder } from './needs-you';
 /*
   Jobs is home: what needs you first (three rows, then Show all), then every job as a row with
   who is on it, its status and one Next: line from the same readiness model as the job's banner.
-  A new workspace sees the getting-started steps instead.
+  A new company sees the first-steps screen instead.
 */
 
 const noSubscribe = () => () => {};
@@ -82,17 +84,151 @@ function JobsPageInner() {
   const can = (permission: string) => permissions.includes(permission);
   // Pending stays true while the query waits on permission; only a fetch in flight is loading.
   const loading = useHeldLoading(mePending || (jobs.isPending && jobs.fetchStatus !== 'idle'));
+  const dash = useDashboardPrefs(me.data?.activeOrganization?.id, me.data?.user.id);
+  const [editing, setEditing] = useState(false);
 
   // Drawn at once, disabled while permissions load, so the header doesn't change when they arrive.
   // No job of their own yet (none at all, or only the sample): the setup steps carry the one Create button.
   const onlySample = Boolean(jobs.data && jobs.data.jobs.every((j) => j.isSample));
   const telephony = useTelephony({ enabled: can('calls.initiate') });
+  // Someone who came to call customers or answer a phone, with no job of their own, is not shown hiring.
+  const [goal] = useFirstGoal(me.data?.activeOrganization?.id);
+  const elsewhere = onlySample && (goal === 'customers' || goal === 'phone');
   const createButton = canCreate || mePending ? (
     <Button type="button" data-tour="create-job" disabled={!canCreate} onClick={() => setCreating(true)}>
       <Plus aria-hidden strokeWidth={1.5} />
       Create {labels.workItem.one.toLowerCase()}
     </Button>
   ) : null;
+
+  // The default board: what's live and what needs you first, then the jobs, then the numbers.
+  const act = activity.data && hasActivity(activity.data) ? activity.data : null;
+  const actLoading = activity.isPending && activity.fetchStatus !== 'idle';
+  const ROWS = [
+    { value: '5', label: '5' },
+    { value: '10', label: '10' },
+    { value: 'all', label: 'All' },
+  ];
+  const ONOFF = [
+    { value: 'on', label: 'Show' },
+    { value: 'off', label: 'Hide' },
+  ];
+  const rows = (v: string | undefined) => (v && v !== 'all' ? Number(v) : undefined);
+  const hiringWidgets = (): Widget[] => [
+    {
+      id: 'calling-hours',
+      title: 'Calling hours today',
+      note: 'When HRVoice may phone people today. Shows once phone calls are set up.',
+      cols: 4,
+      render: () => (telephony.data?.outboundPhone ? <CallingDayStrip /> : null),
+    },
+    {
+      id: 'live-calls',
+      title: 'Calls happening now',
+      note: 'Calls in progress, with a way to end one. Empty when no call is live.',
+      cols: 4,
+      render: () => <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />,
+    },
+    {
+      id: 'needs-you',
+      title: 'Needs you',
+      note: 'People to review, calls that didn’t connect and people not called yet.',
+      cols: 4,
+      render: () =>
+        activity.data && !hasActivity(activity.data) ? null : home.data ? (
+          <NeedsYou snapshot={home.data} can={can} />
+        ) : home.isPending && home.fetchStatus !== 'idle' ? (
+          <NeedsYouPlaceholder />
+        ) : null,
+    },
+    {
+      id: 'jobs',
+      title: labels.workItem.many,
+      note: 'Every job with its people, status and next step.',
+      cols: 4,
+      options: [
+        {
+          key: 'which',
+          label: 'Jobs shown',
+          choices: [
+            { value: 'all', label: 'All jobs' },
+            { value: 'open', label: 'Open jobs only' },
+          ],
+          default: 'all',
+        },
+        { key: 'rows', label: 'How many', choices: ROWS, default: 'all' },
+      ],
+      render: (o) => {
+        if (!jobs.data) return null;
+        const list = jobs.data.jobs.filter((j) => o.which !== 'open' || j.status.startsWith('open')).slice(0, rows(o.rows));
+        return list.length ? (
+          <JobList jobs={list} funnels={jobs.data.funnels} testOnly={Boolean(telephony.data && !telephony.data.openOutbound)} />
+        ) : (
+          <p className="m-0 rounded-card border border-border px-5 py-6 text-meta text-text-3">No active jobs right now.</p>
+        );
+      },
+    },
+    {
+      id: 'today',
+      title: 'Today’s numbers',
+      note: 'Calls today, people waiting for your decision, people who meet all requirements, calls waiting to go out. A figure that is zero is left out.',
+      cols: 4,
+      options: TODAY_FIGURES.map((f) => ({ key: f.key, label: f.label, choices: ONOFF, default: 'on' })),
+      render: (o) =>
+        act ? (
+          <TodayNumbers className="mt-6" today={act.today} show={TODAY_FIGURES.filter((f) => o[f.key] !== 'off').map((f) => f.key)} />
+        ) : actLoading ? (
+          <ActivityDashboardPlaceholder />
+        ) : null,
+    },
+    {
+      id: 'calls-chart',
+      offByDefault: true,
+      title: 'Calls by day',
+      note: 'Calls placed each day and how they ended. Shows after the first calls.',
+      cols: 2,
+      options: [
+        {
+          key: 'days',
+          label: 'Days',
+          choices: [
+            { value: '7', label: 'Last 7 days' },
+            { value: '14', label: 'Last 14 days' },
+            { value: '30', label: 'Last 30 days' },
+          ],
+          default: '30',
+        },
+        { key: 'breakdown', label: 'How calls ended', choices: ONOFF, default: 'on' },
+      ],
+      render: (o) =>
+        act ? <CallsOverTime daily={act.daily} lastDays={Number(o.days) || 30} breakdown={o.breakdown !== 'off'} /> : null,
+    },
+    {
+      id: 'usage',
+      offByDefault: true,
+      title: 'Usage',
+      note: 'Call minutes this month and how close you are to the call limits.',
+      cols: 2,
+      options: [
+        { key: 'minutes', label: 'Call minutes this month', choices: ONOFF, default: 'on' },
+        { key: 'limits', label: 'Call limits', choices: ONOFF, default: 'on' },
+      ],
+      render: (o) =>
+        act?.usage && (o.minutes !== 'off' || o.limits !== 'off') ? (
+          <Usage usage={act.usage} minutes={o.minutes !== 'off'} limits={o.limits !== 'off'} />
+        ) : null,
+    },
+    {
+      id: 'pipeline',
+      offByDefault: true,
+      title: 'Where each job stands',
+      note: 'For each open or draft job: people, called, and how many meet all, need a look or don’t meet.',
+      cols: 4,
+      options: [{ key: 'rows', label: 'How many jobs', choices: ROWS, default: 'all' }],
+      render: (o) => (act ? <Pipeline jobs={act.pipeline} rows={rows(o.rows)} /> : null),
+    },
+  ];
+  const dashboardShown = !loading && canRead && Boolean(jobs.data?.jobs.length) && !me.isError;
 
   let body: ReactNode = <SkeletonRows rows={4} />;
   if (me.isError) {
@@ -107,8 +243,8 @@ function JobsPageInner() {
     body = (
       <EmptyState
         icon={<Lock />}
-        title={`You can’t see ${labels.workItem.many.toLowerCase()} in this workspace yet`}
-        description="Ask a workspace admin to give you access."
+        title={`You can’t see ${labels.workItem.many.toLowerCase()} in this company yet`}
+        description="Ask an admin of your company to give you access."
       />
     );
   } else if (jobs.data) {
@@ -127,17 +263,19 @@ function JobsPageInner() {
             This list is from the last time it loaded.
           </Alert>
         ) : null}
-        {onlySample && home.data && jobs.data.jobs.length > 0 ? (
+        {elsewhere && home.data ? (
+          <FirstScreen snapshot={home.data} can={can} />
+        ) : onlySample && home.data && jobs.data.jobs.length > 0 ? (
           // A new workspace has only the sample job: the setup steps still lead, without counting the sample.
           <div className="mb-8">
-            <GettingStarted
+            <FirstScreen
               snapshot={{ ...home.data, jobs: 0, openJobs: 0, firstJobId: null, candidates: 0 }}
               can={can}
             />
           </div>
         ) : null}
-        {jobs.data.jobs.length === 0 && home.data ? (
-          <GettingStarted snapshot={home.data} can={can} />
+        {elsewhere && home.data ? null : jobs.data.jobs.length === 0 && home.data ? (
+          <FirstScreen snapshot={home.data} can={can} />
         ) : jobs.data.jobs.length === 0 ? (
           <EmptyState
             icon={<BriefcaseBusiness />}
@@ -147,26 +285,15 @@ function JobsPageInner() {
             className="rounded-card border border-border"
           />
         ) : (
-          <>
-            {/* Calling hours only matter once phone calls can go out; browser test calls work any time. */}
-            {telephony.data?.outboundPhone ? <CallingDayStrip /> : null}
-            <LiveCalls enabled={can('agents.sessions.read')} canEnd={can('calls.initiate') || can('agents.test')} />
-            {activity.data && !hasActivity(activity.data) ? null : home.data ? (
-              <NeedsYou snapshot={home.data} can={can} />
-            ) : home.isPending && home.fetchStatus !== 'idle' ? (
-              <NeedsYouPlaceholder />
-            ) : null}
-            {/* The jobs come first: they're what people open this page for. The numbers follow. */}
-            <JobList jobs={jobs.data.jobs} funnels={jobs.data.funnels} />
-            <div className="mt-10">
-              {/* No calls yet: nothing here. The tour explains the page; Reports shows a labelled example. */}
-              {activity.data && hasActivity(activity.data) ? (
-                <ActivityDashboard activity={activity.data} />
-              ) : activity.isPending && activity.fetchStatus !== 'idle' ? (
-                <ActivityDashboardPlaceholder />
-              ) : null}
-            </div>
-          </>
+          <CustomDashboard
+            editing={editing}
+            onDone={() => setEditing(false)}
+            saveFailed={dash.saveFailed}
+            layout={dash.prefs.layouts.hrvoice}
+            onChange={(layout) => dash.update({ ...dash.prefs, layouts: { ...dash.prefs.layouts, hrvoice: layout } })}
+            widgets={hiringWidgets()}
+            onEdit={() => setEditing(true)}
+          />
         )}
       </>
     );
@@ -175,15 +302,30 @@ function JobsPageInner() {
     body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void jobs.refetch()} retrying={jobs.isFetching} />;
   }
 
+  const customiseButton =
+    dashboardShown && !editing && !elsewhere ? (
+      <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
+        <LayoutGrid aria-hidden strokeWidth={1.5} />
+        Customise
+      </Button>
+    ) : null;
+
   return (
     <AppShell profile={me.data ?? null}>
       <PageMain>
         <PageHeader
-          title={labels.workItem.many}
-          accent="you’re hiring for"
-          description="Add a job and the people for it. HRVoice phones them, and you decide who moves forward."
-          // With no jobs yet, the setup steps or the empty state carry the one Create button.
-          actions={onlySample ? undefined : createButton}
+          title={elsewhere ? 'Get started' : labels.workItem.many}
+          accent={elsewhere ? undefined : 'you’re hiring for'}
+          description={elsewhere ? undefined : 'Add a job and the people for it. HRVoice phones them, and you decide who to shortlist.'}
+          // While the question is unanswered the header has the Create button; once a hiring company has chosen, its first steps carry it.
+          actions={
+            !customiseButton && onlySample && goal !== null ? undefined : (
+              <div className="flex flex-wrap gap-3">
+                {customiseButton}
+                {onlySample && goal !== null ? null : createButton}
+              </div>
+            )
+          }
         />
         {body}
         {canCreate ? <CreateJobDialog open={creating} onOpenChange={setCreating} /> : null}

@@ -9,6 +9,8 @@ export interface SourceCtx {
 
 export interface SourceManifest extends Keyed {
   group: 'enter' | 'import' | 'connect' | 'share';
+  /** Folded under "More ways" in the menu: the ways that need a programmer or another system. */
+  more?: boolean;
   /** The menu option: what HR will do. */
   label: string;
   /** One line under the label. */

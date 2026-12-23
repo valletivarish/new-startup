@@ -328,7 +328,7 @@ export class TelephonyStatusController {
         ? 'Phone calling is not connected yet. A browser screen works after you publish a hiring voice.'
         : openOutbound
           ? 'Live phone calling is connected. Use Call phone on a candidate with a valid mobile number.'
-          : 'Phone calling is connected. Finish business verification on the phone account if a dial is rejected. Browser screens still work.',
+          : 'Phone calling is connected. If a call is rejected, ask us and we will look into it. Browser screens still work.',
     };
   }
 }

@@ -60,6 +60,11 @@ describe('transcript times', () => {
       { speaker: 'contact', name: 'Priya', at: null, text: 'Hi' },
     ]);
     expect(toTranscriptTurns(null)).toEqual([]);
+    // The Calls routes' words for the same thing.
+    expect(toTranscriptTurns([{ role: 'assistant', message: 'Hello', at: 0 }, { role: 'person', message: 'Hi', at: 3 }])).toEqual([
+      { speaker: 'agent', name: undefined, at: 0, text: 'Hello' },
+      { speaker: 'contact', name: undefined, at: 3, text: 'Hi' },
+    ]);
   });
 
   it('turns each time into a Play from button when a recording exists, never the turn itself', () => {
@@ -140,12 +145,12 @@ describe('answers', () => {
     expect(answerCoverage([])).toEqual({ answered: 0, total: 0 });
   });
 
-  it('shows Not answered plainly, extras under Also mentioned, and seekable time pills', () => {
+  it('shows Not answered plainly, extras under Other things they said, and seekable time pills', () => {
     const out = html(h(AnswersList, { items, onSeek: () => {} }));
     expect(out).toContain('1 of 3 questions answered');
     expect(out.match(/Not answered/g)).toHaveLength(2);
     expect(out).not.toContain('>Answered<');
-    expect(out).toContain('Also mentioned');
+    expect(out).toContain('Other things they said');
     expect(out).toContain('aria-label="Jump to 2:14 in the call"');
   });
 

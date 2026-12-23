@@ -1,9 +1,10 @@
 /** HRVoice /v1 client: fetch-based, no runtime dependencies. */
 
 import type {
-  Call, Candidate, CandidateBatchCreated, CandidateCreate, CandidateCreated, ErrorBody, Job, JobCreate,
-  JobPatch, Operations, Result, Usage, WebhookDelivery, WebhookEndpoint, WebhookEndpointCreate,
-  WebhookEndpointCreated,
+  Agent, AgentCreate, Call, CallToContact, Campaign, CampaignCreate, CampaignRetry, Candidate, CandidateBatchCreated,
+  CandidateCreate, CandidateCreated, Contact, ContactBatchCreated, ContactCreate, ContactCreated, ContactList,
+  ContactPatch, ErrorBody, Job, JobCreate, JobPatch, ListCreate, ListMembersAdded, OptedOut, Operations, Result, Usage,
+  WebhookAttempt, WebhookDelivery, WebhookEndpoint, WebhookEndpointCreate, WebhookEndpointCreated, WebhookEndpointUpdate,
 } from './generated.ts';
 
 export type ErrorCode = ErrorBody['code'] | 'http_error' | 'network_error';
@@ -35,7 +36,7 @@ export class HRVoiceError extends Error {
 }
 
 export interface HRVoiceOptions {
-  /** `hrv_live_...` or `hrv_test_...` (test keys place free calls on a fake line). */
+  /** `nx_live_...` or `nx_test_...` (test keys place practice calls: no one's phone rings). */
   apiKey: string;
   /** Your HRVoice API origin, e.g. https://hiring.example.com. */
   baseUrl: string;
@@ -80,9 +81,9 @@ export class HRVoice {
     this.#fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
-  /** True for a `hrv_test_` key. */
+  /** True for a test key (`nx_test_`, or the older `hrv_test_`). */
   get isTest(): boolean {
-    return this.#key.startsWith('hrv_test_');
+    return /^(nx|hrv)_test_/.test(this.#key);
   }
 
   // ---- Account ----
@@ -145,9 +146,13 @@ export class HRVoice {
 
   // ---- Calls and results ----
 
-  /** Queues a screening call (202). Poll getCall or listen for call.completed / call.failed. */
-  startCall(jobId: string, candidateId: string, opts?: WriteOptions): Promise<Call> {
-    return this.#json('POST', `/v1/jobs/${enc(jobId)}/candidates/${enc(candidateId)}/calls`, { ...opts });
+  /**
+   * Queues a screening call (202). Poll getCall or listen for call.completed / call.failed.
+   * Refused with `consent_required` when the person's agreement ran out: pass `consent: true` if they agreed again.
+   */
+  startCall(jobId: string, candidateId: string, opts: WriteOptions & { consent?: true } = {}): Promise<Call> {
+    const { consent, ...write } = opts;
+    return this.#json('POST', `/v1/jobs/${enc(jobId)}/candidates/${enc(candidateId)}/calls`, { ...(consent ? { body: { consent } } : {}), ...write });
   }
 
   getCall(id: string): Promise<Call> {
@@ -198,6 +203,11 @@ export class HRVoice {
     return (await this.#json<Res<'GET /v1/webhook-endpoints'>>('GET', '/v1/webhook-endpoints')).endpoints;
   }
 
+  /** Change the events of an endpoint, or turn a paused one back on with `resume: true`. */
+  updateWebhookEndpoint(id: string, body: WebhookEndpointUpdate, opts?: WriteOptions): Promise<WebhookEndpoint> {
+    return this.#json('PATCH', `/v1/webhook-endpoints/${enc(id)}`, { body, ...opts });
+  }
+
   deleteWebhookEndpoint(id: string, opts?: WriteOptions): Promise<{ deleted?: boolean }> {
     return this.#json('DELETE', `/v1/webhook-endpoints/${enc(id)}`, { ...opts });
   }
@@ -206,9 +216,80 @@ export class HRVoice {
     return (await this.#json<Res<'GET /v1/webhook-deliveries'>>('GET', '/v1/webhook-deliveries', { query })).deliveries;
   }
 
+  /** Every try of one delivery: time, code, a short part of the reply and the error. */
+  async listWebhookAttempts(id: string): Promise<WebhookAttempt[]> {
+    return (await this.#json<Res<'GET /v1/webhook-deliveries/{id}/attempts'>>('GET', `/v1/webhook-deliveries/${enc(id)}/attempts`)).attempts;
+  }
+
   resendWebhookDelivery(id: string, opts?: WriteOptions): Promise<WebhookDelivery> {
     return this.#json('POST', `/v1/webhook-deliveries/${enc(id)}/resend`, { ...opts });
   }
+
+  // ---- Assistants, people, lists, campaigns and calls to people (R4) ----
+  // Each answers with what the API sends; a list is one page, with `nextCursor` to ask for the next.
+
+  readonly agents = {
+    /** The ready-made assistants you can start from. */
+    startingPoints: async () => (await this.#json<Res<'GET /v1/starting-points'>>('GET', '/v1/starting-points')).startingPoints,
+    list: (query: Operations['GET /v1/agents']['query'] = {}) => this.#json<Res<'GET /v1/agents'>>('GET', '/v1/agents', { query }),
+    get: (id: string) => this.#json<Agent>('GET', `/v1/agents/${enc(id)}`),
+    /** Makes a draft. Wording, steps and voice are edited in the app, then published here or there. */
+    create: (agent: AgentCreate, opts?: WriteOptions) => this.#json<Agent>('POST', '/v1/agents', { body: agent, ...opts }),
+    /** Publishes the newest draft, or `versionId`. An assistant that fails the checks is a 422 listing what to fix. */
+    publish: (id: string, body: { versionId?: string } = {}, opts?: WriteOptions) =>
+      this.#json<Agent>('POST', `/v1/agents/${enc(id)}/publish`, { body, ...opts }),
+    versions: (id: string, query: Operations['GET /v1/agents/{id}/versions']['query'] = {}) =>
+      this.#json<Res<'GET /v1/agents/{id}/versions'>>('GET', `/v1/agents/${enc(id)}/versions`, { query }),
+  };
+
+  readonly contacts = {
+    /** Adds a person, or updates the one who already has the number (`created` says which). */
+    create: (contact: ContactCreate, opts?: WriteOptions) => this.#json<ContactCreated>('POST', '/v1/contacts', { body: contact, ...opts }),
+    /** 1-100 people in one request. */
+    createMany: async (contacts: ContactCreate[], opts?: WriteOptions): Promise<ContactCreated[]> =>
+      (await this.#json<ContactBatchCreated>('POST', '/v1/contacts', { body: { contacts }, ...opts })).contacts,
+    list: (query: Operations['GET /v1/contacts']['query'] = {}) => this.#json<Res<'GET /v1/contacts'>>('GET', '/v1/contacts', { query }),
+    get: (id: string) => this.#json<Contact>('GET', `/v1/contacts/${enc(id)}`),
+    update: (id: string, patch: ContactPatch, opts?: WriteOptions) => this.#json<Contact>('PATCH', `/v1/contacts/${enc(id)}`, { body: patch, ...opts }),
+    /** Removes the person and everything about them. */
+    delete: async (id: string, opts?: WriteOptions): Promise<void> => {
+      await this.#json('DELETE', `/v1/contacts/${enc(id)}`, { ...opts });
+    },
+    /** They asked not to be called: queued calls are cancelled and nothing here can undo it. */
+    optOut: (id: string, body: { note?: string } = {}, opts?: WriteOptions) =>
+      this.#json<OptedOut>('POST', `/v1/contacts/${enc(id)}/opt-out`, { body, ...opts }),
+  };
+
+  readonly lists = {
+    list: (query: Operations['GET /v1/lists']['query'] = {}) => this.#json<Res<'GET /v1/lists'>>('GET', '/v1/lists', { query }),
+    create: (list: ListCreate, opts?: WriteOptions) => this.#json<ContactList>('POST', '/v1/lists', { body: list, ...opts }),
+    addMembers: (id: string, contactIds: string[], opts?: WriteOptions) =>
+      this.#json<ListMembersAdded>('POST', `/v1/lists/${enc(id)}/members`, { body: { contactIds }, ...opts }),
+    removeMember: async (id: string, contactId: string, opts?: WriteOptions): Promise<void> => {
+      await this.#json('DELETE', `/v1/lists/${enc(id)}/members/${enc(contactId)}`, { ...opts });
+    },
+  };
+
+  readonly campaigns = {
+    create: (campaign: CampaignCreate, opts?: WriteOptions) => this.#json<Campaign>('POST', '/v1/campaigns', { body: campaign, ...opts }),
+    list: (query: Operations['GET /v1/campaigns']['query'] = {}) => this.#json<Res<'GET /v1/campaigns'>>('GET', '/v1/campaigns', { query }),
+    get: (id: string) => this.#json<Campaign>('GET', `/v1/campaigns/${enc(id)}`),
+    start: (id: string, opts?: WriteOptions) => this.#json<Campaign>('POST', `/v1/campaigns/${enc(id)}/start`, { ...opts }),
+    pause: (id: string, opts?: WriteOptions) => this.#json<Campaign>('POST', `/v1/campaigns/${enc(id)}/pause`, { ...opts }),
+    resume: (id: string, opts?: WriteOptions) => this.#json<Campaign>('POST', `/v1/campaigns/${enc(id)}/resume`, { ...opts }),
+    /** Final. */
+    cancel: (id: string, opts?: WriteOptions) => this.#json<Campaign>('POST', `/v1/campaigns/${enc(id)}/cancel`, { ...opts }),
+    retry: (id: string, body: CampaignRetry, opts?: WriteOptions) => this.#json<Campaign>('POST', `/v1/campaigns/${enc(id)}/retry`, { body, ...opts }),
+    results: (id: string, query: Operations['GET /v1/campaigns/{id}/results']['query'] = {}) =>
+      this.#json<Res<'GET /v1/campaigns/{id}/results'>>('GET', `/v1/campaigns/${enc(id)}/results`, { query }),
+  };
+
+  readonly calls = {
+    /** An assistant calls one person (202). Poll `get`, or listen for call.completed / call.failed. */
+    create: (call: CallToContact, opts?: WriteOptions) => this.#json<Call>('POST', '/v1/calls', { body: call, ...opts }),
+    list: (query: Operations['GET /v1/calls']['query'] = {}) => this.#json<Res<'GET /v1/calls'>>('GET', '/v1/calls', { query }),
+    get: (id: string) => this.#json<Call>('GET', `/v1/calls/${enc(id)}`),
+  };
 
   // ---- Transport ----
 
@@ -220,7 +301,7 @@ export class HRVoice {
 
   async #send(method: Method, path: string, init: Req): Promise<Response> {
     const qs = new URLSearchParams(
-      Object.entries(init.query ?? {}).filter((e): e is [string, string | number] => e[1] != null)
+      Object.entries(init.query ?? {}).filter((e): e is [string, string | number | boolean] => e[1] != null)
         .map(([k, v]): [string, string] => [k, String(v)]),
     ).toString();
     const url = `${this.#base}${path}${qs ? `?${qs}` : ''}`;
@@ -268,7 +349,7 @@ export class HRVoice {
 
 interface Req extends WriteOptions {
   body?: unknown;
-  query?: Record<string, string | number | undefined>;
+  query?: Record<string, string | number | boolean | undefined>;
 }
 
 /** 0.5 s, 1 s, 2 s ... capped at 8 s, with jitter. */

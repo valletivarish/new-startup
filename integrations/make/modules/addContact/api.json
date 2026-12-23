@@ -1,0 +1,18 @@
+{
+  "url": "/v1/contacts",
+  "method": "POST",
+  "body": {
+    "fullName": "{{parameters.fullName}}",
+    "phone": "{{parameters.phone}}",
+    "countryCode": "{{ifempty(parameters.countryCode, '+91')}}",
+    "email": "{{ifempty(parameters.email, undefined)}}",
+    "externalId": "{{ifempty(parameters.externalId, undefined)}}",
+    "consent": {
+      "purpose": "service",
+      "given": "{{parameters.consent}}"
+    }
+  },
+  "response": {
+    "output": "{{body}}"
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Careers-page embed. A company admin makes a publishable key (`hrv_pub_` + 32 base62) for one
+ * Careers-page embed. A company admin makes a publishable key (`nx_pub_` + 32 base62; older keys start `hrv_pub_`) for one
  * job and pastes the snippet into its careers page. The key is public by design: it can only
  * read the job's title and company name, add one candidate to that job with the candidate's
  * own consent, and request one call (source 'embed', so calling hours, DND and limits apply as
@@ -15,9 +15,9 @@ import type { CandidatesService } from '../hiring/candidates.service.js';
 import { createKeyRateLimiter, hashKey, randomBase62, type KeyRateLimiter } from './api-keys.service.js';
 import type { CallRequestsService } from './call-requests.service.js';
 import { assertWithinLimits } from './call-limits.js';
-import { nextCallingTime } from './calling-hours.js';
+import { callingWindow, nextCallingTime } from './calling-hours.js';
 
-export const PUBLISHABLE_KEY_RE = /^hrv_pub_[A-Za-z0-9]{32}$/;
+export const PUBLISHABLE_KEY_RE = /^(?:nx|hrv)_pub_[A-Za-z0-9]{32}$/;
 export const MAX_ORIGINS = 10;
 
 interface Actor {
@@ -201,7 +201,7 @@ export function createCareersEmbedService(deps: {
 
     async create(actor, jobId, rawOrigins) {
       const origins = parseOrigins(rawOrigins);
-      const key = `hrv_pub_${randomBase62(32)}`;
+      const key = `nx_pub_${randomBase62(32)}`;
       const created = await tenant(actor, async (tx) => {
         const job = await tx.execute<{ title: string; is_test: boolean }>(sql`
           select title, is_test from jobs where id = ${jobId} and organization_id = ${actor.organizationId}`);
@@ -296,7 +296,9 @@ export function createCareersEmbedService(deps: {
       const t = now();
       // Refuse before creating anyone, so a limit hit leaves no half-made candidate.
       if (!form.isTest) await assertWithinLimits(database, form.organizationId, t);
-      const callAfter = form.isTest ? null : (nextCallingTime(t)?.toISOString() ?? null);
+      const callAfter = form.isTest
+        ? null
+        : (nextCallingTime(t, await callingWindow(database, form.organizationId))?.toISOString() ?? null);
 
       await tenant(form, (tx) =>
         tx.execute(sql`

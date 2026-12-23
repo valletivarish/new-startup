@@ -7,7 +7,7 @@
  * show as missing.
  */
 
-import { LlmError, type LlmConfig } from '../llm/llm.js';
+import { LlmError, type LlmConfig, type LlmJsonRequest } from '../llm/llm.js';
 import { llmFor } from '../llm/registry.js';
 import { scrubHireAdvice } from './review-chat.js';
 import { DATA_RULE, oneLine, untrustedBlock } from './guardrails.js';
@@ -68,6 +68,22 @@ const EXTRACT_SCHEMA = {
   required: ['summary', 'answers'],
 };
 
+/** A busy model (429) or a server error is usually gone in seconds; a lost extraction is lost for good. */
+export async function jsonWithRetry(
+  llm: ReturnType<typeof llmFor>,
+  request: LlmJsonRequest,
+  retryDelayMs = 3000,
+): Promise<Record<string, unknown>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await llm.json(request);
+    } catch (err) {
+      if (!(err instanceof LlmError && err.transient) || attempt >= 2) throw err;
+      await new Promise((r) => setTimeout(r, retryDelayMs * (attempt + 1)));
+    }
+  }
+}
+
 export async function extractScreeningResult(
   input: ExtractInput,
   deps: ExtractDeps,
@@ -77,17 +93,7 @@ export async function extractScreeningResult(
 
   try {
     const request = { prompt: buildPrompt(input), temperature: 0, maxOutputTokens: 2048, schema: EXTRACT_SCHEMA };
-    // A busy model (429) or a server error is usually gone in seconds; a lost extraction is lost for good.
-    let parsed: { summary?: unknown; answers?: unknown } | undefined;
-    for (let attempt = 0; !parsed; attempt++) {
-      try {
-        parsed = await llm.json(request);
-      } catch (err) {
-        if (!(err instanceof LlmError && err.transient) || attempt >= 2) throw err;
-        await new Promise((r) => setTimeout(r, (deps.retryDelayMs ?? 3000) * (attempt + 1)));
-      }
-    }
-
+    const parsed = await jsonWithRetry(llm, request, deps.retryDelayMs);
     const allowed = new Set(input.questions.map((q) => q.id));
     const answers: Record<string, string> = {};
     if (Array.isArray(parsed.answers)) {

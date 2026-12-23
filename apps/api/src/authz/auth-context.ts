@@ -11,7 +11,7 @@
  *   3. The membership's role resolves to a permission set.
  *
  * The organization id comes exclusively from the server-side session row,
- * or — for `Authorization: Bearer hrv_…` company API keys — from the key's
+ * or — for `Authorization: Bearer nx_…` company API keys — from the key's
  * own row. A key acts as its creator in the key's organization: the same
  * user-status and membership checks run on every request, and permissions
  * are narrowed to the key's scopes. No other header, query parameter, or
@@ -29,15 +29,11 @@ import { isPermission, type Permission } from '@platform/permissions';
 
 import { ApiError } from '../errors.js';
 import type { BetterAuthInstance } from '../auth/better-auth.js';
-import {
-  createKeyRateLimiter,
-  hashKey,
-  type ApiKeyMode,
-  type KeyRateLimiter,
-} from '../integrations/api-keys.service.js';
+import { hashKey, type ApiKeyMode } from '../integrations/api-keys.service.js';
+import { createKeyUse, type KeyRate, type KeyUse } from '../integrations/api-keys.use.js';
 import { scopePermissions } from '../integrations/scopes.js';
 
-const BEARER_KEY_RE = /^Bearer (hrv_(live|test)_[A-Za-z0-9]{32})$/;
+const BEARER_KEY_RE = /^Bearer ((?:nx|hrv)_(live|test)_[A-Za-z0-9]{32})$/;
 
 export interface AuthContext {
   readonly userId: string;
@@ -52,9 +48,17 @@ export interface AuthContext {
     readonly roleId: string;
     readonly roleKey: string;
     readonly permissions: ReadonlySet<Permission>;
+    /** Product ids this person sees: every product for owners and admins, else what the admin picked. */
+    readonly products: readonly string[];
   } | null;
   /** Set when the request authenticated with a company API key; null for cookie sessions. */
-  readonly apiKey: { readonly id: string; readonly name: string; readonly mode: ApiKeyMode } | null;
+  readonly apiKey: {
+    readonly id: string;
+    readonly name: string;
+    readonly mode: ApiKeyMode;
+    /** This key's minute so far (N9); the guard turns it into the X-RateLimit headers. */
+    readonly rate?: KeyRate;
+  } | null;
 }
 
 export interface AuthContextService {
@@ -62,10 +66,13 @@ export interface AuthContextService {
   resolve(headers: Headers): Promise<AuthContext | null>;
 }
 
+/** Every product, in the order the app lists them. */
+export const PRODUCT_IDS: readonly string[] = ['hrvoice', 'customervoice', 'salesvoice', 'receptionvoice'];
+
 export function createAuthContextService(
   auth: BetterAuthInstance,
   database: Database,
-  keyLimiter: KeyRateLimiter = createKeyRateLimiter(),
+  keyUse: KeyUse = createKeyUse(database),
 ): AuthContextService {
   /** Live membership + role permissions, re-validated on every request (ADR-005 rule 3). */
   async function loadOrganization(
@@ -77,8 +84,9 @@ export function createAuthContextService(
         membership_id: string;
         role_id: string;
         role_key: string;
+        products: string[];
       }>(sql`
-        select m.id as membership_id, m.role_id, r.key as role_key
+        select m.id as membership_id, m.role_id, r.key as role_key, m.products
         from organization_memberships m
         join roles r on r.id = m.role_id
         where m.user_id = ${userId}
@@ -110,6 +118,7 @@ export function createAuthContextService(
       roleId: membership.role_id,
       roleKey: membership.role_key,
       permissions,
+      products: ['owner', 'administrator'].includes(membership.role_key) ? PRODUCT_IDS : membership.products,
     };
   }
 
@@ -128,8 +137,6 @@ export function createAuthContextService(
     });
     // A publishable (careers-page) key is never a bearer key, whatever its format.
     if (!found || found.revoked_at !== null || found.kind !== 'secret') return null;
-
-    keyLimiter.check(found.id);
 
     // Same rule as the session path: platform suspension wins; fail closed.
     const user = await withoutTenantContext(database.db, async (tx) => {
@@ -158,7 +165,7 @@ export function createAuthContextService(
       [...organization.permissions].filter((p) => allowed.has(p)),
     );
 
-    const name = await withTenantContext(
+    const { name, rate } = await withTenantContext(
       database.db,
       { organizationId: found.organization_id, userId: found.created_by_user_id },
       async (tx) => {
@@ -170,9 +177,11 @@ export function createAuthContextService(
         const rows = await tx.execute<{ name: string }>(
           sql`select name from api_keys where id = ${found.id}`,
         );
-        return rows[0]?.name ?? '';
+        // Counted in the database, so every server we run shares the one 600 a minute (N9).
+        return { name: rows[0]?.name ?? '', rate: await keyUse.hit(tx, found.organization_id, found.id) };
       },
     );
+    if (rate.limited) throw keyUse.refusal(rate);
 
     return {
       userId: found.created_by_user_id,
@@ -181,7 +190,7 @@ export function createAuthContextService(
       emailVerified: user.email_verified,
       sessionToken: '',
       organization: { ...organization, permissions },
-      apiKey: { id: found.id, name, mode: found.mode },
+      apiKey: { id: found.id, name, mode: found.mode, rate },
     };
   }
 

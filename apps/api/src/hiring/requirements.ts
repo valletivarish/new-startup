@@ -112,9 +112,9 @@ export function requirementsPromptBlock(r: JobRequirements | null): string {
 // Model
 
 /** One JSON model call; returns the parsed object or throws. */
-export function modelJson(prompt: string, schema: unknown, deps: LlmConfig): Promise<Record<string, unknown>> {
+export function modelJson(prompt: string, schema: unknown, deps: LlmConfig, timeoutMs = 4_000): Promise<Record<string, unknown>> {
   // A hung model call must not hold the save: the timeout lands in each caller's catch.
-  return llmFor(deps).json({ prompt, schema, temperature: 0, maxOutputTokens: 4096, timeoutMs: 4_000 });
+  return llmFor(deps).json({ prompt, schema, temperature: 0, maxOutputTokens: 4096, timeoutMs });
 }
 
 // ---------------------------------------------------------------------------
@@ -335,7 +335,9 @@ export async function evaluateFit(input: FitInput, deps: LlmConfig): Promise<Cal
   if (!llmFor(deps).configured() || !input.transcript.some((t) => t.role === 'user' && t.message.trim())) return fallback();
 
   try {
-    const raw = await modelJson(fitPrompt(input, lines), FIT_SCHEMA, deps);
+    // Once more, with longer to answer, after a slow or busy model: a lost check would leave every requirement "unclear" for good.
+    const ask = (timeoutMs?: number) => modelJson(fitPrompt(input, lines), FIT_SCHEMA, deps, timeoutMs);
+    const raw = await ask().catch(() => ask(12_000));
     const byKey = new Map<string, Record<string, unknown>>();
     for (const it of Array.isArray(raw['items']) ? raw['items'] : []) {
       if (it && typeof it === 'object') byKey.set(str((it as Record<string, unknown>)['requirement']), it as Record<string, unknown>);

@@ -8,6 +8,7 @@ import { members as fetchMembers, type Me } from '@/lib/api';
 import { teamKeys } from '@/components/settings/access';
 import { cn } from '@/lib/utils';
 import { BrandLink } from '@/components/brand/logo-mark';
+import { productHome, productOfPath } from '@/lib/products';
 import { buttonVariants } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -114,7 +115,18 @@ function NavList({
 }) {
   return (
     <ul role="list" className="m-0 flex list-none flex-col gap-0.5 p-0">
-      {items.map((item, i) =>
+      {items.map((item, i) => [
+        i === 0 && item.group ? (
+          <li key="group-first" aria-hidden className={cn('px-3 pb-1 text-caption text-text-3', RAIL.hidden)}>
+            {item.group}
+          </li>
+        ) : null,
+        // A small name above each group; the last group has none, only a gap.
+        i > 0 && item.group !== undefined && item.group !== items[i - 1]?.group ? (
+          <li key={`group-${item.href}`} aria-hidden className={cn('px-3 pb-1 pt-3 text-caption text-text-3', RAIL.hidden)}>
+            {item.group || '\u00a0'}
+          </li>
+        ) : null,
         item.pending ? (
           // Same geometry as a row, so nothing moves when permissions arrive.
           <li key={item.href} aria-hidden className="flex h-10 items-center gap-3 overflow-hidden px-3">
@@ -124,7 +136,7 @@ function NavList({
         ) : (
           <NavRow key={item.href} item={item} active={isActive(pathname, item.href)} index={i} ripple={ripple} />
         ),
-      )}
+      ])}
     </ul>
   );
 }
@@ -149,7 +161,7 @@ const HOVER_CLOSE_MS = 200;
 
 /** D2's bottom card. Leaves short screens (under 800px tall) to the nav, and the rail. */
 function InviteCard({ contactLabel, userId }: { contactLabel: string; userId: string }) {
-  // Only someone alone in the workspace needs the nudge; it also goes away when dismissed (kept per person, per browser).
+  // Only someone alone in the company needs the nudge; it also goes away when dismissed (kept per person, per browser).
   const team = useQuery({ queryKey: teamKeys.members, queryFn: fetchMembers });
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => setDismissed(readDismissed(userId)), [userId]);
@@ -363,7 +375,7 @@ export function Sidebar({
           <div className="flex min-h-0 w-full flex-1 flex-col group-data-[peek]/side:w-[13.5rem] group-data-[moving]/side:w-[13.5rem]">
             {/* 64px tall from the canvas's 12px top margin, so it lines up with the canvas header. */}
             <div className="mt-3 flex h-16 shrink-0 items-center justify-between gap-1 [@media(pointer:coarse)]:group-data-[rail=on]/side:h-auto [@media(pointer:coarse)]:group-data-[rail=on]/side:flex-col [@media(pointer:coarse)]:group-data-[rail=on]/side:py-2.5 [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:h-auto [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:flex-col [@media(pointer:coarse)]:max-lg:group-data-[rail=auto]/side:py-2.5">
-              <BrandLink href="/jobs" className="px-1" labelClassName={RAIL.srOnly} />
+              <BrandLink href={productHome(productOfPath(pathname))} name={productOfPath(pathname).name} className="px-1" labelClassName={RAIL.srOnly} />
               {/* With a mouse the rail opens on hover, so its toggle only shows once open ("Keep open"). */}
               <span className="shrink-0 [@media(pointer:fine)]:group-data-[rail=on]/side:hidden [@media(pointer:fine)]:max-lg:group-data-[rail=auto]/side:hidden">
                 <IconButton

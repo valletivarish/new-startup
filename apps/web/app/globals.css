@@ -748,3 +748,21 @@ html:has(.site) {
     }
   }
 }
+
+/* The phone menu's links rise in one after another as the sheet opens. */
+@keyframes site-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu-in {
+    animation: site-menu-in 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+/* An ended session is on its way to sign-in (lib/api.ts): the page it is leaving is not shown failing. */
+html[data-leaving] body {
+  visibility: hidden;
+}

@@ -78,7 +78,7 @@ if (publicOk) {
 
   try {
     const signup = await apiJson('POST', '/api/auth/sign-up/email', {
-      body: { email, password, name: 'Smoke Operator' },
+      body: { email, password, name: 'Smoke Operator', acceptedTerms: true },
     });
     if (signup.res.status >= 400) {
       console.log(`✗ Signup → HTTP ${signup.res.status}`);

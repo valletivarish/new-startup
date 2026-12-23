@@ -8,7 +8,7 @@
  *   POST /hrvoice/webhook   HR Voice events (HRVoice-Signature verified)
  *   GET  /careers/:id       the public careers page for a job, with the HR Voice embed snippet
  *
- * Run alone: HRVOICE_API_KEY=hrv_test_... node src/server.ts
+ * Run alone: HRVOICE_API_KEY=nx_test_... node src/server.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -32,6 +32,14 @@ export interface AcmeApplicant {
   /** The `data.result` of the last verified call event for this applicant. */
   result: unknown;
   resultEvent: string | null;
+}
+
+/** A person Acme sells to: its own id, and the contact HR Voice made for them. */
+export interface AcmeCustomer {
+  id: string;
+  name: string;
+  phone: string;
+  hrvoiceContactId: string;
 }
 
 export interface AcmeEvent {
@@ -71,6 +79,7 @@ export function createAcme(hrvoice: HRVoice) {
   const jobs = new Map<string, AcmeJob>();
   const applicants = new Map<string, AcmeApplicant>();
   const events: AcmeEvent[] = [];
+  const customers = new Map<string, AcmeCustomer>();
   /** Acme job id → the snippet HR Voice gave for it (publishable key + where embed.js lives). */
   const careers = new Map<string, { publicKey: string; embedSrc: string }>();
   let webhookSecret: string | null = null;
@@ -166,6 +175,7 @@ button{background:red!important}h2{text-transform:uppercase}</style>
     applicants,
     careers,
     events,
+    customers,
     get rejected() {
       return rejected;
     },
@@ -222,6 +232,31 @@ button{background:red!important}h2{text-transform:uppercase}</style>
       const call = await hrvoice.startCall(j.hrvoiceJobId, a.hrvoiceCandidateId, idempotencyKey ? { idempotencyKey } : {});
       if (!a.callIds.includes(call.id)) a.callIds.push(call.id);
       return call;
+    },
+
+    /** Acme Orders: a customer who agreed, on Acme's own checkout, to a call about their order. */
+    async addCustomer(name: string, phone: string): Promise<AcmeCustomer> {
+      const id = randomUUID();
+      const out = await hrvoice.contacts.create({
+        fullName: name, phone, externalId: id, consent: { purpose: 'service', given: true },
+      });
+      const c = { id, name, phone, hrvoiceContactId: out.id };
+      customers.set(id, c);
+      return c;
+    },
+
+    /** An assistant calls the customer about an order; throws HRVoiceError on a refusal (opted out, no consent, no minutes). */
+    async confirmOrder(customerId: string, assistantId: string, order: { number: string }) {
+      const c = customers.get(customerId);
+      if (!c) throw new Error(`no customer ${customerId}`);
+      return hrvoice.calls.create({
+        agentId: assistantId, contactId: c.hrvoiceContactId, variables: { order_number: order.number }, metadata: { acmeCustomer: c.id },
+      });
+    },
+
+    /** The customer asked Acme to stop: HR Voice stops calling them. */
+    async stopCalling(customerId: string) {
+      return hrvoice.contacts.optOut(customers.get(customerId)!.hrvoiceContactId, { note: 'Asked on Acme' });
     },
 
     /** Puts the HR Voice "Apply with a quick call" form on /careers/:jobId. */

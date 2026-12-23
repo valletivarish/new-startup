@@ -7,7 +7,7 @@ reviews it before moving on, and keeps this file current.
 Each phase ends with the same review: tests pass, every changed screen is checked on desktop and on a phone,
 the copy follows `.claude/skills/website-copy/SKILL.md`, and the work is committed to main.
 
-## Phase 1: Signed-in app that's clear and uncluttered (in progress)
+## Phase 1: Signed-in app that's clear and uncluttered (in progress; last item open)
 - [x] First-visit tour
 - [x] App colours match the site (violet)
 - [x] Jobs page: no faded example, one calling-hours line, plain stats
@@ -73,18 +73,31 @@ performance (Lighthouse on phone) and accessibility on every public page.
 Security review of the API (auth, workspace isolation, rate limits, uploads), error monitoring and alerts,
 database backups and a restore test, the transactional emails, and a production smoke test after deploy.
 
+Production setup, done 22 Dec 2026 (how-to and proof in [deploy.md](deploy.md)):
+- [x] Database role passwords come from `POSTGRES_APP_PASSWORD` / `POSTGRES_MIGRATOR_PASSWORD` on first boot; how to rotate on an existing database
+- [x] `.env.example` lists every key the API and voice service read; the gcp overlay passes them; `scripts/check-env.mjs` fails otherwise (and runs in CI)
+- [x] The API refuses to start in production with the own voice loop on and no public `VOICE_PUBLIC_URL`, no `VOICE_INTERNAL_TOKEN`, or recording without `RECORDINGS_BUCKET`
+- [x] Email comes from `SMTP_URL` / `EMAIL_FROM`; mailpit is a staging-only profile; `scripts/ops-check.mjs` fails if production points at it
+- [x] Daily database backup to a bucket with pruning and a failure signal, a restore script, and a real restore test that passed (code done; the bucket does not exist yet)
+- [x] Voice container has a healthcheck, a restart policy and a public `/voice-health`; the Google credentials check is written down
+- [x] CI runs lint, web tests, voice tests, the env check, the restore test and a non-blocking dependency audit
+- [x] Deploy, rollback, uptime checks and smoke test written down ([deploy.md](deploy.md))
+- [ ] Create the buckets, the cron entry and the uptime checks on the real project (needs founder go-ahead, checklist 7 and 8)
+- [ ] Clear the dependency audit findings, then make the audit block the build (92 reported on 22 Dec 2026, 8 critical)
+- [ ] Back up the `platform-storage` volume (uploaded knowledge documents) or move documents to a bucket
+
 ## Phase 5: Launch (needs the founder)
-Only the founder can do these. Claude prepares each one and says exactly what's needed:
-- the calling number pool with the provider (account and KYC)
-- a higher Gemini rate limit on Vertex (now 10 requests a minute)
-- the legal company details for the privacy policy and terms
-- the go-ahead to push and deploy
+Only the founder can do these. The one-page list, with where to do each and what to send back, is
+[launch-checklist.md](launch-checklist.md): the calling number pool with the provider (account and KYC), a higher
+Gemini rate limit on Vertex (now 10 requests a minute), the email sending account and domain records, the payment
+account, the GST number, the legal company details for the privacy policy and terms, approval of the storage buckets,
+and the go-ahead to push and deploy.
 
 ## Open product gap
 The 13 Dec decision is a shared HRVoice number pool with no customer KYC (memory: calling-identity). The app and
 site still describe a per-company calling number with KYC (landing How it works and FAQ, Settings > Calling,
 the setup checklist, sign-up text). The copy changes only once the pool is built, so the site never promises
-something that doesn't work yet. Building the pool belongs in Phase 4; buying the numbers is a Phase 5 item.
+something that doesn't work yet. The pool is built (commit fbea77d: Plivo and Exotel behind one router, round-robin caller IDs, `PLIVO_PHONE_NUMBERS`); what is left is buying the numbers (Phase 5, launch checklist item 1) and the copy change once they exist.
 
 ## Decisions log
 - 13 Dec 2026: Browser test calls are free (pricing, FAQ and terms agree); the test-call panel was wrong.

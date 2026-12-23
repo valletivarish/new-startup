@@ -3,8 +3,12 @@
 /**
  * pnpm test:ui — the browser suite (apps/web/e2e, Playwright on the local Chrome) against a real
  * stack, like test-clients.mjs: a dedicated `platform_ui_test` database on the compose Postgres, the
- * API (:3021), the worker, the voice container on the fake line, and the web app (:3022, a
- * production build so pages don't compile on first visit) pointing at that API.
+ * API (:3021), the worker, a stand-in for the voice service on the practice line (e2e/fake-voice.mjs), and the
+ * web app (:3022, a production build so pages don't compile on first visit) pointing at that API.
+ *
+ * Nothing leaves the machine by default: the voice provider keys are not read from .env, so specs
+ * that need a real voice loop (06, the browser test call in 11) skip. UI_PROVIDERS=1 opts in: the real
+ * voice container runs in place of the stand-in and spends provider quota.
  *
  * Exotel and ElevenLabs settings are never passed to the API, and notification mail goes to the
  * API log (`console` transport), so nothing can reach a real phone or inbox.
@@ -23,10 +27,11 @@ import { dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
 const root = resolve(import.meta.dirname, '..');
-const DB = 'platform_ui_test';
-const VOICE_CONTAINER = 'platform-voice-ui-test';
 const ADMIN_EMAIL = 'ui-admin@example.test';
 const API_PORT = process.env.UI_API_PORT ?? '3021';
+// A second run on other ports gets its own database and container, so it never drops the first run's.
+const DB = API_PORT === '3021' ? 'platform_ui_test' : `platform_ui_test_${API_PORT}`;
+const VOICE_CONTAINER = API_PORT === '3021' ? 'platform-voice-ui-test' : `platform-voice-ui-test-${API_PORT}`;
 const WEB_PORT = process.env.UI_WEB_PORT ?? '3022';
 const VOICE_PORT = process.env.UI_VOICE_PORT ?? '8766';
 const CHROME = process.env.UI_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -84,9 +89,9 @@ async function waitFor(url, label, ms = 120_000) {
   throw new Error(`${label} did not become healthy at ${url} (logs: ${logDir})`);
 }
 
-function start(name, args, env, cwd = root) {
+function start(name, args, env, cwd = root, cmd = 'pnpm') {
   const fd = openSync(join(logDir, `${name}.log`), 'a');
-  const child = spawn('pnpm', args, { cwd, env, detached: true, stdio: ['ignore', fd, fd] });
+  const child = spawn(cmd, args, { cwd, env, detached: true, stdio: ['ignore', fd, fd] });
   closeSync(fd);
   children.push(child);
   child.on('exit', (code) => {
@@ -118,16 +123,17 @@ async function main() {
   }
 
   // Provider keys for the real voice loop. Values are only ever passed by env, never printed.
-  const dotenv = parseEnv(readFileSync(findDotenv(), 'utf8'));
+  const useProviders = process.env.UI_PROVIDERS === '1';
+  const dotenv = useProviders ? parseEnv(readFileSync(findDotenv(), 'utf8')) : {};
   const providers = {};
-  for (const k of ['DEEPGRAM_API_KEY', 'SARVAM_API_KEY', 'GEMINI_API_KEY', 'GEMINI_BASE_URL', 'GEMINI_MODEL']) {
+  for (const k of useProviders ? ['DEEPGRAM_API_KEY', 'SARVAM_API_KEY', 'GEMINI_API_KEY', 'GEMINI_BASE_URL', 'GEMINI_MODEL'] : []) {
     const v = process.env[k] || dotenv[k];
     if (!v) throw new Error(`${k} is not set in .env`);
     providers[k] = v;
   }
   const voiceToken = randomBytes(24).toString('hex');
   const adc = join(homedir(), '.config/gcloud/application_default_credentials.json');
-  if (!existsSync(adc)) console.warn('· no gcloud application-default login: Google voices will fail');
+  if (useProviders && !existsSync(adc)) console.warn('· no gcloud application-default login: Google voices will fail');
 
   console.log('· postgres (local compose)');
   // Reuse the developer's running container (a worktree's compose project would clash with its name).
@@ -152,28 +158,36 @@ async function main() {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 
-  console.log('· voice image');
-  run('docker', ['build', '-q', '-t', 'platform-voice:dev', 'apps/voice'], { stdio: ['ignore', 'ignore', 'inherit'] });
-  spawnSync('docker', ['rm', '-f', VOICE_CONTAINER], { stdio: 'ignore' });
-  voiceStarted = true;
-  run(
-    'docker',
-    [
-      'run', '-d', '--name', VOICE_CONTAINER, '-p', `${VOICE_PORT}:8765`,
-      '--add-host', 'host.docker.internal:host-gateway',
-      ...(existsSync(adc) ? ['-v', `${adc}:/gcloud/adc.json:ro`, '-e', 'GOOGLE_APPLICATION_CREDENTIALS=/gcloud/adc.json', '-e', `GOOGLE_CLOUD_QUOTA_PROJECT=${process.env.GOOGLE_CLOUD_QUOTA_PROJECT || 'hrvoice-prod-10097299'}`] : []),
-      '-e', `NEST_INTERNAL_URL=http://host.docker.internal:${API_PORT}`,
-      ...['VOICE_INTERNAL_TOKEN', ...Object.keys(providers)].flatMap((k) => ['-e', k]),
-      'platform-voice:dev',
-    ],
-    { env: { ...process.env, ...providers, VOICE_INTERNAL_TOKEN: voiceToken }, stdio: ['ignore', 'ignore', 'inherit'] },
-  );
+  if (useProviders) {
+    console.log('· voice image');
+    run('docker', ['build', '-q', '-t', 'platform-voice:dev', 'apps/voice'], { stdio: ['ignore', 'ignore', 'inherit'] });
+    spawnSync('docker', ['rm', '-f', VOICE_CONTAINER], { stdio: 'ignore' });
+    voiceStarted = true;
+    run(
+      'docker',
+      [
+        'run', '-d', '--name', VOICE_CONTAINER, '-p', `${VOICE_PORT}:8765`,
+        '--add-host', 'host.docker.internal:host-gateway',
+        ...(existsSync(adc) ? ['-v', `${adc}:/gcloud/adc.json:ro`, '-e', 'GOOGLE_APPLICATION_CREDENTIALS=/gcloud/adc.json', '-e', `GOOGLE_CLOUD_QUOTA_PROJECT=${process.env.GOOGLE_CLOUD_QUOTA_PROJECT || 'hrvoice-prod-10097299'}`] : []),
+        '-e', `NEST_INTERNAL_URL=http://host.docker.internal:${API_PORT}`,
+        ...['VOICE_INTERNAL_TOKEN', ...Object.keys(providers)].flatMap((k) => ['-e', k]),
+        'platform-voice:dev',
+      ],
+      { env: { ...process.env, ...providers, VOICE_INTERNAL_TOKEN: voiceToken }, stdio: ['ignore', 'ignore', 'inherit'] },
+    );
+  } else {
+    start('voice', ['apps/web/e2e/fake-voice.mjs'], { ...process.env, FAKE_VOICE_PORT: VOICE_PORT, NEST_INTERNAL_URL: `http://localhost:${API_PORT}`, VOICE_INTERNAL_TOKEN: voiceToken }, root, 'node');
+  }
 
   // A clean env: nothing Exotel/ElevenLabs from the shell, so no carrier is configured.
   const base = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !/^(EXOTEL_|ELEVENLABS_|DATABASE_|CALLING_HOURS_NOW)/.test(k)),
   );
-  const istToday = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  // Outside calling hours the calling clock is the next noon in India: never behind the real clock (a campaign started now
+  // must be due). In the daytime the real clock is used, so the calls made are today's for the browser too.
+  const ist = new Date(Date.now() + 330 * 60_000);
+  const daytime = ist.getUTCHours() >= 9 && ist.getUTCHours() < 19;
+  const istDay = new Date(Date.now() + (330 + 720) * 60_000).toISOString().slice(0, 10);
   const webUrl = `http://localhost:${WEB_PORT}`;
   const apiEnv = {
     ...base,
@@ -194,10 +208,11 @@ async function main() {
     VOICE_INTERNAL_TOKEN: voiceToken,
     VOICE_SERVICE_URL: `http://localhost:${VOICE_PORT}`,
     PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL,
-    CALLING_HOURS_NOW: `${istToday}T12:00:00+05:30`,
-    GEMINI_API_KEY: providers.GEMINI_API_KEY,
-    GEMINI_BASE_URL: providers.GEMINI_BASE_URL,
-    GEMINI_MODEL: providers.GEMINI_MODEL,
+    // Saving a secret needs a key, and actions may reach the small server a spec starts on 127.0.0.1 (refused in production).
+    SECRETS_KEY: 'ui-suite-made-up-secrets-key',
+    ACTIONS_ALLOW_PRIVATE: 'true',
+    ...(daytime ? {} : { CALLING_HOURS_NOW: `${istDay}T12:00:00+05:30` }),
+    ...providers.GEMINI_API_KEY && { GEMINI_API_KEY: providers.GEMINI_API_KEY, GEMINI_BASE_URL: providers.GEMINI_BASE_URL, GEMINI_MODEL: providers.GEMINI_MODEL },
     // Zoho has no keys here: the suite checks the "not available" state.
   };
   console.log(`· api + worker (logs: ${logDir})`);
@@ -239,6 +254,7 @@ async function main() {
       UI_API_LOG: join(logDir, 'api.log'),
       UI_WORKER_LOG: join(logDir, 'worker.log'),
       UI_DB: DB,
+      UI_PROVIDERS: useProviders ? '1' : '',
     },
   });
   spawnSync('node', ['apps/web/e2e/coverage.mjs'], { cwd: root, stdio: 'inherit' });

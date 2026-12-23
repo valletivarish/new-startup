@@ -32,10 +32,10 @@ export interface Readiness {
   questions: number;
   /** How many requirements calls are checked against (optional). */
   requirements: number;
-  /** The workspace's calling number, as the telephony status reports it. unknown: it couldn't be read. */
+  /** The company's calling number, as the telephony status reports it. unknown: it couldn't be read. */
   line: 'connected' | 'not-connected' | 'checking' | 'unknown';
   status: string;
-  /** The description is in: test calls can start. */
+  /** The description is in: practice calls can start. */
   ready: boolean;
   /** Ready, and the calling number is connected: phone calls can start too. */
   phoneReady: boolean;
@@ -64,11 +64,6 @@ export function jobReadiness(
   };
 }
 
-/** What the job's "The call" card says about readiness. */
-export function callCardText(line: Readiness['line']): string {
-  return line === 'connected' ? 'Ready to call.' : 'Ready for test calls in your browser.';
-}
-
 /** "Kore (female) · Warm · English": the voice, style and language of the call, in the words HR uses. */
 export function callVoiceLine(job: Pick<Job, 'voicePersona' | 'voiceStyle' | 'screeningLanguage'>): string {
   return [
@@ -84,11 +79,6 @@ function joinAnd(parts: string[]): string {
   return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
-/** The job's status in words: an open job without a calling number can only take test calls. */
-export function jobStatusLabel(r: Pick<Readiness, 'status' | 'line'>): string | null {
-  return r.status === 'open' && r.line !== 'connected' && r.line !== 'checking' ? 'Active · browser test calls only' : null;
-}
-
 /** One line for the job's header. Null while the agent or the line is still being checked, so it never flips. */
 export function readinessLine(r: Readiness): string | null {
   if (r.line === 'checking') return null;
@@ -96,13 +86,8 @@ export function readinessLine(r: Readiness): string | null {
   if (r.phoneReady) {
     return r.status === 'open' ? 'Ready for calls.' : 'Set up for calls. Make the job active when you start calling.';
   }
-  if (r.ready) {
-    const why =
-      r.line === 'unknown'
-        ? 'Test calls in your browser work now. Phone calls need your calling number connected.'
-        : 'Phone calls start once your calling number is connected. Test calls in your browser work now.';
-    return r.status === 'open' ? why : `${why} Make the job active when you start calling.`;
-  }
+  // Ready, but real calls are off: the header says that once, in one sentence of its own.
+  if (r.ready) return null;
   const todo: string[] = [];
   if (r.description === 'missing') todo.push('add the job description');
   if (r.description === 'preparing') todo.push('wait for the description file to be read');

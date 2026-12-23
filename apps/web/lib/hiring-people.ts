@@ -18,7 +18,7 @@ import { meetsAllFirst } from '../components/candidates/fit';
 /** A person on a job, as the People page and search list them (GET /people). */
 export type HiringPerson = PersonListRow;
 
-/** Where a job's people stand, by Home's queues. "Not moving forward" counts only toward the total. */
+/** Where a job's people stand, by Home's queues. "Not selected" counts only toward the total. */
 export interface JobFunnel {
   total: number;
   /** No decision and never called. */
@@ -61,7 +61,7 @@ export function formatJobPeopleSummary(funnel: JobFunnel | undefined, noun: Noun
     funnel.toReview > 0 ? `${funnel.toReview} ready for review` : '',
     funnel.notCalled > 0 ? `${funnel.notCalled} not called yet` : '',
     funnel.onHold > 0 ? `${funnel.onHold} on hold` : '',
-    funnel.movedForward > 0 ? `${funnel.movedForward} moved forward` : '',
+    funnel.movedForward > 0 ? `${funnel.movedForward} shortlisted` : '',
   ].filter(Boolean);
   return parts.length ? `${counted(funnel.total, noun)}: ${parts.join(', ')}` : counted(funnel.total, noun);
 }
@@ -89,7 +89,7 @@ async function fetchFunnels(): Promise<Record<string, JobFunnel>> {
 }
 
 /**
- * One job's funnel from the summary: exact however many people it has. undefined: not readable. The summary leaves the sample job out on purpose (it must not count in the workspace's
+ * One job's funnel from the summary: exact however many people it has. undefined: not readable. The summary leaves the sample job out on purpose (it must not count in the company's
  * numbers), so its own page counts its one person here.
  */
 export async function fetchJobFunnel(jobId: string): Promise<JobFunnel | undefined> {

@@ -9,7 +9,7 @@ import { JobCard } from './job-card';
  * Every job as a row. The Next lines come from GET /jobs (the server's readiness steps for the
  * whole list) and the summary's funnels, so no request is made per job.
  */
-export function JobList({ jobs, funnels }: { jobs: Job[]; funnels: Record<string, JobFunnel> }) {
+export function JobList({ jobs, funnels, testOnly = false }: { jobs: Job[]; funnels: Record<string, JobFunnel>; /** Real calls are off: no row says "Start calling". */ testOnly?: boolean }) {
   const { labels } = useUseCase();
   const contact = { one: labels.contact.one.toLowerCase(), many: labels.contact.many.toLowerCase() };
   return (
@@ -30,7 +30,7 @@ export function JobList({ jobs, funnels }: { jobs: Job[]; funnels: Record<string
           key={job.id}
           job={job}
           funnel={funnels[job.id]}
-          next={jobCardNext(job, funnels[job.id])}
+          next={jobCardNext(job, funnels[job.id], testOnly)}
           contact={contact}
         />
       ))}

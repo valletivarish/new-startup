@@ -11,7 +11,12 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { toast } from 'sonner';
 import { SHEET_TOASTER } from '@/components/ui/toaster';
 import {
+  cancelFollowUp,
+  confirmCandidateConsent,
+  deleteCandidate,
   formatApiError,
+  consentQuestion,
+  isConsentRequired,
   listCandidateStageHistory,
   reconcileVoiceSession,
   startOutboundCall,
@@ -46,6 +51,7 @@ export function usePersonPanel({
   applyStatuses,
   touch,
   refresh,
+  afterDelete,
 }: {
   jobId: string;
   job: Job | null;
@@ -67,9 +73,12 @@ export function usePersonPanel({
   touch: () => void;
   /** Reload the row (and the list around it). */
   refresh: () => Promise<unknown> | void;
+  /** A deleted person can't stay open: the host closes the sheet before anything asks for them again. */
+  afterDelete?: () => void;
 }) {
   const telephony = useTelephony({ enabled: canScreen });
-  const outboundPhone = telephony.data?.outboundPhone ?? false;
+  // Real calls are on only when the line is open as well as connected.
+  const outboundPhone = Boolean(telephony.data?.outboundPhone && telephony.data.openOutbound);
 
   // null: the tab follows the person (results once called, else calling).
   const [sheetTab, setSheetTab] = useState<CandidateSheetTab | null>(initialTab ?? null);
@@ -80,6 +89,7 @@ export function usePersonPanel({
   const [savingPhoneId, setSavingPhoneId] = useState<string | null>(null);
   const [callNoticeByCandidate, setCallNoticeByCandidate] = useState<Record<string, Notice>>({});
   const [callingCandidateId, setCallingCandidateId] = useState<string | null>(null);
+  const [consentAsk, setConsentAsk] = useState<{ id: string; title: string; body: string } | null>(null);
   const [liveOutboundByCandidate, setLiveOutboundByCandidate] = useState<Record<string, CandidateLiveOutbound>>({});
   const [screenCandidate, setScreenCandidate] = useState<{ id: string; fullName: string } | null>(null);
   const outboundInFlight = useRef<Set<string>>(new Set());
@@ -116,6 +126,8 @@ export function usePersonPanel({
   refreshRef.current = refresh;
   const touchRef = useRef(touch);
   touchRef.current = touch;
+  const afterDeleteRef = useRef(afterDelete);
+  afterDeleteRef.current = afterDelete;
 
   // Calls placed from here: poll each until it ends, then refresh the rows' tags.
   useEffect(() => {
@@ -200,14 +212,38 @@ export function usePersonPanel({
       touch();
       await refresh();
     } catch (e) {
-      setCallNoticeByCandidate((prev) => ({
-        ...prev,
-        [id]: { kind: 'err', text: formatApiError(e, 'Couldn’t start the call. Try again in a moment.') },
-      }));
+      // The company has not said this person agreed to be called: ask, then place the call.
+      if (isConsentRequired(e)) setConsentAsk({ id, ...consentQuestion(e, rowOf(id)?.candidate?.fullName ?? 'this person') });
+      else
+        setCallNoticeByCandidate((prev) => ({
+          ...prev,
+          [id]: { kind: 'err', text: formatApiError(e, 'Couldn’t start the call. Try again in a moment.') },
+        }));
     } finally {
       outboundInFlight.current.delete(id);
       setCallingCandidateId(null);
     }
+  }
+
+  /** The question from consentQuestion. Yes records it, then places the call; No leaves things as they were. */
+  async function onConsentAnswer(id: string, agreed: boolean) {
+    if (!agreed) return void setConsentAsk(null);
+    try {
+      await confirmCandidateConsent(jobId, id);
+      setConsentAsk(null);
+      await onOutbound(id);
+    } catch (e) {
+      const m = toUserMessage(e, 'save that');
+      toast.error(m.title, { description: m.detail, toasterId: SHEET_TOASTER });
+    }
+  }
+
+  /** Removes the person and everything kept about them; the host's list drops them. */
+  async function onDeletePerson(id: string) {
+    await deleteCandidate(id);
+    afterDeleteRef.current?.();
+    touchRef.current();
+    await refreshRef.current();
   }
 
   async function onSavePhone(id: string) {
@@ -243,6 +279,19 @@ export function usePersonPanel({
     if (saved) setSheetStageReason('');
   }
 
+  /** HR cancelled the call HRVoice had planned: the row and the lists drop it. */
+  async function onCancelFollowUp(id: string) {
+    try {
+      await cancelFollowUp(jobId, id);
+      toast.success('Cancelled. HRVoice won’t call again.', { toasterId: SHEET_TOASTER });
+    } catch (e) {
+      const m = toUserMessage(e, 'cancel this call');
+      toast.error(m.title, { description: m.detail, toasterId: SHEET_TOASTER });
+    }
+    await refreshRef.current();
+    touchRef.current();
+  }
+
   // A test call or a dial in flight holds the sheet on this person.
   const busy = Boolean(candidateId) && (callingCandidateId === candidateId || screenCandidate?.id === candidateId);
 
@@ -261,6 +310,10 @@ export function usePersonPanel({
     onSavePhone,
     callingCandidateId,
     onOutbound,
+    consentAsk,
+    onConsentAnswer,
+    onDeletePerson,
+    onCancelFollowUp,
     outboundPhone,
     screenCandidate,
     setScreenCandidate,

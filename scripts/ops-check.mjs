@@ -11,11 +11,10 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const optional = process.env.CI_OPS_OPTIONAL === 'true';
-const apiUrl = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 function loadDotEnv() {
   const path = resolve(root, '.env');
@@ -38,6 +37,8 @@ function loadDotEnv() {
 }
 
 loadDotEnv();
+// After loadDotEnv: API_URL may live only in .env.
+const apiUrl = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 const warnings = [];
 const failures = [];
@@ -99,12 +100,31 @@ try {
   else fail(msg);
 }
 
+// Mail: production must send through a real provider. Mailpit catches mail and delivers nothing,
+// so customers never get invites or password resets. Staging may do it on purpose: ALLOW_MAILPIT=true.
+{
+  let smtpHost = '';
+  try {
+    smtpHost = new URL(process.env.SMTP_URL || '').hostname;
+  } catch {
+    smtpHost = '';
+  }
+  const catchesMail = /^(mailpit|localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(smtpHost);
+  const publicApi = !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(apiUrl);
+  if (catchesMail && process.env.ALLOW_MAILPIT === 'true') warn(`SMTP_URL points at ${smtpHost}: mail is caught, not delivered (staging)`);
+  else if (catchesMail && publicApi) fail(`SMTP_URL points at ${smtpHost}, which delivers nothing, but API_URL is ${apiUrl}. Set a real SMTP_URL (or ALLOW_MAILPIT=true for staging)`);
+  else if (smtpHost) ok(`SMTP_URL host: ${smtpHost}`);
+  else if (publicApi) warn('SMTP_URL not visible here, so mailpit was NOT checked. Run this on the VM (it reads .env), or confirm a password-reset email arrives');
+}
+
 if (!existsSync(resolve(root, 'docker/Caddyfile'))) fail('Missing docker/Caddyfile');
 else ok('Caddyfile present');
 if (!existsSync(resolve(root, 'docker-compose.prod.yml'))) fail('Missing docker-compose.prod.yml');
 else ok('docker-compose.prod.yml present');
-if (!existsSync(resolve(root, 'scripts/backup.sh'))) fail('Missing scripts/backup.sh');
-else ok('backup.sh present');
+for (const f of ['scripts/backup.sh', 'scripts/restore.sh', 'scripts/check-env.mjs']) {
+  if (!existsSync(resolve(root, f))) fail(`Missing ${f}`);
+  else ok(`${f} present`);
+}
 
 console.log('');
 if (failures.length) {

@@ -3,7 +3,7 @@ import { getJob, getJobReadiness, type Job, type JobReadiness } from '../../lib/
 import { fetchJobFunnel } from '../../lib/hiring-people';
 import { fromPublicId, toPublicId } from '../../lib/public-id';
 import { sampleNextAction } from '../sample/sample-job';
-import { setupGap } from './model';
+import { callsAreTestOnly, setupGap } from './model';
 import { nextAction, type JobCounts, type NextAction } from './next-action';
 
 export const jobReadinessQueryKey = (jobId: string) => ['job-readiness', fromPublicId(jobId) ?? jobId] as const;
@@ -33,7 +33,7 @@ export function useJobReadiness(jobId: string): {
   const next = job.data?.isSample
     ? sampleNextAction(job.data)
     : readiness.data && funnel
-      ? nextAction(setupGap(readiness.data), funnel, toPublicId(id))
+      ? nextAction(setupGap(readiness.data), funnel, toPublicId(id), callsAreTestOnly(readiness.data))
       : undefined;
   return {
     readiness: readiness.data,

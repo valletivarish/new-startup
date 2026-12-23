@@ -23,27 +23,27 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: 'Welcome to HRVoice',
-    body: 'HRVoice phones your job applicants and asks them the questions you set. After each call you get their answers, a short summary and the recording, and you choose who goes to the next round. This tour shows you the main parts of the app, one at a time.',
+    body: 'HRVoice phones people for you and brings back what they said. For hiring, use Jobs and Candidates: HRVoice asks your questions and you choose who to shortlist. For customer calls or answering your phone, use Assistants, Campaigns and Contacts.',
   },
   {
     target: 'nav-jobs',
     title: 'Jobs',
-    body: 'This page lists your jobs. Each job has its job description, the questions HRVoice asks and the people HRVoice calls.',
+    body: 'This page lists your jobs. Each job has its description, the questions HRVoice asks and the candidates HRVoice calls.',
   },
   {
     target: 'create-job',
     title: 'Create a job',
-    body: 'Add a new job here. You enter the job title first, then the job description and the questions every candidate has to answer.',
+    body: 'Add a new job here. You enter the job title first, then the description and the questions every candidate is asked.',
   },
   {
     target: 'calling-hours',
     title: 'Calling hours',
-    body: 'HRVoice makes calls only between 9 am and 8 pm India time. Calls you start outside these hours are held and made from 9 am.',
+    body: 'HRVoice only phones people during your calling hours. A call you start outside them waits until the hours open. You choose the hours in Settings.',
   },
   {
     target: 'nav-people',
-    title: 'People',
-    body: 'Everyone you’ve added to any job, in one list. Open a person to listen to their call, read their answers and decide whether they move forward.',
+    title: 'Candidates',
+    body: 'Everyone you’ve added to any job, in one list. Open a candidate to listen to their call, read their answers and decide whether to shortlist them.',
   },
   {
     target: 'nav-reports',
@@ -53,7 +53,7 @@ const STEPS: Step[] = [
   {
     target: 'nav-settings',
     title: 'Settings',
-    body: 'Your company details, your teammates, calling and the documents HRVoice uses to answer candidates’ questions.',
+    body: 'Your company details, your teammates, calling hours and the documents HRVoice uses to answer candidates’ questions.',
   },
   {
     target: 'help',
@@ -63,8 +63,8 @@ const STEPS: Step[] = [
   {
     target: 'next-step',
     title: 'Try it on the sample job',
-    body: 'We added a sample job so you can try HRVoice before you set up your own. A test call plays in your browser, so you hear how HRVoice talks to a candidate. It’s free.',
-    action: 'Hear a test call',
+    body: 'We added a sample job so you can try HRVoice before you set up your own. A practice call plays in your browser, so you hear how HRVoice talks to a candidate. No phone rings, and it’s free.',
+    action: 'Hear a practice call',
   },
 ];
 
@@ -246,7 +246,12 @@ export function ProductTour({ userId }: { userId: string | null }) {
           {step.body}
         </p>
         <div className="mt-5 flex items-center justify-between gap-2">
-          {last && !step.action ? (
+          {index === 0 ? (
+            // The tour is a quiet link: the loud button just gets on with the work.
+            <Button variant="tertiary" size="sm" onClick={() => setIndex(1)}>
+              Show me around
+            </Button>
+          ) : last && !step.action ? (
             <span />
           ) : (
             <Button variant="tertiary" size="sm" onClick={finish}>
@@ -263,13 +268,14 @@ export function ProductTour({ userId }: { userId: string | null }) {
               ref={nextRef}
               size="sm"
               onClick={() => {
+                if (index === 0) return finish();
                 if (!last) return setIndex(index + 1);
                 const href = step.action && document.querySelector(`[data-tour="${step.target}"]`)?.getAttribute('href');
                 finish();
                 if (href) router.push(href);
               }}
             >
-              {last ? (step.action ?? 'Done') : index === 0 ? 'Show me around' : 'Next'}
+              {index === 0 ? 'Get started' : last ? (step.action ?? 'Done') : 'Next'}
             </Button>
           </div>
         </div>

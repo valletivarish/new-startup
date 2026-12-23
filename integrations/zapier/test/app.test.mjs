@@ -188,3 +188,42 @@ describe('HRVoice Zapier app', () => {
     expect(text).not.toMatch(/exotel|elevenlabs|deepgram|sarvam|gemini|twilio|plivo/i);
   });
 });
+
+describe('HRVoice Zapier app: people, calls and campaigns (R4)', () => {
+  const AGENT = '5d0a6a7e-4c4b-4f5e-9d3a-2b6f4a1c9e01';
+  const run = (action, inputData) => appTester(App.creates[action].operation.perform, { authData, inputData });
+
+  it('lists published assistants and campaigns for dropdowns', async () => {
+    routes['GET /v1/agents'] = [200, { agents: [{ id: AGENT, name: 'City Foods order check' }], nextCursor: null }];
+    routes['GET /v1/campaigns'] = [200, { campaigns: [{ id: 'k1', name: 'Evening' }], nextCursor: null }];
+    expect(await appTester(App.triggers.agent.operation.perform, { authData })).toEqual([{ id: AGENT, name: 'City Foods order check' }]);
+    expect(hits[0].query).toEqual({ status: 'published', limit: '100' });
+    expect(await appTester(App.triggers.campaign.operation.perform, { authData })).toEqual([{ id: 'k1', name: 'Evening' }]);
+  });
+
+  it('refuses a contact without the person\'s agreement and sends nothing', async () => {
+    await expect(run('add_contact', { fullName: 'Asha Rao', phone: '+91 98100 00701', consent: 'false' })).rejects.toThrow(/agree/);
+    expect(hits).toEqual([]);
+  });
+
+  it('adds a contact with consent, calls them, opts them out and starts and pauses a campaign', async () => {
+    routes['POST /v1/contacts'] = [201, { id: 'c1', created: true }];
+    routes['POST /v1/calls'] = [202, { id: 'x1', status: 'queued' }];
+    routes['POST /v1/contacts/c1/opt-out'] = [200, { contactId: 'c1', optedOut: true, at: 't' }];
+    routes['POST /v1/campaigns/k1/start'] = [200, { id: 'k1', status: 'running' }];
+    routes['POST /v1/campaigns/k1/pause'] = [200, { id: 'k1', status: 'paused' }];
+    await run('add_contact', { fullName: 'Asha Rao', phone: '+91 98100 00701', email: '', consent: 'true' });
+    expect(hits[0].body).toEqual({ fullName: 'Asha Rao', phone: '+91 98100 00701', consent: { purpose: 'service', given: true } });
+    expect(hits[0].headers.authorization).toBe('Bearer hrv_test_abc');
+    expect(await run('call_contact', { agentId: AGENT, contactId: 'c1' })).toMatchObject({ status: 'queued' });
+    expect(hits[1].body).toEqual({ agentId: AGENT, contactId: 'c1' });
+    expect(await run('opt_out_contact', { contactId: 'c1' })).toMatchObject({ optedOut: true });
+    expect(await run('start_campaign', { campaignId: 'k1' })).toMatchObject({ status: 'running' });
+    expect(await run('pause_campaign', { campaignId: 'k1' })).toMatchObject({ status: 'paused' });
+  });
+
+  it('a refused call says why', async () => {
+    routes['POST /v1/calls'] = [409, { code: 'conflict', message: 'This person asked not to be called.' }];
+    await expect(run('call_contact', { agentId: AGENT, contactId: 'c1' })).rejects.toThrow(/asked not to be called/);
+  });
+});

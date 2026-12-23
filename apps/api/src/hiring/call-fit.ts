@@ -1,7 +1,7 @@
 /**
  * After a call ends: score it against the job's requirements, store the fit, and, when the
  * company turned on auto-advance and the candidate meets all requirements, move them forward
- * (the same stage change as the "Move forward" button), audited as an automatic action.
+ * (the same stage change as the "Shortlist" button), audited as an automatic action.
  *
  * Runs once per session (skips when a fit is already stored). Never throws: a call's result
  * is saved regardless; a failed fit just shows as not scored.
@@ -121,11 +121,12 @@ export async function recordCallFit(
             jobId: row.job_id,
             from: moved.previous,
             to: moved.status,
-            reason: `Moved forward automatically: met all ${fit.items.length} requirement${fit.items.length === 1 ? '' : 's'}`,
+            reason: `Shortlisted automatically: met all ${fit.items.length} requirement${fit.items.length === 1 ? '' : 's'}`,
             automatic: true,
             voiceSessionId,
             fitOverall: fit.overall,
-            fit: JSON.stringify(fit),
+            // Which requirements were met, without the person's words: this log cannot be erased, the call can.
+            fit: JSON.stringify({ overall: fit.overall, items: fit.items.map((i) => ({ requirement: i.requirement, verdict: i.verdict })) }),
           },
         });
       }

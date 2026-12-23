@@ -21,6 +21,7 @@ import type { AuditService } from '../audit/audit.service.js';
 import type { VoiceSessionService } from '../providers/elevenlabs/voice-session.service.js';
 import { parse } from '../validate.js';
 import { withIdempotency } from './idempotency.js';
+import { pathOnly } from '../observability/log-redact.js';
 import { recordingLink, toV1Candidate, toV1Job, toV1Result } from './public-mappers.js';
 import { V1CandidateBatch, V1CandidateCreate, V1JobCreate, V1JobPatch } from './v1-schemas.js';
 
@@ -276,7 +277,7 @@ export class V1JobsController {
         organizationId: a.organizationId,
         actorUserId: a.userId,
         eventType: 'authz.sensitive_access',
-        metadata: { permission: 'calls.read_transcript', method: req.method, url: req.url },
+        metadata: { permission: 'calls.read_transcript', method: req.method, url: pathOnly(req.url) },
       });
     }
     const job = await this.jobs.get(a, jobId);

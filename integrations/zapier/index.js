@@ -1,7 +1,7 @@
 /**
  * HRVoice for Zapier. A thin layer over the public /v1 API: every request is
  * an ordinary /v1 call with the customer's API key, so consent, calling hours
- * (9:00-20:00 India time), limits and the no-score rule are enforced by the API.
+ * (set by the company), limits and the no-score rule are enforced by the API.
  */
 
 const { signatureOk } = require('./signature');
@@ -56,7 +56,7 @@ const authentication = {
       required: true,
       helpText:
         'In HRVoice open Settings → Developers and create a key with the jobs, candidates, calls, results, webhooks and support scopes. ' +
-        'Keys starting `hrv_test_` place free calls on a test line.',
+        'Keys starting `nx_test_` make practice calls: no one’s phone rings.',
     },
   ],
   test: (z) => z.request({ url: `${api()}/v1/ping` }).then((r) => r.json),
@@ -248,7 +248,7 @@ const startCall = {
   noun: 'Call',
   display: {
     label: 'Start Screening Call',
-    description: 'Queues a screening call. Calls are placed between 9:00 and 20:00 India time; outside those hours the call waits until 9:00.',
+    description: 'Queues a screening call. Calls are placed in your company’s calling hours; outside them the call waits until they open.',
   },
   operation: {
     inputFields: [
@@ -343,6 +343,146 @@ const createJob = {
   },
 };
 
+
+// ---- Assistants, people and campaigns (R4) ----
+
+const agentList = {
+  key: 'agent',
+  noun: 'Assistant',
+  display: { label: 'New Assistant', description: 'Lists published assistants for dropdowns.', hidden: true },
+  operation: {
+    perform: (z) => z.request({ url: `${api()}/v1/agents`, params: { status: 'published', limit: 100 } }).then((r) => r.json.agents),
+    sample: { id: '5d0a6a7e-4c4b-4f5e-9d3a-2b6f4a1c9e01', name: 'City Foods order check', status: 'published' },
+  },
+};
+
+const campaignList = {
+  key: 'campaign',
+  noun: 'Campaign',
+  display: { label: 'New Campaign', description: 'Lists campaigns for dropdowns.', hidden: true },
+  operation: {
+    perform: (z) => z.request({ url: `${api()}/v1/campaigns`, params: { limit: 100 } }).then((r) => r.json.campaigns),
+    sample: { id: '9b6d3e58-0c4a-4f1b-b2d7-7a5c9e3f1d06', name: 'Evening order checks', status: 'draft' },
+  },
+};
+
+const contactSample = {
+  id: '3c9e7b14-2f6a-4a8d-b5c1-9d4e6f7a0b03', externalId: null, fullName: 'Asha Rao', phone: '+919810000701', email: null,
+  countryCode: '+91', language: null, timeZone: 'Asia/Kolkata', fields: {}, tags: [], optedOut: false,
+  consents: [{ purpose: 'service', status: 'given', source: 'api', at: '2026-12-23T10:00:00.000Z' }],
+  createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z',
+};
+
+const addContact = {
+  key: 'add_contact',
+  noun: 'Contact',
+  display: {
+    label: 'Add or Update Contact',
+    description: 'Adds a person. A number already in HRVoice updates that person and never makes a second.',
+  },
+  operation: {
+    inputFields: [
+      { key: 'fullName', label: 'Full name', required: true },
+      { key: 'phone', label: 'Phone', required: true, helpText: 'With or without the country code, for example +91 98100 00701.' },
+      { key: 'countryCode', label: 'Country code', default: '+91' },
+      { key: 'email', label: 'Email' },
+      { key: 'externalId', label: 'Your contact ID', helpText: 'Your own ID for this person.' },
+      {
+        key: 'consent',
+        label: 'The person agreed to be called',
+        type: 'boolean',
+        required: true,
+        helpText: 'Required. Set to true only when the person has agreed to calls from your company. Without it they cannot be called.',
+      },
+    ],
+    perform: (z, bundle) => {
+      const d = bundle.inputData;
+      if (!yes(d.consent)) {
+        throw new z.errors.Error('The person must agree to be called: set "The person agreed to be called" to true.', 'consent_required', 422);
+      }
+      return z
+        .request({
+          url: `${api()}/v1/contacts`,
+          method: 'POST',
+          body: {
+            ...filled({ fullName: d.fullName, phone: d.phone, countryCode: d.countryCode, email: d.email, externalId: d.externalId }),
+            consent: { purpose: 'service', given: true },
+          },
+        })
+        .then((r) => r.json);
+    },
+    sample: { ...contactSample, created: true },
+    outputFields: [
+      { key: 'id', label: 'Contact ID' },
+      { key: 'fullName', label: 'Name' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'optedOut', label: 'Opted out', type: 'boolean' },
+      { key: 'created', label: 'Newly created', type: 'boolean' },
+    ],
+  },
+};
+
+const callContact = {
+  key: 'call_contact',
+  noun: 'Call',
+  display: {
+    label: 'Call Contact',
+    description: 'An assistant calls one person. The call is queued and checked like every call: consent, opt-out, calling hours and minutes.',
+  },
+  operation: {
+    inputFields: [
+      { key: 'agentId', label: 'Assistant', required: true, dynamic: 'agent.id.name' },
+      { key: 'contactId', label: 'Contact ID', required: true },
+    ],
+    perform: (z, bundle) =>
+      z
+        .request({ url: `${api()}/v1/calls`, method: 'POST', body: { agentId: bundle.inputData.agentId, contactId: bundle.inputData.contactId } })
+        .then((r) => r.json),
+    sample: {
+      id: '4a8f2c71-3e5b-4d0c-9a6e-1b7d4f8c2e07', status: 'queued', reason: null, notBefore: null, candidateId: null, jobId: null, result: null,
+      agentId: '5d0a6a7e-4c4b-4f5e-9d3a-2b6f4a1c9e01', contactId: contactSample.id, campaignId: null, direction: 'outbound', outcome: null, results: {}, metadata: {},
+    },
+    outputFields: [
+      { key: 'id', label: 'Call ID' },
+      { key: 'status', label: 'Status' },
+      { key: 'notBefore', label: 'Scheduled for', type: 'datetime' },
+      { key: 'reason', label: 'Reason' },
+    ],
+  },
+};
+
+const optOutContact = {
+  key: 'opt_out_contact',
+  noun: 'Contact',
+  display: { label: 'Opt Contact Out', description: 'The person asked not to be called: queued calls to them are cancelled. Nothing here can undo it.' },
+  operation: {
+    inputFields: [{ key: 'contactId', label: 'Contact ID', required: true }],
+    perform: (z, bundle) =>
+      z.request({ url: `${api()}/v1/contacts/${encodeURIComponent(bundle.inputData.contactId)}/opt-out`, method: 'POST', body: {} }).then((r) => r.json),
+    sample: { contactId: contactSample.id, optedOut: true, at: '2026-12-23T10:00:00.000Z' },
+    outputFields: [{ key: 'contactId', label: 'Contact ID' }, { key: 'optedOut', label: 'Opted out', type: 'boolean' }, { key: 'at', label: 'When', type: 'datetime' }],
+  },
+};
+
+const campaignMove = (key, label, description, verb) => ({
+  key,
+  noun: 'Campaign',
+  display: { label, description },
+  operation: {
+    inputFields: [{ key: 'campaignId', label: 'Campaign', required: true, dynamic: 'campaign.id.name' }],
+    perform: (z, bundle) =>
+      z.request({ url: `${api()}/v1/campaigns/${encodeURIComponent(bundle.inputData.campaignId)}/${verb}`, method: 'POST' }).then((r) => r.json),
+    sample: {
+      id: '9b6d3e58-0c4a-4f1b-b2d7-7a5c9e3f1d06', name: 'Evening order checks', status: verb === 'start' ? 'running' : 'paused',
+      agentId: '5d0a6a7e-4c4b-4f5e-9d3a-2b6f4a1c9e01', listIds: [], leaveOutListIds: [],
+      counts: { waiting: 2, callingNow: 0, willRetry: 0, done: 0, didntConnect: 0, skipped: 0 },
+    },
+    outputFields: [{ key: 'id', label: 'Campaign ID' }, { key: 'name', label: 'Name' }, { key: 'status', label: 'Status' }],
+  },
+});
+const startCampaign = campaignMove('start_campaign', 'Start Campaign', 'Starts calling the people on the campaign\'s lists. Every person is checked first.', 'start');
+const pauseCampaign = campaignMove('pause_campaign', 'Pause Campaign', 'Stops dialling new people. Calls already on the line finish.', 'pause');
+
 // ---- Searches ----
 
 const findCandidate = {
@@ -392,12 +532,19 @@ module.exports = {
     [callFailed.key]: callFailed,
     [jobList.key]: jobList,
     [candidateList.key]: candidateList,
+    [agentList.key]: agentList,
+    [campaignList.key]: campaignList,
   },
   creates: {
     [addCandidate.key]: addCandidate,
     [startCall.key]: startCall,
     [raiseTicket.key]: raiseTicket,
     [createJob.key]: createJob,
+    [addContact.key]: addContact,
+    [callContact.key]: callContact,
+    [optOutContact.key]: optOutContact,
+    [startCampaign.key]: startCampaign,
+    [pauseCampaign.key]: pauseCampaign,
   },
   searches: {
     [findCandidate.key]: findCandidate,

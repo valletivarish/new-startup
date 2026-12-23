@@ -14,11 +14,14 @@ import { baselineMaxCallSeconds } from '../src/providers/elevenlabs/voice-sessio
 import { SAMPLE_TEST_CALLS_PER_DAY } from '../src/hiring/sample-job.js';
 import { VOICE_SESSION_SERVICE } from '../src/tokens.more.js';
 import { createOrganization, registerUser, startApi, type ApiHarness, type TestActor } from './setup/api-harness.js';
+import { callableCandidate } from './setup/call-fixtures.js';
 import { superDatabase } from './setup/fixtures.js';
 
 let api: ApiHarness;
 let owner: TestActor;
 let orgId: string;
+/** A real person on a real job: the gate looks at their number and consent before the hours. */
+let person: { jobId: string; candidateId: string };
 
 const actor = () => ({ organizationId: orgId, userId: owner.userId });
 // 04:30 UTC = 10:00 IST (open); 17:30 UTC = 23:00 IST (closed); 02:00 UTC = 07:30 IST (closed).
@@ -39,6 +42,7 @@ beforeAll(async () => {
   );
   owner = await registerUser(api, 'window-owner');
   orgId = await createOrganization(api, owner, 'Window Co');
+  person = await callableCandidate(api, owner);
 }, 180_000);
 
 afterAll(async () => {
@@ -49,7 +53,7 @@ describe('M3: real calls respect the 9 am - 8 pm India window', () => {
   const place = (now: Date, extra: { testCallId?: string } = {}) =>
     api.built.app
       .get(VOICE_SESSION_SERVICE)
-      .startOutboundPhoneCall(actor(), randomUUID(), { jobId: randomUUID(), candidateId: randomUUID(), now, ...extra });
+      .startOutboundPhoneCall(actor(), randomUUID(), { jobId: person.jobId, candidateId: person.candidateId, now, ...extra });
 
   it('refuses at night and before 9 am with a plain message', async () => {
     for (const at of [NIGHT, EARLY]) {
@@ -70,8 +74,8 @@ describe('M3: real calls respect the 9 am - 8 pm India window', () => {
 });
 
 describe('whyCannotCall: the dial refusals, asked without dialling', () => {
-  const why = (now: Date, jobId: string = randomUUID()) =>
-    api.built.app.get(VOICE_SESSION_SERVICE).whyCannotCall(actor(), jobId, randomUUID(), now);
+  const why = (now: Date, jobId: string = person.jobId) =>
+    api.built.app.get(VOICE_SESSION_SERVICE).whyCannotCall(actor(), jobId, person.candidateId, now);
 
   it('gives the hours refusal in the dial own words, outside 9 am - 8 pm', async () => {
     for (const at of [NIGHT, EARLY]) {
@@ -90,7 +94,7 @@ describe('whyCannotCall: the dial refusals, asked without dialling', () => {
       }
     ).jobs;
     const sample = jobs.find((j) => j.isSample)!;
-    expect(await why(OPEN, sample.id as string)).toMatch(/sample job can only be tried with a test call/);
+    expect(await why(OPEN, sample.id as string)).toMatch(/sample job can only be tried with a practice call/);
   });
 
   it('is answered over HTTP too, for people who may place calls', async () => {
@@ -150,5 +154,42 @@ describe('S4: the sample-call cap is atomic', () => {
     }
     expect(created).toBeGreaterThanOrEqual(1);
     expect(created).toBeLessThanOrEqual(SAMPLE_TEST_CALLS_PER_DAY);
+  });
+});
+
+describe('calling hours are the company\'s own setting', () => {
+  const why = (now: Date) =>
+    api.built.app.get(VOICE_SESSION_SERVICE).whyCannotCall(actor(), person.jobId, person.candidateId, now);
+  const setHours = (callingHours: { startHour: number; endHour: number }) =>
+    api.request({
+      method: 'PUT',
+      url: '/organization/settings',
+      cookie: owner.cookie,
+      payload: { callingHours },
+    });
+
+  it('starts at 9 am to 8 pm', async () => {
+    const res = await api.request({ method: 'GET', url: '/organization/settings', cookie: owner.cookie });
+    expect(JSON.parse(res.body).callingHours).toEqual({ startHour: 9, endHour: 20 });
+  });
+
+  it('lets calls go out at night once the company chooses any hour', async () => {
+    const res = await setHours({ startHour: 0, endHour: 24 });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).callingHours).toEqual({ startHour: 0, endHour: 24 });
+    for (const at of [NIGHT, EARLY, OPEN]) expect(await why(at)).toBeNull();
+  });
+
+  it('holds calls outside the hours the company picked, and says those hours', async () => {
+    expect((await setHours({ startHour: 12, endHour: 23 })).statusCode).toBe(200);
+    // 10:00 IST is before noon; 23:00 IST is the closing hour itself.
+    for (const at of [OPEN, NIGHT]) {
+      expect(await why(at)).toBe('Calls go out between noon and 11 pm India time. Try again after noon.');
+    }
+  });
+
+  it('refuses hours that end before they start', async () => {
+    expect((await setHours({ startHour: 20, endHour: 9 })).statusCode).toBe(422);
+    expect((await setHours({ startHour: 9, endHour: 25 })).statusCode).toBe(422);
   });
 });

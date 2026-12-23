@@ -15,8 +15,11 @@ import { toast } from 'sonner';
 import { CircleAlert, CircleCheck, Lock, MessageSquareText, SearchX, UsersRound, type LucideIcon } from 'lucide-react';
 import { noAnswersYet } from '../../features/readiness/next-action';
 import { useJobReadiness } from '../../features/readiness/use-job-readiness';
+import { callsAreTestOnly } from '../../features/readiness/model';
+import { firstNameOf } from '../home/copy';
 import { useTelephony } from '../../features/telephony/use-telephony';
 import { AppShell } from '@/components/AppShell';
+import { RealCallsOff } from '@/components/calling/real-calls-off';
 import { AddPeople, WhereTheyCameFrom } from '@/features/sources';
 import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
 import { getZohoStatus } from '@/lib/connected-systems';
@@ -37,6 +40,7 @@ import { getStateMeta } from '@/lib/status-labels';
 import { FIT_LANES, isFitLane, LANE_LABEL, laneCount, requirementLines } from '@/components/candidates/fit';
 import { FitChips } from '@/components/candidates/fit-chips';
 import { JobPageHeader } from '@/components/jobs/job-page-header';
+import { DownloadResults } from '@/components/jobs/download-results';
 import { UserInitials } from '@/components/shared/user-initials';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -141,7 +145,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const { labels, stages } = useUseCase();
   const jobId = fromPublicId(params.id) ?? params.id;
   const jobPublicId = toPublicId(jobId);
-  const { counts, next } = useJobReadiness(jobPublicId);
+  const { counts, next, readiness: jobReadiness } = useJobReadiness(jobPublicId);
   const basePath = `/jobs/${jobPublicId}/${mode}`;
   // Review opens on answered calls nobody has decided on yet; People on everyone.
   const defaultStage = defaultStageFor(mode);
@@ -176,6 +180,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   // null: the backend sent no fit counts, so none are shown.
   const [fitTotals, setFitTotals] = useState<FitTotals | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [callsOffShown, setCallsOffShown] = useState(false);
   const [pendingBulkStatus, setPendingBulkStatus] = useState<CandidateStage | null>(null);
   const [bulkConfirmText, setBulkConfirmText] = useState('');
   const [bulkStageReason, setBulkStageReason] = useState('');
@@ -198,9 +203,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   const can = (p: string) => profile?.activeOrganization?.permissions.includes(p) ?? false;
   const canScreen = can('calls.initiate') || can('agents.test');
   const canReadCandidates = can('candidates.read');
-  // The workspace's calling number; whether THIS job can call is the readiness model in the header.
+  // The company's calling number; whether THIS job can call is the readiness model in the header.
   const telephony = useTelephony({ enabled: canScreen });
-  const outboundPhone = telephony.data?.outboundPhone ?? false;
   const openOutbound = Boolean(telephony.data?.openOutbound);
   const telephonyFailed = telephony.isError;
   const zoho = useQuery({
@@ -231,6 +235,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
       await refreshList();
       if (extraRow) void getJobCandidate(jobId, extraRow.candidateId).then(setExtraRow, () => undefined);
     },
+    afterDelete: closeCandidate,
   });
   const { sheetTab, setSheetTab } = panel;
 
@@ -693,14 +698,13 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
         Couldn’t check whether phone calls are connected. Reload the page to check again.
       </Readiness>
     );
-  } else if (!outboundPhone) {
-    // The header's one banner already says test calls only, so no second line here.
+  } else if (!openOutbound || callsAreTestOnly(jobReadiness)) {
+    // The header says once that real calls are off, so no second line here.
     readiness = null;
   } else {
     readiness = (
       <Readiness icon={CircleCheck} tone="text-status-success-text">
         Ready to call. {asks}
-        {openOutbound ? '' : ' Until business verification is done, some calls may be refused.'}
       </Readiness>
     );
   }
@@ -727,6 +731,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
     })),
   ];
   const nobodyYet = pipelineTotals.all === 0 && !filtered;
+  // Someone has been decided on and no one is waiting: Review has nothing left to show. Not the same as nobody being called.
+  const decidedAll = pipelineTotals.reviewed + (pipelineTotals.declined ?? 0) > 0;
+  const calledNobody = Boolean(counts && counts.total > 0 && counts.notCalled === counts.total);
   const stageTotal = pipelineFilter === 'all' ? pipelineTotals.all : (pipelineTotals[pipelineFilter] ?? 0);
   const checkedHere = pagedAssignments.filter((a) => selectedIds.has(a.candidateId)).length;
   // Only what helps with this many people: options with nobody in them, and search on a short list, are noise.
@@ -766,8 +773,12 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
   // On People the Next line can be done right here; on Review it is the page itself.
   const nextHere =
     mode === 'people' && canScreen && canReadCandidates && !listError && next?.href === `/jobs/${jobPublicId}/people`
-      ? next.label === 'Start calling' || next.label === 'Hear a test call'
-        ? { label: next.label, onClick: () => openFirstWhoNeedCalling('not_called') }
+      ? next.label === 'Start calling' || next.label === 'Hear a practice call'
+        ? {
+            // Real calls off: say what does happen, with the first person who has not been called.
+            label: next.label === 'Hear a practice call' ? `Practise with ${firstNameOf(assignments.find((a) => !a.callStatus || a.callStatus === 'not_called')?.candidate.fullName ?? '') || 'a candidate'}` : next.label,
+            onClick: () => openFirstWhoNeedCalling('not_called'),
+          }
         : next.label.startsWith('Retry')
           ? { label: 'Retry calls', onClick: () => openFirstWhoNeedCalling('failed') }
           : undefined
@@ -797,7 +808,17 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
           current={mode}
           readiness={readiness}
           // An empty job carries these in its empty state: one main action on screen.
-          actions={canCreate ? addActions : undefined}
+          // Download sits before Add people in a fixed slot, so Add people's window survives the first person arriving.
+          actions={
+            canCreate || (can('candidates.export') && pipelineTotals.all > 0) ? (
+              <>
+                {can('candidates.export') && pipelineTotals.all > 0 ? (
+                  <DownloadResults jobId={jobId} />
+                ) : null}
+                {canCreate ? addActions : null}
+              </>
+            ) : undefined
+          }
           nextHere={nextHere}
           workItemLabel={labels.workItem.many}
         />
@@ -813,18 +834,24 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             <EmptyState
               icon={<Lock />}
               title={`You don’t have access to ${contactMany}`}
-              description="Ask a workspace admin to give you access."
+              description="Ask an admin of your company to give you access."
             />
           </div>
         ) : mode === 'review' && !listError && noAnswersYet(counts) ? (
           <div className="rounded-card border border-border bg-canvas">
             <EmptyState
               icon={<MessageSquareText />}
-              title="No answers yet"
-              description="People show up here after their screening call."
+              title={decidedAll ? `Nobody is waiting for your decision` : 'No answers yet'}
+              description={
+                decidedAll
+                  ? `Every ${labels.contact.one.toLowerCase()} who was called has a decision. You can change one any time.`
+                  : calledNobody
+                    ? `No one has been called yet. Hear a practice call from Set up, or add people.`
+                    : `${labels.contact.many} show up here after their call.`
+              }
               action={
                 <Button asChild variant="secondary">
-                  <Link href={`/jobs/${jobPublicId}/people`}>Go to People</Link>
+                  <Link href={`/jobs/${jobPublicId}/people`}>{decidedAll ? `See every ${labels.contact.one.toLowerCase()}` : `Go to ${contactMany}`}</Link>
                 </Button>
               }
               className="py-16"
@@ -837,8 +864,8 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
               title={`No ${contactMany} on this job yet`}
               description={
                 canCreate
-                  ? 'Use Add people to add them one at a time, from resumes or from a spreadsheet. HRVoice then calls each one and asks your questions.'
-                  : 'People added to this job show up here.'
+                  ? `Use Add people to add them from a spreadsheet, one at a time, or from resumes. HRVoice then asks each one your questions.`
+                  : `${labels.contact.many} added to this job show up here.`
               }
               className="py-16"
             />
@@ -961,9 +988,9 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
             {mode === 'review' && !hasRequirements ? (
               <p className="m-0 text-meta text-text-3">
                 <Link href={`/jobs/${jobPublicId}/setup#requirements`} className={INLINE_LINK}>
-                  Add requirements to sort candidates
+                  Tell us what the job needs
                 </Link>{' '}
-                into Meets all, Needs a look and Doesn’t meet after each call.
+                and HRVoice will mark each candidate Meets all, Needs a look or Doesn’t meet after the call.
               </p>
             ) : null}
 
@@ -1091,7 +1118,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                         </ListCell>
                       ) : null}
                       <ListCell kind="tag">
-                        <PersonStateTag stage={row.status} callStatus={row.callStatus} failureReason={row.failureReason} />
+                        <PersonStateTag stage={row.status} callStatus={row.callStatus} failureReason={row.failureReason} followUp={row.followUp} notReached={row.notReached} />
                       </ListCell>
                     </ListRow>
                   ))}
@@ -1151,7 +1178,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
               <div
                 role="region"
                 aria-label={`${labels.contact.many} you selected`}
-                className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-card border border-border bg-canvas p-3 shadow-float lg:flex-row lg:items-center"
+                className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-card border border-border bg-canvas p-3 shadow-float lg:flex-row lg:flex-wrap lg:items-center"
               >
                 <div className="flex items-center justify-between gap-2 pl-1 lg:justify-start">
                   <p className="m-0 text-label font-medium tabular-nums text-text" aria-live="polite">
@@ -1186,7 +1213,7 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                     disabled={bulkBusy}
                     onClick={() => requestBulkStatus('declined')}
                   >
-                    Not moving forward
+                    Not selected
                   </Button>
                   <Button
                     type="button"
@@ -1198,9 +1225,16 @@ function JobBoardInner({ mode }: { mode: BoardMode }) {
                     Put on hold
                   </Button>
                   <Button type="button" size="sm" loading={bulkBusy} onClick={() => requestBulkStatus('reviewed')}>
-                    Move forward
+                    Shortlist
                   </Button>
+                  {/* While real calls are off, the way to call them says why it cannot yet. */}
+                  {!openOutbound ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setCallsOffShown((v) => !v)}>
+                      Call these people
+                    </Button>
+                  ) : null}
                 </div>
+                {callsOffShown && !openOutbound ? <RealCallsOff className="lg:basis-full" /> : null}
               </div>
             ) : null}
           </section>

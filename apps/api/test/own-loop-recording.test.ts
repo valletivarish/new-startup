@@ -137,7 +137,7 @@ describe('uploading and playing a recording', () => {
     const c = await ownLoopCall(api);
     expect((await upload(api, c.callId, { contentType: 'text/plain' })).statusCode).toBe(422);
     expect((await upload(api, c.callId, { audioBase64: '' })).statusCode).toBe(422);
-    const big = Buffer.alloc(maxRecordingBytes(360) + 1, 1).toString('base64');
+    const big = Buffer.alloc(maxRecordingBytes(480) + 1, 1).toString('base64');
     expect((await upload(api, c.callId, { audioBase64: big })).statusCode).toBeGreaterThanOrEqual(400);
     expect(JSON.parse((await status(api, c)).body)).toEqual({ available: false });
   });

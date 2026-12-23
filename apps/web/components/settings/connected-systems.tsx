@@ -209,7 +209,7 @@ function NotConnected({ canConnect }: { canConnect: boolean }) {
       <WhatWeDo />
       <p className="m-0 text-text-2">
         Rejected, hired and closed applicants are never brought in or called. Calls that start on their own happen only
-        between 9 am and 8 pm India time.
+        in your calling hours.
       </p>
       {canConnect ? (
         <div className="flex flex-col items-start gap-3">
@@ -226,7 +226,7 @@ function NotConnected({ canConnect }: { canConnect: boolean }) {
           <p className="m-0 text-meta text-text-3">You’ll sign in to Zoho and come straight back here.</p>
         </div>
       ) : (
-        <p className="m-0 text-meta text-text-3">Ask a workspace admin to connect Zoho Recruit.</p>
+        <p className="m-0 text-meta text-text-3">Ask an admin of your company to connect Zoho Recruit.</p>
       )}
     </>
   );
@@ -604,7 +604,7 @@ function ChooseJobs({
                   <Checkbox
                     checked={d.autoCall}
                     onChange={(e) => update(d.zohoJobId, { autoCall: e.target.checked })}
-                    label="Call new applicants automatically, between 9 am and 8 pm India time"
+                    label="Call new applicants automatically, in your calling hours"
                   />
                 </div>
               ) : null}

@@ -13,19 +13,35 @@ from urllib.parse import quote
 import httpx
 
 from ._generated import (
+    Agent,
+    AgentCreate,
     Call,
+    CallToContact,
+    Campaign,
+    CampaignCreate,
+    CampaignRetry,
     Candidate,
     CandidateCreate,
     CandidateCreated,
+    Contact,
+    ContactCreate,
+    ContactCreated,
+    ContactList,
+    ContactPatch,
     Job,
     JobCreate,
     JobPatch,
+    ListCreate,
+    ListMembersAdded,
+    OptedOut,
     Result,
     Usage,
+    WebhookAttempt,
     WebhookDelivery,
     WebhookEndpoint,
     WebhookEndpointCreate,
     WebhookEndpointCreated,
+    WebhookEndpointUpdate,
 )
 
 _RETRY_STATUS = {429, 500, 502, 503, 504}
@@ -82,7 +98,7 @@ class _Base:
 
     @property
     def is_test(self) -> bool:
-        return self._key.startswith("hrv_test_")
+        return self._key.startswith(("nx_test_", "hrv_test_"))
 
     def recording_url(self, call_id: str) -> str:
         """Where the recording streams from (needs this key as a Bearer token)."""
@@ -124,12 +140,172 @@ class _Base:
         return r.json() if r.content else None
 
 
+# ---- Assistants, people, lists, campaigns and calls to people (R4) ----
+# One set of methods serves both clients: they call ``json``, which answers a value in ``HRVoice`` and an awaitable in
+# ``AsyncHRVoice`` (use ``await client.agents.create(...)`` there). Lists answer one page with ``nextCursor``.
+# ponytail: the annotations describe the sync answers; upgrade path is generating the async classes from the same table.
+
+Json = Any
+
+
+class _Resource:
+    def __init__(self, json: Any) -> None:
+        self._j = json
+
+
+class _Agents(_Resource):
+    def starting_points(self) -> Json:
+        """The ready-made assistants you can start from: ``{"startingPoints": [...]}``."""
+        return self._j("GET", "/v1/starting-points")
+
+    def list(self, *, status: str | None = None, limit: int | None = None, cursor: str | None = None) -> Json:
+        """One page: ``{"agents": [...], "nextCursor": ...}``."""
+        return self._j("GET", "/v1/agents", params={"status": status, "limit": limit, "cursor": cursor})
+
+    def get(self, agent_id: str) -> Agent:
+        return self._j("GET", f"/v1/agents/{_q(agent_id)}")
+
+    def create(self, agent: AgentCreate, *, idempotency_key: str | None = None) -> Agent:
+        """Makes a draft. Wording, steps and voice are edited in the app."""
+        return self._j("POST", "/v1/agents", agent, idem=idempotency_key)
+
+    def publish(self, agent_id: str, version_id: str | None = None, *, idempotency_key: str | None = None) -> Agent:
+        """Publishes the newest draft, or ``version_id``. An assistant that fails the checks is a 422 listing what to fix."""
+        return self._j("POST", f"/v1/agents/{_q(agent_id)}/publish", {"versionId": version_id} if version_id else {}, idem=idempotency_key)
+
+    def versions(self, agent_id: str, *, limit: int | None = None, cursor: str | None = None) -> Json:
+        return self._j("GET", f"/v1/agents/{_q(agent_id)}/versions", params={"limit": limit, "cursor": cursor})
+
+
+class _Contacts(_Resource):
+    def create(self, contact: ContactCreate, *, idempotency_key: str | None = None) -> ContactCreated:
+        """Adds a person, or updates the one who already has the number (``created`` says which)."""
+        return self._j("POST", "/v1/contacts", contact, idem=idempotency_key)
+
+    def create_many(self, contacts: list[ContactCreate], *, idempotency_key: str | None = None) -> Json:
+        """1-100 people in one request: ``{"contacts": [...]}``."""
+        return self._j("POST", "/v1/contacts", {"contacts": contacts}, idem=idempotency_key)
+
+    def list(
+        self,
+        *,
+        phone: str | None = None,
+        email: str | None = None,
+        external_id: str | None = None,
+        list_id: str | None = None,
+        tag: str | None = None,
+        opted_out: bool | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> Json:
+        """One page: ``{"contacts": [...], "nextCursor": ...}``. ``phone`` and ``email`` need a key that may read contact details."""
+        return self._j("GET", "/v1/contacts", params={
+            "phone": phone, "email": email, "externalId": external_id, "listId": list_id, "tag": tag,
+            "optedOut": None if opted_out is None else ("true" if opted_out else "false"), "limit": limit, "cursor": cursor,
+        })
+
+    def get(self, contact_id: str) -> Contact:
+        return self._j("GET", f"/v1/contacts/{_q(contact_id)}")
+
+    def update(self, contact_id: str, patch: ContactPatch, *, idempotency_key: str | None = None) -> Contact:
+        return self._j("PATCH", f"/v1/contacts/{_q(contact_id)}", patch, idem=idempotency_key)
+
+    def delete(self, contact_id: str, *, idempotency_key: str | None = None) -> None:
+        """Removes the person and everything about them."""
+        return self._j("DELETE", f"/v1/contacts/{_q(contact_id)}", idem=idempotency_key)
+
+    def opt_out(self, contact_id: str, note: str | None = None, *, idempotency_key: str | None = None) -> OptedOut:
+        """They asked not to be called: queued calls are cancelled and nothing here can undo it."""
+        return self._j("POST", f"/v1/contacts/{_q(contact_id)}/opt-out", {"note": note} if note else {}, idem=idempotency_key)
+
+
+class _Lists(_Resource):
+    def list(self, *, limit: int | None = None, cursor: str | None = None) -> Json:
+        return self._j("GET", "/v1/lists", params={"limit": limit, "cursor": cursor})
+
+    def create(self, list_: ListCreate, *, idempotency_key: str | None = None) -> ContactList:
+        return self._j("POST", "/v1/lists", list_, idem=idempotency_key)
+
+    def add_members(self, list_id: str, contact_ids: list[str], *, idempotency_key: str | None = None) -> ListMembersAdded:
+        return self._j("POST", f"/v1/lists/{_q(list_id)}/members", {"contactIds": contact_ids}, idem=idempotency_key)
+
+    def remove_member(self, list_id: str, contact_id: str, *, idempotency_key: str | None = None) -> None:
+        return self._j("DELETE", f"/v1/lists/{_q(list_id)}/members/{_q(contact_id)}", idem=idempotency_key)
+
+
+class _Campaigns(_Resource):
+    def create(self, campaign: CampaignCreate, *, idempotency_key: str | None = None) -> Campaign:
+        return self._j("POST", "/v1/campaigns", campaign, idem=idempotency_key)
+
+    def list(self, *, status: str | None = None, limit: int | None = None, cursor: str | None = None) -> Json:
+        return self._j("GET", "/v1/campaigns", params={"status": status, "limit": limit, "cursor": cursor})
+
+    def get(self, campaign_id: str) -> Campaign:
+        return self._j("GET", f"/v1/campaigns/{_q(campaign_id)}")
+
+    def start(self, campaign_id: str, *, idempotency_key: str | None = None) -> Campaign:
+        return self._j("POST", f"/v1/campaigns/{_q(campaign_id)}/start", idem=idempotency_key)
+
+    def pause(self, campaign_id: str, *, idempotency_key: str | None = None) -> Campaign:
+        return self._j("POST", f"/v1/campaigns/{_q(campaign_id)}/pause", idem=idempotency_key)
+
+    def resume(self, campaign_id: str, *, idempotency_key: str | None = None) -> Campaign:
+        return self._j("POST", f"/v1/campaigns/{_q(campaign_id)}/resume", idem=idempotency_key)
+
+    def cancel(self, campaign_id: str, *, idempotency_key: str | None = None) -> Campaign:
+        """Final."""
+        return self._j("POST", f"/v1/campaigns/{_q(campaign_id)}/cancel", idem=idempotency_key)
+
+    def retry(self, campaign_id: str, retry: CampaignRetry, *, idempotency_key: str | None = None) -> Campaign:
+        return self._j("POST", f"/v1/campaigns/{_q(campaign_id)}/retry", retry, idem=idempotency_key)
+
+    def results(self, campaign_id: str, *, outcome: str | None = None, limit: int | None = None, cursor: str | None = None) -> Json:
+        return self._j("GET", f"/v1/campaigns/{_q(campaign_id)}/results", params={"outcome": outcome, "limit": limit, "cursor": cursor})
+
+
+class _Calls(_Resource):
+    def create(self, call: CallToContact, *, idempotency_key: str | None = None) -> Call:
+        """An assistant calls one person (202). Poll ``get``, or listen for call.completed / call.failed."""
+        return self._j("POST", "/v1/calls", call, idem=idempotency_key)
+
+    def list(
+        self,
+        *,
+        from_: str | None = None,
+        to: str | None = None,
+        status: str | None = None,
+        agent_id: str | None = None,
+        contact_id: str | None = None,
+        campaign_id: str | None = None,
+        direction: str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> Json:
+        """One page: ``{"calls": [...], "nextCursor": ...}``. ``from_`` and ``to`` are ISO 8601 times."""
+        return self._j("GET", "/v1/calls", params={
+            "from": from_, "to": to, "status": status, "agentId": agent_id, "contactId": contact_id,
+            "campaignId": campaign_id, "direction": direction, "limit": limit, "cursor": cursor,
+        })
+
+    def get(self, call_id: str) -> Call:
+        return self._j("GET", f"/v1/calls/{_q(call_id)}")
+
+
+def _resources(owner: Any) -> None:
+    owner.agents = _Agents(owner._json)
+    owner.contacts = _Contacts(owner._json)
+    owner.lists = _Lists(owner._json)
+    owner.campaigns = _Campaigns(owner._json)
+    owner.calls = _Calls(owner._json)
+
+
 class HRVoice(_Base):
-    """Sync client. ``HRVoice(api_key="hrv_test_...", base_url="https://...")``."""
+    """Sync client. ``HRVoice(api_key="nx_test_...", base_url="https://...")``."""
 
     def __init__(self, api_key: str, base_url: str, *, transport: httpx.BaseTransport | None = None, **kw: Any) -> None:
         super().__init__(api_key, base_url, **kw)
         self._http = httpx.Client(timeout=self._timeout, transport=transport)
+        _resources(self)
 
     def close(self) -> None:
         self._http.close()
@@ -202,9 +378,12 @@ class HRVoice(_Base):
         return self._json("GET", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}")
 
     # Calls and results
-    def start_call(self, job_id: str, candidate_id: str, *, idempotency_key: str | None = None) -> Call:
-        """Queues a screening call. Poll ``get_call`` or listen for call.completed / call.failed."""
-        return self._json("POST", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}/calls", idem=idempotency_key)
+    def start_call(self, job_id: str, candidate_id: str, *, consent: bool = False, idempotency_key: str | None = None) -> Call:
+        """Queues a screening call. Poll ``get_call`` or listen for call.completed / call.failed.
+
+        Refused with ``consent_required`` when the person's agreement ran out: pass ``consent=True`` if they agreed again.
+        """
+        return self._json("POST", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}/calls", {"consent": True} if consent else None, idem=idempotency_key)
 
     def get_call(self, call_id: str) -> Call:
         return self._json("GET", f"/v1/calls/{_q(call_id)}")
@@ -236,6 +415,14 @@ class HRVoice(_Base):
     def list_webhook_endpoints(self) -> list[WebhookEndpoint]:
         return self._json("GET", "/v1/webhook-endpoints")["endpoints"]
 
+    def update_webhook_endpoint(self, endpoint_id: str, update: WebhookEndpointUpdate, *, idempotency_key: str | None = None) -> WebhookEndpoint:
+        """Change the events of an endpoint, or turn a paused one back on with ``{"resume": True}``."""
+        return self._json("PATCH", f"/v1/webhook-endpoints/{_q(endpoint_id)}", update, idem=idempotency_key)
+
+    def list_webhook_attempts(self, delivery_id: str) -> list[WebhookAttempt]:
+        """Every try of one delivery."""
+        return self._json("GET", f"/v1/webhook-deliveries/{_q(delivery_id)}/attempts")["attempts"]
+
     def delete_webhook_endpoint(self, endpoint_id: str, *, idempotency_key: str | None = None) -> dict[str, bool]:
         return self._json("DELETE", f"/v1/webhook-endpoints/{_q(endpoint_id)}", idem=idempotency_key)
 
@@ -252,6 +439,7 @@ class AsyncHRVoice(_Base):
     def __init__(self, api_key: str, base_url: str, *, transport: httpx.AsyncBaseTransport | None = None, **kw: Any) -> None:
         super().__init__(api_key, base_url, **kw)
         self._http = httpx.AsyncClient(timeout=self._timeout, transport=transport)
+        _resources(self)
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -315,8 +503,8 @@ class AsyncHRVoice(_Base):
     async def get_candidate(self, job_id: str, candidate_id: str) -> Candidate:
         return await self._json("GET", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}")
 
-    async def start_call(self, job_id: str, candidate_id: str, *, idempotency_key: str | None = None) -> Call:
-        return await self._json("POST", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}/calls", idem=idempotency_key)
+    async def start_call(self, job_id: str, candidate_id: str, *, consent: bool = False, idempotency_key: str | None = None) -> Call:
+        return await self._json("POST", f"/v1/jobs/{_q(job_id)}/candidates/{_q(candidate_id)}/calls", {"consent": True} if consent else None, idem=idempotency_key)
 
     async def get_call(self, call_id: str) -> Call:
         return await self._json("GET", f"/v1/calls/{_q(call_id)}")
@@ -339,6 +527,12 @@ class AsyncHRVoice(_Base):
 
     async def list_webhook_endpoints(self) -> list[WebhookEndpoint]:
         return (await self._json("GET", "/v1/webhook-endpoints"))["endpoints"]
+
+    async def update_webhook_endpoint(self, endpoint_id: str, update: WebhookEndpointUpdate, *, idempotency_key: str | None = None) -> WebhookEndpoint:
+        return await self._json("PATCH", f"/v1/webhook-endpoints/{_q(endpoint_id)}", update, idem=idempotency_key)
+
+    async def list_webhook_attempts(self, delivery_id: str) -> list[WebhookAttempt]:
+        return (await self._json("GET", f"/v1/webhook-deliveries/{_q(delivery_id)}/attempts"))["attempts"]
 
     async def delete_webhook_endpoint(self, endpoint_id: str, *, idempotency_key: str | None = None) -> dict[str, bool]:
         return await self._json("DELETE", f"/v1/webhook-endpoints/{_q(endpoint_id)}", idem=idempotency_key)

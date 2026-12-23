@@ -47,7 +47,30 @@
       "esbuild"
     ],
     "overrides": {
-      "fastify": "5.11.3"
+      "fastify": "5.12.10",
+      "next>sharp": "^0.35.6",
+      "next>postcss": "^8.5.23",
+      "ws@8": "^8.23.0",
+      "cross-spawn@7": "^7.1.1",
+      "fast-uri@3": "^3.1.9",
+      "fast-uri@4": "^4.2.3",
+      "body-parser@2": "^2.4.0",
+      "@grpc/grpc-js@1": "^1.14.5",
+      "protobufjs@7": "^7.6.6",
+      "form-data@4": "^4.0.6",
+      "source-map-js@1": "^1.2.2",
+      "hono@4": "^4.13.16",
+      "@hono/node-server@2": "^2.1.6",
+      "fast-xml-parser@5": "^5.12.1",
+      "semver@7": "^7.8.6",
+      "cron-parser@5": "^5.10.1",
+      "vite@7": "^7.3.8"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-5gmw-xhrv-c9v3",
+        "GHSA-85c8-ppgw-ccpr"
+      ]
     }
   }
 }

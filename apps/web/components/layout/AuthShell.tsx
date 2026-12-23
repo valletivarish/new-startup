@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import Link from 'next/link';
 import { Logo } from '@/components/landing/footer';
 import { BRAND } from '@/lib/brand';
+import { AuthPitch } from '@/components/auth/pitch';
 import './auth.css';
 
 // General Sans, as on the home page (components/landing/landing.tsx).
@@ -22,7 +23,13 @@ const generalSans = localFont({
   cream ink, hairlines, one violet, and the footer’s haze and grain. auth.css
   re-points the app tokens under .auth, so the shared fields, buttons and alerts follow.
 */
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  pitch,
+}: {
+  children: ReactNode;
+  /** Other words beside the card (the sign-up steps). */ pitch?: ReactNode;
+}) {
   return (
     <div className={`auth ${generalSans.variable}`}>
       <div className="mx-auto flex w-full flex-1 max-w-[80rem] flex-col px-4 pt-3 sm:px-8 sm:pt-5 lg:px-12">
@@ -42,12 +49,17 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </main>
 
           <aside className="w-full max-w-[27rem] justify-self-center lg:col-start-1 lg:row-start-1 lg:max-w-[34rem] lg:justify-self-start">
-            <p className="auth-pitch">
-              HRVoice makes the screening calls. <span className="text-text-2">You decide who&rsquo;s&nbsp;next.</span>
-            </p>
-            <p className="m-0 mt-4 max-w-[40ch] text-md leading-relaxed text-text-2">
-              It phones each candidate with your must-ask questions and hands you the recording, transcript and answers.
-            </p>
+            {pitch ?? (
+              <AuthPitch
+                title={
+                  <>
+                    HRVoice makes the screening calls.{' '}
+                    <span className="text-text-2">You decide who&rsquo;s&nbsp;next.</span>
+                  </>
+                }
+                sub="It phones each candidate with your must-ask questions and hands you the recording, transcript and answers."
+              />
+            )}
           </aside>
         </div>
       </div>

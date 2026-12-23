@@ -5,6 +5,7 @@
 
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from '@platform/db';
 
 import {
   acceptInvitation,
@@ -16,6 +17,7 @@ import {
   type TestActor,
 } from './setup/api-harness.js';
 import { createStubVoiceSessionAdapter } from '../src/providers/elevenlabs/adapter.js';
+import { superDatabase } from './setup/fixtures.js';
 
 interface Page {
   people: { candidateId: string; fullName: string }[];
@@ -158,6 +160,11 @@ describe('the live-call endpoints', () => {
     const start = await json<{ voiceSessionId: string }>(owner, 'POST', `/agents/${agentId}/voice-sessions`, {});
     expect(start.status).toBeLessThan(300);
     sessionId = start.body.voiceSessionId;
+    // The list is hiring calls: an assistant's own calls are on the Calls page.
+    const jobId = await job(owner, 'Live call job');
+    const sup = superDatabase();
+    await sup.db.execute(sql`update voice_sessions set job_id = ${jobId} where id = ${sessionId}`);
+    await sup.close();
   });
 
   it('lists live calls to people who can read sessions, never another company’s', async () => {

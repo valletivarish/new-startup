@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_dev}
       POSTGRES_DB: platform
-      # Used by docker/postgres/init/00b-roles.sh on first volume boot only.
+      # Used by docker/postgres/init/02-role-passwords.sh on first volume boot only.
       POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:-migrator_local_dev}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-app_local_dev}
     ports:
@@ -98,6 +98,7 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_WEBHOOK_SECRET: ${ELEVENLABS_WEBHOOK_SECRET:-}
       ELEVENLABS_DEFAULT_VOICE_ID: ${ELEVENLABS_DEFAULT_VOICE_ID:-}
+      ELEVENLABS_DEFAULT_VOICE_ID_MAN: ${ELEVENLABS_DEFAULT_VOICE_ID_MAN:-}
       ELEVENLABS_PHONE_NUMBER_ID: ${ELEVENLABS_PHONE_NUMBER_ID:-}
       ELEVENLABS_OUTBOUND_PROVIDER: ${ELEVENLABS_OUTBOUND_PROVIDER:-india}
       TELEPHONY_OPEN_OUTBOUND: ${TELEPHONY_OPEN_OUTBOUND:-false}
@@ -116,6 +117,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
     volumes:
       - platform-storage:/app/.storage
     ports:
@@ -169,6 +171,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
     volumes:
       - platform-storage:/app/.storage
     healthcheck:

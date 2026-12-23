@@ -124,16 +124,20 @@ export type Result = {
     message?: string;
   }[];
   recordingUrl?: string;
+  /** `call_failed`, or `callback_requested` when the person asked to be called later. */
   failureReason?: string;
 };
 
 export type Call = {
   id: string;
+  /** `queued`, `scheduled`, `placing`, `placed`, `skipped`, `failed` or `cancelled` (a call HRVoice planned to make again, cancelled by the company). */
   status: string;
   reason: string | null;
   notBefore: string | null;
-  candidateId: string;
-  jobId: string;
+  /** Null for a call that has no job. */
+  candidateId: string | null;
+  /** Null for a call that has no job. */
+  jobId: string | null;
   result: {
     status: string;
     startedAt: string | null;
@@ -150,28 +154,41 @@ export type Call = {
       message?: string;
     }[];
     recordingUrl?: string;
+    /** `call_failed`, or `callback_requested` when the person asked to be called later. */
     failureReason?: string;
   } | null;
+  agentId?: string;
+  contactId?: string | null;
+  campaignId?: string | null;
+  direction?: "outbound" | "inbound";
+  /** One of the assistant's outcomes, or null until the call ends. */
+  outcome?: string | null;
+  /** The answers saved from the call, by field key; null for an answer not given. */
+  results?: Record<string, unknown>;
+  /** What you sent as metadata, unchanged. */
+  metadata?: Record<string, string>;
 };
 
 export type Usage = {
   month: string;
   callsPlaced: number;
-  completedScreens: number;
-  pricePerScreenInr: number | null;
-  amountInr: number | null;
+  callsCharged: number;
+  minutesUsed: number;
+  minutesLeft: number;
 };
 
 export type WebhookEndpointCreate = {
   url: string;
-  events: ("call.completed" | "call.failed")[];
+  events: ("call.completed" | "call.failed" | "ticket.updated" | "call.started" | "call.analyzed" | "campaign.finished" | "minutes.low" | "action.completed" | "action.failed" | "contact.created" | "contact.updated" | "contact.opted_out" | "contact.deleted")[];
 };
 
 export type WebhookEndpoint = {
   id: string;
   url: string;
-  events: ("call.completed" | "call.failed")[];
+  events: ("call.completed" | "call.failed" | "ticket.updated" | "call.started" | "call.analyzed" | "campaign.finished" | "minutes.low" | "action.completed" | "action.failed" | "contact.created" | "contact.updated" | "contact.opted_out" | "contact.deleted")[];
   createdAt: string;
+  /** Set after five failed deliveries in a row; nothing is sent until it is resumed. */
+  pausedAt?: string | null;
 };
 
 export type WebhookEndpointCreated = {
@@ -183,7 +200,7 @@ export type WebhookEndpointCreated = {
 export type WebhookDelivery = {
   id: string;
   endpointId: string;
-  event: "call.completed" | "call.failed";
+  event: "call.completed" | "call.failed" | "ticket.updated" | "call.started" | "call.analyzed" | "campaign.finished" | "minutes.low" | "action.completed" | "action.failed" | "contact.created" | "contact.updated" | "contact.opted_out" | "contact.deleted";
   status: "pending" | "delivered" | "failed";
   attempts: number;
   lastStatusCode: number | null;
@@ -196,6 +213,8 @@ export type WebhookEvent = {
   id: string;
   type: "call.completed" | "call.failed";
   createdAt: string;
+  /** On the events of an assistant's calls: false when a practice key made the call. */
+  livemode?: boolean;
   data: {
     callId: string;
     jobId: string;
@@ -218,8 +237,85 @@ export type WebhookEvent = {
         message?: string;
       }[];
       recordingUrl?: string;
+      /** `call_failed`, or `callback_requested` when the person asked to be called later. */
       failureReason?: string;
     };
+  };
+};
+
+export type AssistantCallEvent = {
+  id: string;
+  type: "call.started" | "call.completed" | "call.failed" | "call.analyzed";
+  createdAt: string;
+  /** false when a practice key made the call. */
+  livemode: boolean;
+  data: {
+    /** The call id /v1/calls returns for a call to a person. */
+    callId: string;
+    /** The assistant that spoke. */
+    agentId: string;
+    /** The person, when the call was to or from a saved contact. */
+    contactId: string | null;
+    /** The campaign that placed the call, if any. */
+    campaignId: string | null;
+    direction: "inbound" | "outbound";
+    /** How the call ended. Not on call.started. */
+    outcome?: string | null;
+    /** The answers the assistant collected, by field key. Not on call.started. */
+    results?: Record<string, unknown> | null;
+    /** The metadata sent when the call was asked for. Not on call.started. */
+    metadata?: unknown;
+    /** true for a practice call. */
+    isTest: boolean;
+  };
+};
+
+export type OtherWebhookEvent = {
+  id: string;
+  type: "campaign.finished" | "minutes.low" | "action.completed" | "action.failed" | "ticket.updated";
+  createdAt: string;
+  data: {
+    /** campaign.finished. */
+    campaignId?: string;
+    /** campaign.finished: how many people ended each way. */
+    counts?: Record<string, unknown>;
+    /** minutes.low. */
+    minutesLeft?: number;
+    /** minutes.low: the level that was passed. */
+    threshold?: number;
+    /** action.completed and action.failed. */
+    callId?: string;
+    /** action.completed and action.failed. */
+    actionId?: string;
+    /** action.completed and action.failed: the action's name. */
+    action?: string;
+    /** action.completed and action.failed. */
+    status?: string;
+    /** action.completed and action.failed: when the action called an address. */
+    httpStatus?: number;
+    /** action.completed and action.failed. */
+    durationMs?: number;
+    /** ticket.updated. */
+    ticketId?: string;
+  };
+};
+
+export type ContactEvent = {
+  id: string;
+  type: "contact.created" | "contact.updated" | "contact.opted_out" | "contact.deleted";
+  createdAt: string;
+  /** false when the person is a practice contact. */
+  livemode: boolean;
+  data: {
+    /** Read the person with GET /v1/contacts/{id}. A deleted person can no longer be read. */
+    contactId: string;
+    externalId: string | null;
+    /** true for a practice contact. */
+    isTest: boolean;
+    /** Where the person came from: manual, csv, api or incoming_call. */
+    source: string;
+    /** contact.updated: the names of what changed (fullName, phone, email, language, timeZone, tags, externalId, fields.<key>), never their values. */
+    changed?: string[];
   };
 };
 
@@ -229,12 +325,375 @@ export type CandidateLinkCreate = {
   email?: string;
 };
 
+export type CallCreate = {
+  /** The person agreed to this call. Needed when the call is refused with consent_required because their earlier agreement ran out. */
+  consent?: true;
+};
+
 export type CandidateLinkSubmit = {
   fullName: string;
   phone: string;
   countryCode?: string;
   when: "now" | string;
   consent: true;
+};
+
+export type Ticket = {
+  id: string;
+  /** Short reference; quote it as [#ref] in an email subject to reply by email. */
+  ref: string;
+  subject: string;
+  status: "open" | "waiting_on_us" | "waiting_on_customer" | "solved";
+  channel: "dashboard" | "chat" | "email" | "api" | "mcp";
+  jobId: string | null;
+  candidateId: string | null;
+  callId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lastMessageAt: string;
+  messages?: ({
+    id: string;
+    authorKind: "customer" | "staff" | "system";
+    body: string;
+    createdAt: string;
+  })[];
+};
+
+export type TicketMessage = {
+  id: string;
+  authorKind: "customer" | "staff" | "system";
+  body: string;
+  createdAt: string;
+};
+
+export type TicketCreate = {
+  /** Defaults to the first line of body. */
+  subject?: string;
+  body: string;
+  jobId?: string;
+  candidateId?: string;
+  callId?: string;
+  channel?: "api" | "mcp";
+};
+
+export type TicketMessageCreate = {
+  body: string;
+};
+
+export type TicketEvent = {
+  id: string;
+  type: "ticket.updated";
+  createdAt: string;
+  data: {
+    ticketId: string;
+    ref: string;
+    subject: string;
+    status: "open" | "waiting_on_us" | "waiting_on_customer" | "solved";
+    message?: {
+      id: string;
+      authorKind: "customer" | "staff" | "system";
+      body: string;
+      createdAt: string;
+    };
+  };
+};
+
+export type Agent = {
+  id: string;
+  name: string;
+  status: "draft" | "published" | "paused" | "archived";
+  startingPoint: string | null;
+  language: "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "ml" | "pa";
+  purpose: "service" | "promotional";
+  direction: "outbound" | "inbound" | "both";
+  publishedVersionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AgentCreate = {
+  name: string;
+  /** A key from GET /v1/starting-points. Default: blank. */
+  startingPoint?: string;
+  language?: "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "ml" | "pa";
+  /** `promotional` is refused (409, details.reason promotional_not_allowed) until sales calls are allowed. */
+  purpose?: "service" | "promotional";
+};
+
+export type AgentPublish = {
+  /** Default: the newest draft. */
+  versionId?: string;
+};
+
+export type AgentVersion = {
+  id: string;
+  number: number;
+  publishedAt: string | null;
+};
+
+export type StartingPoint = {
+  key: string;
+  name: string;
+  description: string;
+  direction: "outbound" | "inbound" | "both";
+};
+
+export type Contact = {
+  id: string;
+  externalId: string | null;
+  fullName: string;
+  /** Null without a key that may read contact details (candidates.read_pii). */
+  phone: string | null;
+  /** Null without a key that may read contact details (candidates.read_pii). */
+  email: string | null;
+  countryCode: string | null;
+  language: string | null;
+  timeZone: string | null;
+  fields: Record<string, unknown>;
+  tags: string[];
+  optedOut: boolean;
+  consents: ({
+    purpose: "service" | "promotional";
+    status: "given" | "withdrawn";
+    source: string;
+    at: string;
+  })[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ContactCreate = {
+  phone: string;
+  countryCode?: string;
+  fullName: string;
+  email?: string;
+  language?: "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "ml" | "pa";
+  /** An IANA name. Default Asia/Kolkata for a new contact. */
+  timeZone?: string;
+  fields?: Record<string, string | number | boolean>;
+  tags?: string[];
+  externalId?: string;
+  consent?: {
+    purpose: "service" | "promotional";
+    given: true;
+    wording?: string;
+  };
+};
+
+export type ContactBatch = {
+  contacts: ({
+    phone: string;
+    countryCode?: string;
+    fullName: string;
+    email?: string;
+    language?: "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "ml" | "pa";
+    /** An IANA name. Default Asia/Kolkata for a new contact. */
+    timeZone?: string;
+    fields?: Record<string, string | number | boolean>;
+    tags?: string[];
+    externalId?: string;
+    consent?: {
+      purpose: "service" | "promotional";
+      given: true;
+      wording?: string;
+    };
+  })[];
+};
+
+export type ContactPatch = {
+  fullName?: string;
+  email?: string | null;
+  language?: "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "ml" | "pa" | null;
+  timeZone?: string | null;
+  fields?: Record<string, string | number | boolean | null>;
+  tags?: string[];
+  externalId?: string | null;
+  consent?: {
+    purpose: "service" | "promotional";
+    given: true;
+    wording?: string;
+  };
+};
+
+export type ContactCreated = {
+  id: string;
+  externalId: string | null;
+  fullName: string;
+  /** Null without a key that may read contact details (candidates.read_pii). */
+  phone: string | null;
+  /** Null without a key that may read contact details (candidates.read_pii). */
+  email: string | null;
+  countryCode: string | null;
+  language: string | null;
+  timeZone: string | null;
+  fields: Record<string, unknown>;
+  tags: string[];
+  optedOut: boolean;
+  consents: ({
+    purpose: "service" | "promotional";
+    status: "given" | "withdrawn";
+    source: string;
+    at: string;
+  })[];
+  createdAt: string;
+  updatedAt: string;
+  created: boolean;
+};
+
+export type ContactBatchCreated = {
+  contacts: ({
+    id: string;
+    externalId: string | null;
+    fullName: string;
+    /** Null without a key that may read contact details (candidates.read_pii). */
+    phone: string | null;
+    /** Null without a key that may read contact details (candidates.read_pii). */
+    email: string | null;
+    countryCode: string | null;
+    language: string | null;
+    timeZone: string | null;
+    fields: Record<string, unknown>;
+    tags: string[];
+    optedOut: boolean;
+    consents: ({
+      purpose: "service" | "promotional";
+      status: "given" | "withdrawn";
+      source: string;
+      at: string;
+    })[];
+    createdAt: string;
+    updatedAt: string;
+    created: boolean;
+  })[];
+};
+
+export type OptOut = {
+  note?: string;
+};
+
+export type OptedOut = {
+  contactId: string;
+  optedOut: true;
+  at: string;
+};
+
+export type ContactList = {
+  id: string;
+  name: string;
+  memberCount: number;
+  createdAt: string;
+};
+
+export type ListCreate = {
+  name: string;
+};
+
+export type ListMembers = {
+  contactIds: string[];
+};
+
+export type ListMembersAdded = {
+  added: number;
+  alreadyIn: number;
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  agentId: string | null;
+  /** Fixed when the campaign starts. */
+  agentVersionId: string | null;
+  status: "draft" | "scheduled" | "running" | "paused" | "finished" | "cancelled";
+  listIds: string[];
+  leaveOutListIds: string[];
+  /** Always add up to the number of people. */
+  counts: {
+    waiting: number;
+    callingNow: number;
+    willRetry: number;
+    done: number;
+    didntConnect: number;
+    skipped: number;
+  };
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type CampaignCreate = {
+  name: string;
+  /** A published assistant. */
+  agentId: string;
+  listIds: string[];
+  leaveOutListIds?: string[];
+  /** Not in the past, up to 60 days ahead. */
+  startAt?: string;
+  /** After the start. A date ends at the end of that day in India. */
+  endDate?: string | string;
+  /** 0 is Sunday. Default every day. */
+  days?: number[];
+  /** Whole hours, inside the workspace hours. Default the workspace hours. */
+  hours?: {
+    start: number;
+    end: number;
+  };
+  maxCallsPerDay?: number;
+  /** Default 2. */
+  maxConcurrent?: number;
+  /** Default: the workspace setting. */
+  extraTries?: number;
+  minutesBudget?: number;
+  /** Up to 20 name and value pairs the assistant is told on every call. */
+  details?: Record<string, string>;
+};
+
+export type CampaignRetry = {
+  reasons: ("no_answer" | "busy" | "voicemail" | "not_reachable" | "dropped" | "other")[];
+};
+
+export type CampaignResult = {
+  contactId: string | null;
+  status: string;
+  outcome: string | null;
+  callId: string | null;
+  attempts: number;
+  lastAttemptAt: string | null;
+};
+
+export type CallToContact = {
+  agentId: string;
+  contactId?: string;
+  /** A phone number, instead of contactId. Needs countryCode and consent. */
+  to?: string;
+  countryCode?: string;
+  /** Used with `to` when the number is new. */
+  fullName?: string;
+  consent?: {
+    purpose: "service" | "promotional";
+    given: true;
+    wording?: string;
+  };
+  /** Up to 20 pairs spoken or used by the assistant on this call. */
+  variables?: Record<string, string>;
+  /** Up to 10 pairs, returned unchanged. */
+  metadata?: Record<string, string>;
+  /** Up to 30 days ahead. */
+  notBefore?: string;
+};
+
+export type WebhookEndpointUpdate = {
+  events?: ("call.completed" | "call.failed" | "ticket.updated" | "call.started" | "call.analyzed" | "campaign.finished" | "minutes.low" | "action.completed" | "action.failed" | "contact.created" | "contact.updated" | "contact.opted_out" | "contact.deleted")[];
+  /** Turn a paused endpoint back on. */
+  resume?: true;
+};
+
+export type WebhookAttempt = {
+  attempt: number;
+  at: string;
+  statusCode: number | null;
+  /** The first part of the reply. */
+  reply: string | null;
+  error: string | null;
 };
 
 /** Every /v1 operation: "<METHOD> <path>" -> query, body and 2xx response. */
@@ -283,9 +742,9 @@ export interface Operations {
     body: JobPatch;
     response: Job;
   };
-  /** List a job's candidates. */
+  /** List a job's candidates, optionally only those matching externalId or phone. */
   'GET /v1/jobs/{jobId}/candidates': {
-    query: { limit?: number; cursor?: string };
+    query: { limit?: number; cursor?: string; externalId?: string; phone?: string };
     body: never;
     response: {
       candidates: Candidate[];
@@ -313,7 +772,7 @@ export interface Operations {
   /** Queue a screening call. */
   'POST /v1/jobs/{jobId}/candidates/{id}/calls': {
     query: never;
-    body: never;
+    body: CallCreate;
     response: Call;
   };
   /** Get a call and its result. */
@@ -328,7 +787,7 @@ export interface Operations {
     body: never;
     response: unknown;
   };
-  /** Calls placed and billable screens for a month. */
+  /** Calls placed, minutes used by the second, and minutes left. */
   'GET /v1/usage': {
     query: { month?: string };
     body: never;
@@ -356,6 +815,20 @@ export interface Operations {
       deleted: boolean;
     };
   };
+  /** Change the events of an endpoint, or turn a paused one back on. Its id and secret stay. */
+  'PATCH /v1/webhook-endpoints/{id}': {
+    query: never;
+    body: WebhookEndpointUpdate;
+    response: WebhookEndpoint;
+  };
+  /** The latest call events, rebuilt in the shape webhooks deliver (sample data for no-code tools). */
+  'GET /v1/events': {
+    query: { type?: "call.completed" | "call.failed"; limit?: number };
+    body: never;
+    response: {
+      events: WebhookEvent[];
+    };
+  };
   /** Delivery log. */
   'GET /v1/webhook-deliveries': {
     query: { status?: "pending" | "delivered" | "failed" };
@@ -370,6 +843,33 @@ export interface Operations {
     body: never;
     response: WebhookDelivery;
   };
+  /** List the company's support tickets, newest first. */
+  'GET /v1/tickets': {
+    query: { limit?: number; cursor?: string };
+    body: never;
+    response: {
+      tickets: Ticket[];
+      nextCursor: string | null;
+    };
+  };
+  /** Raise a ticket. The company's recent integration errors are attached for support automatically. */
+  'POST /v1/tickets': {
+    query: never;
+    body: TicketCreate;
+    response: Ticket;
+  };
+  /** A ticket and its messages. */
+  'GET /v1/tickets/{id}': {
+    query: never;
+    body: never;
+    response: Ticket;
+  };
+  /** Reply on a ticket. */
+  'POST /v1/tickets/{id}/messages': {
+    query: never;
+    body: TicketMessageCreate;
+    response: TicketMessage;
+  };
   /** Mint a link the candidate opens to consent and give their number. */
   'POST /v1/jobs/{jobId}/candidate-links': {
     query: never;
@@ -378,5 +878,198 @@ export interface Operations {
       url: string;
       expiresAt: string;
     };
+  };
+  /** Every try of one delivery: time, status code, the first part of the reply and the error. */
+  'GET /v1/webhook-deliveries/{id}/attempts': {
+    query: never;
+    body: never;
+    response: {
+      attempts: WebhookAttempt[];
+    };
+  };
+  /** The ready-made assistants you can start from. */
+  'GET /v1/starting-points': {
+    query: never;
+    body: never;
+    response: {
+      startingPoints: StartingPoint[];
+    };
+  };
+  /** List assistants. */
+  'GET /v1/agents': {
+    query: { status?: "draft" | "published" | "paused" | "archived"; limit?: number; cursor?: string };
+    body: never;
+    response: {
+      agents: Agent[];
+      nextCursor: string | null;
+    };
+  };
+  /** Make an assistant from a starting point. It begins as a draft; wording, steps and voice are edited in the app. */
+  'POST /v1/agents': {
+    query: never;
+    body: AgentCreate;
+    response: Agent;
+  };
+  /** Get an assistant. */
+  'GET /v1/agents/{id}': {
+    query: never;
+    body: never;
+    response: Agent;
+  };
+  /** Publish the newest draft, or `versionId`. An assistant that fails the checks (no opening line, no way to end) is 422 with the list. */
+  'POST /v1/agents/{id}/publish': {
+    query: never;
+    body: AgentPublish;
+    response: Agent;
+  };
+  /** An assistant's versions, newest first. */
+  'GET /v1/agents/{id}/versions': {
+    query: { limit?: number; cursor?: string };
+    body: never;
+    response: {
+      versions: AgentVersion[];
+      nextCursor: string | null;
+    };
+  };
+  /** List people. */
+  'GET /v1/contacts': {
+    query: { phone?: string; email?: string; externalId?: string; listId?: string; tag?: string; optedOut?: boolean; limit?: number; cursor?: string };
+    body: never;
+    response: {
+      contacts: Contact[];
+      nextCursor: string | null;
+    };
+  };
+  /** Add one person, or {"contacts": [...]} (1-100). A number already in the workspace updates that person and never makes a second: blank values do not erase, consent is only added to and a do-not-call entry is never cleared. */
+  'POST /v1/contacts': {
+    query: never;
+    body: ContactCreate | ContactBatch;
+    response: ContactCreated | ContactBatchCreated;
+  };
+  /** Get a person. */
+  'GET /v1/contacts/{id}': {
+    query: never;
+    body: never;
+    response: Contact;
+  };
+  /** Change a person. Any field except the phone number. */
+  'PATCH /v1/contacts/{id}': {
+    query: never;
+    body: ContactPatch;
+    response: Contact;
+  };
+  /** Remove a person and everything about them. */
+  'DELETE /v1/contacts/{id}': {
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  /** The person asked not to be called: their number goes on the do-not-call list and queued calls to them are cancelled. Repeating it changes nothing. Only a person in the app can take it back. */
+  'POST /v1/contacts/{id}/opt-out': {
+    query: never;
+    body: OptOut;
+    response: OptedOut;
+  };
+  /** List your lists of people. */
+  'GET /v1/lists': {
+    query: { limit?: number; cursor?: string };
+    body: never;
+    response: {
+      lists: ContactList[];
+      nextCursor: string | null;
+    };
+  };
+  /** Make a list. The name is unique in the workspace, ignoring capitals. */
+  'POST /v1/lists': {
+    query: never;
+    body: ListCreate;
+    response: ContactList;
+  };
+  /** Put up to 500 people on a list. */
+  'POST /v1/lists/{id}/members': {
+    query: never;
+    body: ListMembers;
+    response: ListMembersAdded;
+  };
+  /** Take a person off a list. */
+  'DELETE /v1/lists/{id}/members/{contactId}': {
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  /** List campaigns. */
+  'GET /v1/campaigns': {
+    query: { status?: "draft" | "scheduled" | "running" | "paused" | "finished" | "cancelled"; limit?: number; cursor?: string };
+    body: never;
+    response: {
+      campaigns: Campaign[];
+      nextCursor: string | null;
+    };
+  };
+  /** Make a campaign from lists. It is a draft until you start it. Editing, preview, duplicate and delete are in the app. */
+  'POST /v1/campaigns': {
+    query: never;
+    body: CampaignCreate;
+    response: Campaign;
+  };
+  /** Get a campaign. */
+  'GET /v1/campaigns/{id}': {
+    query: never;
+    body: never;
+    response: Campaign;
+  };
+  /** Start now, or schedule the start when the campaign has a `startAt`. Every person passes the same call checks as a single call. */
+  'POST /v1/campaigns/{id}/start': {
+    query: never;
+    body: never;
+    response: Campaign;
+  };
+  /** Pause. Pausing a paused campaign changes nothing and is not an error. */
+  'POST /v1/campaigns/{id}/pause': {
+    query: never;
+    body: never;
+    response: Campaign;
+  };
+  /** Continue a paused campaign; the checks run again. */
+  'POST /v1/campaigns/{id}/resume': {
+    query: never;
+    body: never;
+    response: Campaign;
+  };
+  /** Cancel. This is final. */
+  'POST /v1/campaigns/{id}/cancel': {
+    query: never;
+    body: never;
+    response: Campaign;
+  };
+  /** Try people again: each chosen person gets one more try. Opted-out people and invalid numbers are never tried again. */
+  'POST /v1/campaigns/{id}/retry': {
+    query: never;
+    body: CampaignRetry;
+    response: Campaign;
+  };
+  /** How each person in a campaign ended up. */
+  'GET /v1/campaigns/{id}/results': {
+    query: { outcome?: string; limit?: number; cursor?: string };
+    body: never;
+    response: {
+      results: CampaignResult[];
+      nextCursor: string | null;
+    };
+  };
+  /** List calls, newest first: calls to people and screening calls together. */
+  'GET /v1/calls': {
+    query: { from?: string; to?: string; status?: "queued" | "scheduled" | "placing" | "placed" | "completed" | "skipped" | "failed" | "cancelled"; agentId?: string; contactId?: string; campaignId?: string; direction?: "outbound" | "inbound"; limit?: number; cursor?: string };
+    body: never;
+    response: {
+      calls: Call[];
+      nextCursor: string | null;
+    };
+  };
+  /** An assistant calls one person: send `contactId`, or `to` with `countryCode` and `consent`. The call is checked by the same gate as every call (consent, opt-out, country, hours, minutes, limits). */
+  'POST /v1/calls': {
+    query: never;
+    body: CallToContact;
+    response: Call;
   };
 }

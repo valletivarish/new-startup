@@ -34,6 +34,9 @@ export const users = pgTable(
     email: citext('email').notNull().unique(),
     emailVerified: boolean('email_verified').notNull().default(false),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    /** When this person said yes to the Terms and Privacy Policy, and which version of the text (0058). */
+    termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+    termsVersion: text('terms_version'),
     image: text('image'),
     /** active | suspended — platform-level, distinct from membership status. */
     status: text('status').notNull().default('active'),

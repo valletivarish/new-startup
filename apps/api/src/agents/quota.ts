@@ -18,7 +18,7 @@ export async function assertCanCreateAgent(
   const n = await countAgents();
   if (n >= limit) {
     throw ApiError.conflict(
-      'Agent limit reached for your plan. Upgrade to create more agents.',
+      `Your plan allows ${limit} ${limit === 1 ? 'assistant' : 'assistants'}. Archive one or ask us for more.`,
     );
   }
 }

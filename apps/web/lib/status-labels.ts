@@ -3,14 +3,11 @@
  * never colour alone. Legacy label maps below are derived from it.
  */
 
-/** Shown on an Active job that has no calling number yet. A banner, not a state. */
-export const TEST_ONLY_BANNER = 'Until your calling number is set up, calls can only be tried in your browser';
-
 /** Buttons that change a job's status; the stored values stay open/draft/closed. */
 export const JOB_ACTION_LABEL = {
-  open: 'Make active',
-  reopen: 'Make active again',
-  draft: 'Move to draft',
+  open: 'Open for applications',
+  reopen: 'Open again',
+  draft: 'Back to not open yet',
   close: 'Close job',
 } as const;
 
@@ -70,8 +67,8 @@ const callEnded = s('Call ended', 'decided', 'PhoneOff');
 const candidate = {
   new: s('No decision yet', 'queued', 'Clock'),
   screening: s('On hold', 'decided', 'CirclePause'),
-  reviewed: s('Moved forward', 'decided', 'CircleCheck'),
-  declined: s('Not moving forward', 'decided', 'CircleX'),
+  reviewed: s('Shortlisted', 'decided', 'CircleCheck'),
+  declined: s('Not selected', 'decided', 'CircleX'),
 };
 
 // Raw values from the API (assignment callStatus, voice session status, failureReason)
@@ -92,6 +89,7 @@ const call = {
   no_answer: s("Didn’t connect · Rang out", 'failed', 'PhoneMissed'),
   busy: s("Didn’t connect", 'failed', 'PhoneMissed'),
   voicemail: s("Didn’t connect · Voicemail", 'failed', 'Voicemail'),
+  callback_requested: s('Asked to be called later', 'queued', 'Clock'),
   line_not_connected: s("Didn’t connect · Number not reachable", 'failed', 'Unplug'),
   invalid_number: s("Didn’t connect · Number not reachable", 'failed', 'TriangleAlert'),
   carrier_blocked: callFailed,
@@ -120,15 +118,15 @@ export const STATE_MAP: Record<StateDomain, Record<string, StateMeta>> = {
   call,
   voice,
   job: {
-    draft: s('Draft', 'decided', 'PenLine'),
-    open: s('Active', 'live', 'CirclePlay'),
-    // Active, but no calling number yet: only browser test calls run. The banner says so; the word stays Active.
-    open_test_only: s('Active', 'live', 'CirclePlay'),
+    draft: s('Not open yet', 'decided', 'PenLine'),
+    open: s('Open', 'live', 'CirclePlay'),
+    // Active, but no calling number yet: only browser test calls run. The banner says so; the word stays Open.
+    open_test_only: s('Open', 'live', 'CirclePlay'),
     closed: s('Closed', 'decided', 'Archive'),
     archived: s('Archived', 'decided', 'Archive'),
   },
   agent: {
-    draft: s('Draft', 'decided', 'PenLine'),
+    draft: s('Not live yet', 'decided', 'PenLine'),
     published: s('Live', 'live', 'CirclePlay'),
     paused: s('Paused', 'review', 'CirclePause'),
     archived: s('Archived', 'decided', 'Archive'),
@@ -167,6 +165,8 @@ export interface CallStateInput {
   /** Whether the call's results (answers, summary) are in. Leave out when unknown. */
   hasResults?: boolean | null;
   failureReason?: string | null;
+  /** Whether a call is still planned for them. Only "no" changes the word for "asked to be called later". */
+  followUpPlanned?: boolean;
 }
 
 /**
@@ -175,10 +175,13 @@ export interface CallStateInput {
  * up the call" until its results are in, then "Ready for review" (the backend's readyForReview
  * rule). Once the stage is decided, or when it is unknown, a finished call is "Call ended".
  */
-export function callStateKey({ callStatus, stage, hasResults, failureReason }: CallStateInput) {
+export function callStateKey({ callStatus, stage, hasResults, failureReason, followUpPlanned }: CallStateInput) {
   if (callStatus === 'failed') {
+    // Cancelled or out of callbacks: nothing is waiting, so don't read as if a call is coming.
+    if (failureReason === 'callback_requested' && followUpPlanned === false) return 'completed';
     const reason = failureReason && Object.hasOwn(call, failureReason) ? STATE_MAP.call[failureReason] : undefined;
-    return failureReason && reason?.family === 'failed' ? failureReason : 'failed';
+    // A person who asked to be called later is waiting for a call, not a failure: its own neutral word.
+    return failureReason && (reason?.family === 'failed' || failureReason === 'callback_requested') ? failureReason : 'failed';
   }
   if (callStatus === 'completed' || callStatus === 'ended') {
     if (stage === 'new' || stage === 'screening') {

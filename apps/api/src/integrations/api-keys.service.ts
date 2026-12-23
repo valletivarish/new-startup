@@ -1,5 +1,5 @@
 /**
- * Company API keys. The raw key (`hrv_live_` / `hrv_test_` + 32 base62
+ * Company API keys. The raw key (`nx_live_` / `nx_test_`, older keys `hrv_` + 32 base62
  * characters) is returned once at creation; only its SHA-256 hex digest and
  * the first 12 characters (for display) are stored.
  */
@@ -90,7 +90,7 @@ export function createApiKeysService(
     hashKey,
 
     async create(actor, { name, mode, scopes }) {
-      const key = `hrv_${mode}_${randomBase62(32)}`;
+      const key = `nx_${mode}_${randomBase62(32)}`;
       const prefix = key.slice(0, 12);
       const scopeList = sql.join(
         scopes.map((s) => sql`${s}`),

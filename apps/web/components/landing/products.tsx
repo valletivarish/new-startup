@@ -1,12 +1,7 @@
 import Link from 'next/link';
 import { SIGNUP_HREF } from '../site/kit';
+import { PRODUCTS } from '../../lib/products';
 
-const PRODUCTS = [
-  { name: 'HRVoice', does: 'Screening calls to job applicants', ready: true },
-  { name: 'CustomerVoice', does: 'Customer support calls', ready: false },
-  { name: 'SalesVoice', does: 'Sales and lead qualification calls', ready: false },
-  { name: 'ReceptionVoice', does: 'Front desk and reception calls', ready: false },
-] as const;
 
 /** Every product, in one list: HRVoice is the one you can use today; the rest are named and marked as not ready. */
 export function Products() {
@@ -17,8 +12,8 @@ export function Products() {
           HRVoice is ready. Three more are on the way
         </h2>
         <p className="lede" style={{ maxWidth: '46rem' }}>
-          Only HRVoice is open for sign-up today. The others will take the first call for support, sales and
-          reception.
+          Start with HRVoice today. The other three will take support, sales and front desk calls off your team’s
+          hands.
         </p>
         <ul className="prods">
           {PRODUCTS.map((p) => (

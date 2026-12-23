@@ -20,10 +20,10 @@ import { UserInitials } from '@/components/shared/user-initials';
 import { MENU, OrgAvatar, PLACEHOLDER, RAIL } from './parts';
 import { adminLinks, gate } from './nav';
 
-/** Invalidate after renaming or joining a workspace. */
+/** Invalidate after renaming or joining a company. */
 export const organizationsQueryKey = ['organizations'] as const;
 
-const orgName = (org: OrganizationSummary) => org.name.trim() || 'Untitled workspace';
+const orgName = (org: OrganizationSummary) => org.name.trim() || 'Untitled company';
 
 function useWorkspaces(profile: Me | null) {
   const query = useQuery({
@@ -44,7 +44,7 @@ function useWorkspaces(profile: Me | null) {
       .then(() => window.location.assign('/jobs'))
       .catch((error: unknown) => {
         setSwitching(false);
-        toast.error(formatApiError(error, 'We couldn’t switch workspaces. Try again.'));
+        toast.error(formatApiError(error, 'We couldn’t switch company. Try again.'));
       });
   }
 
@@ -111,7 +111,7 @@ export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: 
   }
 
   if (ws.query.isError) {
-    const failed = 'Workspace didn’t load';
+    const failed = 'Company didn’t load';
     return railTip(
       rail,
       `${failed}. Try again`,
@@ -128,7 +128,7 @@ export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: 
     );
   }
 
-  const name = ws.active ? orgName(ws.active) : ws.canSwitch ? 'Choose a workspace' : 'No workspace yet';
+  const name = ws.active ? orgName(ws.active) : ws.canSwitch ? 'Choose a company' : 'No company yet';
   const content = (
     <>
       <OrgAvatar name={ws.active ? name : ''} />
@@ -164,7 +164,7 @@ export function WorkspaceSwitcher({ profile, rail, failed = false }: { profile: 
           collisionPadding={12}
           className={MENU.panel}
         >
-          <Menu.Label className={cn(MENU.label, 'text-caption text-text-3')}>Workspaces</Menu.Label>
+          <Menu.Label className={cn(MENU.label, 'text-caption text-text-3')}>Companies</Menu.Label>
           <WorkspaceChoices ws={ws} />
         </Menu.Content>
       </Menu.Portal>
@@ -234,7 +234,7 @@ function AccountFailed({ variant, rail, retry }: { variant: 'row' | 'avatar'; ra
 }
 
 /**
- * The person's menu: Your account, Switch workspace (when there is another), platform pages for
+ * The person's menu: Your account, Switch company (when there is another), platform pages for
  * the platform owner, Sign out.
  * `row` sits at the foot of the sidebar; `avatar` in the canvas header and the phone top bar.
  */
@@ -325,7 +325,7 @@ export function UserMenu({
           {ws.canSwitch ? (
             <>
               <Menu.Separator className={MENU.separator} />
-              <Menu.Label className={cn(MENU.label, 'text-caption text-text-3')}>Switch workspace</Menu.Label>
+              <Menu.Label className={cn(MENU.label, 'text-caption text-text-3')}>Switch company</Menu.Label>
               <WorkspaceChoices ws={ws} />
             </>
           ) : null}

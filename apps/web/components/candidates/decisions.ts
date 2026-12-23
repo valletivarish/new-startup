@@ -21,7 +21,7 @@ export function decisionLabel(
   return stages.find((s) => s.value === (stage || 'new'))?.label ?? 'Unknown';
 }
 
-/** The toast after a decision: "Moved Priya Deshmukh forward", "Put 3 candidates on hold". */
+/** The toast after a decision: "Shortlisted Priya Deshmukh", "Put 3 candidates on hold". */
 export const decisionDone = (stage: CandidateStage, who: string): string => stageWords(stage).done(who);
 
 export type StageTotals = { all: number; new: number; screening: number; reviewed: number; declined?: number };
@@ -42,6 +42,7 @@ export function moveTotals(totals: StageTotals, moves: readonly { from: Candidat
  */
 export function noConnectReason(callStatus: string | null | undefined, failureReason: string | null | undefined): string | null {
   if (callStatus !== 'failed') return null;
+  if (failureReason === 'callback_requested') return getStateMeta('call', failureReason).label;
   const reason = getStateMeta('call', failureReason);
   return (reason.family === 'failed' ? reason : getStateMeta('call', 'failed')).label;
 }

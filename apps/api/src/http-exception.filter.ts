@@ -18,6 +18,16 @@ import type { Logger } from 'pino';
 
 import { ApiError } from './errors.js';
 
+/**
+ * Postgres refuses a NUL byte in text, and a NUL or half a surrogate pair in jsonb. It only ever comes from
+ * what the caller sent, so it is their 422 on every route, not our 500.
+ */
+function unstorableText(exception: unknown): boolean {
+  const own = exception as { code?: unknown; cause?: unknown; detail?: unknown } | null;
+  const e = (own?.cause ?? own) as { code?: unknown; detail?: unknown } | null;
+  return e?.code === '22021' || e?.code === '22P05' || (e?.code === '22P02' && typeof e.detail === 'string' && /surrogate|\\u0000/i.test(e.detail));
+}
+
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   constructor(private readonly logger: Logger) {}
@@ -81,6 +91,15 @@ export class ApiExceptionFilter implements ExceptionFilter {
       void reply
         .status(fastifyStatus)
         .send({ code, message, request_id: requestId });
+      return;
+    }
+
+    if (unstorableText(exception)) {
+      void reply.status(422).send({
+        code: 'validation_failed',
+        message: 'Some of the text has a character we cannot store. Remove it and try again.',
+        request_id: requestId,
+      });
       return;
     }
 

@@ -1,0 +1,39 @@
+[
+  {
+    "name": "fullName",
+    "type": "text",
+    "label": "Full name",
+    "required": true
+  },
+  {
+    "name": "phone",
+    "type": "text",
+    "label": "Phone",
+    "required": true,
+    "help": "With or without the country code, for example +91 98100 00701."
+  },
+  {
+    "name": "countryCode",
+    "type": "text",
+    "label": "Country code",
+    "default": "+91"
+  },
+  {
+    "name": "email",
+    "type": "email",
+    "label": "Email"
+  },
+  {
+    "name": "externalId",
+    "type": "text",
+    "label": "Your contact ID"
+  },
+  {
+    "name": "consent",
+    "type": "boolean",
+    "label": "The person agreed to be called",
+    "required": true,
+    "default": false,
+    "help": "Required. Set to Yes only when the person has agreed to calls from your company. Without it they cannot be called."
+  }
+]

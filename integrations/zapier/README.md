@@ -1,13 +1,13 @@
 # HRVoice for Zapier
 
-A Zapier Platform CLI app (`zapier-platform-core` 19.1.0, CommonJS) over the public `/v1` API. It has no logic of its own: consent, calling hours (9:00–20:00 India time), limits and the no-score rule are all enforced by the API.
+A Zapier Platform CLI app (`zapier-platform-core` 19.1.0, CommonJS) over the public `/v1` API. It has no logic of its own: consent, the company’s calling hours, limits and the no-score rule are all enforced by the API.
 
 | Kind | Key | What it does |
 |---|---|---|
 | Trigger (REST hook) | `call_completed` | A screening call ended and the candidate answered: answers, summary, transcript |
 | Trigger (REST hook) | `call_failed` | No answer, busy, voicemail, too short, or skipped |
 | Action | `add_candidate` | Adds a candidate to a job. **Consent is a required yes/no field**; without it the app refuses before sending anything |
-| Action | `start_call` | Queues a screening call (held until 9:00 IST when outside calling hours) |
+| Action | `start_call` | Queues a screening call (held until calling hours open when outside them) |
 | Action | `raise_ticket` | Opens a support ticket |
 | Action | `create_job` | Creates a job with must-ask questions and a language |
 | Search | `find_candidate` | Finds a candidate on a job by your ID (`externalId`) or phone (last 10 digits) |
@@ -45,6 +45,6 @@ CLIENTS_API_PORT=3011 pnpm test:clients    # check 12 drives this app against a 
    zapier push
    ```
 5. In developer.zapier.com → your app: add the logo (square PNG, 256×256 or larger), the description, homepage `https://nexstopp.com`, and the support link. Zapier also asks for a privacy-policy URL; there is no such page on nexstopp.com yet.
-6. Try it in the Zap editor with a `hrv_test_` key: connect, run "Test trigger" (it shows recent call events once a test call has ended), and test each action.
+6. Try it in the Zap editor with a `nx_test_` key: connect, run "Test trigger" (it shows recent call events once a test call has ended), and test each action.
 7. Invite the first clients: `zapier users:add their@email 1.0.0`, or share the invite link from the Sharing page.
 8. Going public: the Publishing tab in developer.zapier.com lists Zapier's current requirements (live users, review, help docs). Submit from there; Zapier reviews it.

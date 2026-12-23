@@ -5,18 +5,18 @@ export function noWorkspaceCopy(lost: LostAccess | null | undefined): { title: s
   if (lost?.reason === 'removed') {
     return {
       title: `You no longer have access to ${lost.organizationName}`,
-      lead: 'A workspace admin removed you from it. You can join another workspace you’ve been invited to, or create your own.',
+      lead: 'An admin of your company removed you from it. You can join another company you’ve been invited to, or create your own.',
     };
   }
   if (lost?.reason === 'suspended') {
     return {
       title: `You can’t open ${lost.organizationName} right now`,
-      lead: 'A workspace admin has paused your access. Ask them to let you back in, or join another workspace or create your own in the meantime.',
+      lead: 'An admin of your company has paused your access. Ask them to let you back in, or join another company or create your own in the meantime.',
     };
   }
   return {
-    title: 'You’re not in a workspace yet',
-    lead: 'A workspace is where your team’s jobs, candidates and calls live. Join one you’ve been invited to, or create your own.',
+    title: 'You’re not in a company yet',
+    lead: 'A company is where your team’s jobs, candidates and calls live. Join one you’ve been invited to, or create your own.',
   };
 }
 

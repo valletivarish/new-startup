@@ -56,6 +56,8 @@ export const organizationMemberships = pgTable(
       .references(() => roles.id, { onDelete: 'restrict' }),
     /** active | suspended */
     status: text('status').notNull().default('active'),
+    /** Product ids this member sees; owners and admins see every product whatever this says. */
+    products: text('products').array().notNull().default(sql`ARRAY['hrvoice']`),
     invitedByUserId: uuid('invited_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -105,6 +107,8 @@ export const organizationInvitations = pgTable(
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     /** pending | accepted | revoked | expired */
     status: text('status').notNull().default('pending'),
+    /** Product ids the invited person will see. */
+    products: text('products').array().notNull().default(sql`ARRAY['hrvoice']`),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

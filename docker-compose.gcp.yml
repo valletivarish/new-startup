@@ -2,10 +2,14 @@
 # /backend/* and /api/auth/* here). Use with the base file:
 #
 #   docker compose -f docker-compose.yml -f docker-compose.gcp.yml \
-#     --profile app up -d --build postgres migrate api worker voice mailpit caddy
+#     --profile app up -d --build postgres migrate api worker voice caddy
 #
-# Requires in .env: POSTGRES_*_PASSWORD, BETTER_AUTH_SECRET, API_HOST,
-# API_URL, WEB_URL, plus the voice / Gemini vars you want live.
+# Requires in .env (compose refuses to start without them): POSTGRES_*_PASSWORD,
+# BETTER_AUTH_SECRET, API_HOST, API_URL, WEB_URL, SMTP_URL, EMAIL_FROM, VOICE_INTERNAL_TOKEN, SECRETS_KEY, ORIGIN_SECRET.
+# The rest is optional here; .env.example lists every key. `node scripts/check-env.mjs`
+# fails if a key the code reads is not in .env.example or not passed below.
+# Mail: SMTP_URL is a real provider. Mailpit (catches mail, delivers nothing) is for staging only:
+# add `--profile mailpit` and SMTP_URL=smtp://mailpit:1025.
 
 services:
   postgres:
@@ -32,20 +36,41 @@ services:
       API_URL: ${API_URL:?}
       WEB_URL: ${WEB_URL:?}
       COOKIE_SECURE: "true"
-      # ponytail: Mailpit catches all mail (nothing is delivered); swap SMTP_URL for a real provider to send.
       NOTIFICATION_TRANSPORT: smtp
-      SMTP_URL: smtp://mailpit:1025
-      EMAIL_FROM: ${EMAIL_FROM:-no-reply@nexstopp.com}
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL to your email provider (smtp://mailpit:1025 only for staging)}
+      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@nexstopp.com}
+      INBOUND_EMAIL_SECRET: ${INBOUND_EMAIL_SECRET:-}
+      CREDITS_ENFORCED: ${CREDITS_ENFORCED:-true}
+      CREDITS_BIG_PACK_ENABLED: ${CREDITS_BIG_PACK_ENABLED:-false}
+      # Rupees a day the website's live demo may cost; 0 keeps it closed.
+      DEMO_DAILY_CAP_INR: ${DEMO_DAILY_CAP_INR:-0}
+      INVOICE_SELLER_NAME: ${INVOICE_SELLER_NAME:-Nexstopp}
+      INVOICE_SELLER_GSTIN: ${INVOICE_SELLER_GSTIN:-}
+      INVOICE_SELLER_STATE: ${INVOICE_SELLER_STATE:-Telangana}
+      INVOICE_SERIES: ${INVOICE_SERIES:-HRV}
+      INVOICE_SAC: ${INVOICE_SAC:-998599}
+      # Opens the passwords customers save for their own systems. Lose it and they must save them again: keep a copy outside the server.
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY (openssl rand -base64 32) and keep a copy outside the server}
+      SECRETS_KEY_OLD: ${SECRETS_KEY_OLD:-}
+      TOOLS_OAUTH_CLIENT_ID: ${TOOLS_OAUTH_CLIENT_ID:-}
+      TOOLS_OAUTH_CLIENT_SECRET: ${TOOLS_OAUTH_CLIENT_SECRET:-}
+      ZOHO_CLIENT_ID: ${ZOHO_CLIENT_ID:-}
+      ZOHO_CLIENT_SECRET: ${ZOHO_CLIENT_SECRET:-}
+      ZOHO_ACCOUNTS_URL: ${ZOHO_ACCOUNTS_URL:-https://accounts.zoho.com}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
       # Own voice loop (apps/voice). Off unless VOICE_OWN_LOOP_ENABLED=true.
       # /v1 test keys (hrv_test_) place calls only on the own loop: they need
       # VOICE_OWN_LOOP_ENABLED=true and VOICE_INTERNAL_TOKEN set, else test calls fail.
       VOICE_OWN_LOOP_ENABLED: ${VOICE_OWN_LOOP_ENABLED:-false}
-      VOICE_INTERNAL_TOKEN: ${VOICE_INTERNAL_TOKEN:-}
+      VOICE_INTERNAL_TOKEN: ${VOICE_INTERNAL_TOKEN:?set VOICE_INTERNAL_TOKEN (openssl rand -hex 32), same value for api and voice}
       VOICE_SERVICE_URL: http://voice:8765
+      # Where browsers reach the voice service (talk to a job in the browser). Must be public https, not
+      # http://voice:8765; the API refuses to start in production with the own loop on and this empty.
+      VOICE_PUBLIC_URL: ${VOICE_PUBLIC_URL:-}
       OWN_LOOP_SARVAM_VOICE: ${OWN_LOOP_SARVAM_VOICE:-}
       OWN_LOOP_ELEVENLABS_VOICE_ID: ${OWN_LOOP_ELEVENLABS_VOICE_ID:-}
       # Own-loop call recordings (docs/call-recordings.md). With no bucket they land on the api container's
@@ -60,6 +85,12 @@ services:
       EXOTEL_OWN_LOOP_APP_ID: ${EXOTEL_OWN_LOOP_APP_ID:-}
       PLIVO_AUTH_ID: ${PLIVO_AUTH_ID:-}
       PLIVO_AUTH_TOKEN: ${PLIVO_AUTH_TOKEN:-}
+      PLIVO_VERIFY_SIGNATURE: ${PLIVO_VERIFY_SIGNATURE:-log}
+      HANDOVER_ENABLED: ${HANDOVER_ENABLED:-false}
+      CALL_COUNTRY_CODES: ${CALL_COUNTRY_CODES:-91}
+      CONSENT_SERVICE_DAYS: ${CONSENT_SERVICE_DAYS:-7}
+      # Below VOICE_MAX_CALLS, so calls we place always leave room for incoming and practice calls.
+      PLATFORM_MAX_CONCURRENT_CALLS: ${PLATFORM_MAX_CONCURRENT_CALLS:-20}
       PLIVO_PHONE_NUMBERS: ${PLIVO_PHONE_NUMBERS:-}
       TELEPHONY_PROVIDERS: ${TELEPHONY_PROVIDERS:-plivo,exotel}
 
@@ -67,21 +98,47 @@ services:
     profiles: ["app"]
     build: ./apps/voice
     restart: unless-stopped
+    # The longest call a company can set is 30 min (1800 s), plus the 20 s hard stop and a few minutes to save the
+    # result and recording. Stopping the container still ends a live call at once (docs/deploy.md, section 7):
+    # this only lets every ended call finish saving, and lets a quiet container stop on its own.
+    stop_grace_period: 40m
+    healthcheck:
+      # The image has no curl; python is there. Restarts of a hung process need autoheal or a person,
+      # but `docker ps` and the uptime check show "unhealthy" instead of a silent dead service.
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
     depends_on:
       api:
         condition: service_healthy
     environment:
       NEST_INTERNAL_URL: http://api:3001
-      VOICE_INTERNAL_TOKEN: ${VOICE_INTERNAL_TOKEN:-}
+      VOICE_INTERNAL_TOKEN: ${VOICE_INTERNAL_TOKEN:?set VOICE_INTERNAL_TOKEN (openssl rand -hex 32), same value for api and voice}
       PLIVO_AUTH_ID: ${PLIVO_AUTH_ID:-}
       PLIVO_AUTH_TOKEN: ${PLIVO_AUTH_TOKEN:-}
       DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      DEEPGRAM_HOST: ${DEEPGRAM_HOST:-api.in.deepgram.com}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_DEFAULT_VOICE_ID: ${ELEVENLABS_DEFAULT_VOICE_ID:-}
+      ELEVENLABS_DEFAULT_VOICE_ID_MAN: ${ELEVENLABS_DEFAULT_VOICE_ID_MAN:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      # The voice service has its own model and endpoint: a live call needs the fastest answer
+      # (the Mumbai endpoint is about twice as fast as global; see .env.example), the API does not.
+      GEMINI_BASE_URL: ${VOICE_GEMINI_BASE_URL:-${GEMINI_BASE_URL:-}}
+      GEMINI_MODEL: ${VOICE_GEMINI_MODEL:-gemini-3.5-flash}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+      # Google speech (Chirp STT, Chirp 3 HD / Gemini TTS) uses the VM service account through the
+      # metadata server; no key file. Check: docs/deploy.md "Voice service and Google".
+      GOOGLE_STT_LOCATION: ${GOOGLE_STT_LOCATION:-asia-southeast1}
+      VOICE_MAX_CALLS: ${VOICE_MAX_CALLS:-25}
+      VOICE_HANDSHAKE_SECS: ${VOICE_HANDSHAKE_SECS:-10}
+      VOICE_SPOOL_DIR: /spool
+    volumes:
+      # Undelivered call results survive a container restart.
+      - voice_spool:/spool
 
   worker:
     build:
@@ -93,11 +150,15 @@ services:
       WEB_URL: ${WEB_URL:?}
       COOKIE_SECURE: "true"
       NOTIFICATION_TRANSPORT: smtp
-      SMTP_URL: smtp://mailpit:1025
-      EMAIL_FROM: ${EMAIL_FROM:-no-reply@nexstopp.com}
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL to your email provider (smtp://mailpit:1025 only for staging)}
+      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM}
+      # The worker sends the stale-billing-sweep alert, so it needs the admin list too.
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
 
-  # Read caught mail: gcloud compute ssh hrvoice-vm -- -L 8025:localhost:8025
+  # Staging only (--profile mailpit): catches all mail, delivers nothing.
+  # Read it: gcloud compute ssh hrvoice-vm -- -L 8025:localhost:8025
   mailpit:
+    profiles: ["mailpit"]
     image: axllent/mailpit:v1.21
     restart: unless-stopped
     ports:
@@ -110,7 +171,11 @@ services:
         condition: service_healthy
     environment: !override
       API_HOST: ${API_HOST:?}
+      ORIGIN_SECRET: ${ORIGIN_SECRET:?make one with openssl rand -hex 32 and set the same value in the website's settings}
     volumes: !override
       - ./docker/Caddyfile.gcp:/etc/caddy/Caddyfile:ro
       - platform-caddy-data:/data
       - platform-caddy-config:/config
+
+volumes:
+  voice_spool:

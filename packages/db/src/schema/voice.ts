@@ -16,8 +16,10 @@
  * prior phases). Neither is exempt.
  */
 
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  smallint,
   index,
   integer,
   jsonb,
@@ -122,6 +124,20 @@ export const voiceSessions = pgTable(
     provisionSnapshot: jsonb('provision_snapshot'),
     /** Call duration in whole seconds. NULL until the call ends. */
     durationSeconds: integer('duration_seconds'),
+    /** Browser practice: the seconds of this call that were inside the free minutes, set when it is billed (0062). */
+    freeSeconds: integer('free_seconds'),
+    /** Why the call did not connect (migrations 0031, 0053); null when it did. Checked in SQL. */
+    failureReason: text('failure_reason'),
+    /** failure_reason callback_requested: the time the person asked to be called back (0053). */
+    callbackAt: timestamp('callback_at', { withTimezone: true }),
+    /** The person called or calling, whatever the subject (0054; FK contacts, set null). */
+    contactId: uuid('contact_id'),
+    /** The campaign that placed it (0063; FK in SQL, set null). */
+    campaignId: uuid('campaign_id'),
+    /** The one outcome of the call, a code from the agent version's list or a system code (0054). */
+    outcome: text('outcome'),
+    /** Fields saved from the call, by field key (0054). Recruitment answers stay in structured_answers. */
+    results: jsonb('results'),
     /**
      * Provider-reported cost in their credit unit. Deliberately nullable —
      * cost is an observation, not a guarantee, and may arrive via webhook
@@ -137,6 +153,9 @@ export const voiceSessions = pgTable(
     uniqueIndex('vs_session_unique').on(t.sessionId),
     index('vs_org_status_idx').on(t.organizationId, t.status),
     index('vs_org_started_idx').on(t.organizationId, t.startedAt),
+    index('voice_sessions_campaign_idx')
+      .on(t.campaignId, sql`${t.startedAt} desc`)
+      .where(sql`${t.campaignId} is not null`),
     index('vs_org_job_candidate_idx').on(
       t.organizationId,
       t.jobId,
@@ -144,3 +163,43 @@ export const voiceSessions = pgTable(
     ),
   ],
 );
+
+/**
+ * A number HRVoice assigned to one company for incoming calls (migration 0048). The company
+ * forwards its own phone here, so every call on it belongs to that company. Digits only,
+ * country code first. Plain tenant RLS, plus a lookup-by-number policy for the answer webhook.
+ */
+export const inboundNumbers = pgTable(
+  'inbound_numbers',
+  {
+    number: text('number').primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('inbound_numbers_org_idx').on(t.organizationId)],
+);
+
+/**
+ * The receptionist: HRVoice answering a business's non-candidate calls (migration 0050).
+ * One row per company; the connected account's token is sealed. Plain tenant RLS.
+ */
+export const receptionists = pgTable('receptionists', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  notes: text('notes').notNull().default(''),
+  openHour: smallint('open_hour').notNull().default(10),
+  closeHour: smallint('close_hour').notNull().default(19),
+  workDays: smallint('work_days').array().notNull(),
+  slotMinutes: smallint('slot_minutes').notNull().default(15),
+  notifyEmail: text('notify_email'),
+  accountProvider: text('account_provider'),
+  accountEmail: text('account_email'),
+  accountToken: text('account_token'),
+  calendarId: text('calendar_id').notNull().default('primary'),
+  sheetId: text('sheet_id'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

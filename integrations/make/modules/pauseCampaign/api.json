@@ -1,0 +1,7 @@
+{
+  "url": "/v1/campaigns/{{parameters.campaignId}}/pause",
+  "method": "POST",
+  "response": {
+    "output": "{{body}}"
+  }
+}

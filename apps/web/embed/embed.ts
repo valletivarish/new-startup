@@ -1,7 +1,7 @@
 /**
  * nexstopp.com/embed.js: the careers-page snippet.
  *
- *   <script src="https://nexstopp.com/embed.js" data-key="hrv_pub_…" async></script>
+ *   <script src="https://nexstopp.com/embed.js" data-key="nx_pub_…" async></script>
  *   <div data-hrvoice-apply></div>          (optional: where the form goes)
  *
  * Every [data-hrvoice-apply] element gets a form; a mount may carry its own data-key (one form

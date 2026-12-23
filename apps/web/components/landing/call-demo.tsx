@@ -15,19 +15,19 @@ const REST = 6;
 /** The three requirements the hiring team wrote, each met at the second the answer came. */
 const REQUIREMENTS = [
   {
-    at: 12.38,
+    at: 13.33,
     need: '3+ years as a software engineer',
     met: 'About four years',
   },
   {
-    at: 19.34,
+    at: 34.79,
     need: 'Notice period of 30 days or less',
     met: 'Thirty days, can be shortened',
   },
   {
-    at: 38.62,
+    at: 45.09,
     need: 'Three office days a week in Pune',
-    met: 'Works for her, lives in Pune',
+    met: 'Fine with that, lives in Pune',
   },
 ] as const;
 
@@ -106,6 +106,7 @@ export function CallDemo() {
       const button = target?.closest<HTMLElement>('[data-hero-play], [data-seek], a[href^="#sample-call"]');
       if (!button || (button.tagName === 'A' && !isSampleCallHref(button.getAttribute('href')))) return;
       event.preventDefault();
+      if (document.documentElement.dataset.demoCall) return; // a live demo call is running: the recording would play into it
       // the hero's button plays in place, and pauses on a second press
       if (button.closest('.hero') && button.hasAttribute('data-hero-play')) {
         if (audio.current && !audio.current.paused) audio.current.pause();
@@ -193,6 +194,7 @@ export function CallDemo() {
     play(now + step);
   };
   const percent = percentAt(now);
+  const met = REQUIREMENTS.filter((r) => now >= r.at + 1.5).length;
 
   return (
     <div
@@ -203,7 +205,13 @@ export function CallDemo() {
       onFocus={() => (held.current = true)}
       onBlur={() => (held.current = false)}
     >
-      <div>
+      <div className="head">
+        <span className="av" aria-hidden>
+          {SAMPLE_CALL.candidate
+            .split(' ')
+            .map((w) => w[0])
+            .join('')}
+        </span>
         <div className="who">
           <b>{SAMPLE_CALL.candidate}</b>
           <span>
@@ -225,92 +233,107 @@ export function CallDemo() {
                 <i />
                 <i />
               </span>
-              On the call, {clock(now)}
+              On the call
             </span>
           ) : (
             <span className="chip wait">Calling…</span>
           )}
         </div>
-        <div className="player">
-          <button
-            type="button"
-            className="pb"
-            aria-label={playing ? 'Pause the sample call' : 'Play the sample call'}
-            onClick={() => (playing ? audio.current?.pause() : play(silent.current ? 0 : undefined))}
-          >
-            {playing ? <Pause aria-hidden fill="currentColor" /> : <Play aria-hidden fill="currentColor" />}
-          </button>
-          <span className="time">{clock(now)}</span>
-          <div
-            className="track"
-            role="slider"
-            tabIndex={0}
-            aria-label="Position in the sample call"
-            aria-valuemin={0}
-            aria-valuemax={DURATION}
-            aria-valuenow={Math.floor(now)}
-            aria-valuetext={positionText(now)}
-            onPointerDown={seekFromPointer}
-            onKeyDown={seekByKey}
-          >
-            <span>
-              <i style={{ width: `${percent}%` }} />
-              <b style={{ left: `${percent}%` }} />
-            </span>
+        <div className="listen">
+          <div className="player">
+            <button
+              type="button"
+              className="pb"
+              aria-label={playing ? 'Pause the sample call' : 'Play the sample call'}
+              onClick={() => (playing ? audio.current?.pause() : play(silent.current ? 0 : undefined))}
+            >
+              {playing ? <Pause aria-hidden fill="currentColor" /> : <Play aria-hidden fill="currentColor" />}
+            </button>
+            <span className="time">{clock(now)}</span>
+            <div
+              className="track"
+              role="slider"
+              tabIndex={0}
+              aria-label="Position in the sample call"
+              aria-valuemin={0}
+              aria-valuemax={DURATION}
+              aria-valuenow={Math.floor(now)}
+              aria-valuetext={positionText(now)}
+              onPointerDown={seekFromPointer}
+              onKeyDown={seekByKey}
+            >
+              <span>
+                <i style={{ width: `${percent}%` }} />
+                <b style={{ left: `${percent}%` }} />
+              </span>
+            </div>
+            <span className="time">{clock(DURATION)}</span>
+            <audio
+              ref={audio}
+              src={AUDIO_SRC}
+              preload="none"
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+            />
           </div>
-          <span className="time">{clock(DURATION)}</span>
-          <audio
-            ref={audio}
-            src={AUDIO_SRC}
-            preload="none"
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-          />
         </div>
-        <p className="hint">{heard ? 'Playing with sound' : 'Press play to hear it with sound'}</p>
       </div>
-      <div>
-        <p className="ct">The call, as it happens</p>
-        <ol ref={list} className="tx" aria-live={playing ? 'polite' : 'off'}>
-          {lines.map((turn, i) => {
-            const k = from + i;
-            const isNow = k === current;
-            return (
-              <li key={k} data-k={k} className={isNow ? (reduce.current ? 'now' : 'now in') : undefined}>
-                <b>{turn.speaker === 'agent' ? 'HRVoice' : FIRST_NAME}:</b>{' '}
-                {isNow && typing ? turn.text.slice(0, typed) : turn.text}
+      <div className="body">
+        <div>
+          <p className="ct">
+            <span className="n">1</span>The call, as it happens
+          </p>
+          <ol ref={list} className="tx" aria-live={playing ? 'polite' : 'off'}>
+            {lines.map((turn, i) => {
+              const k = from + i;
+              const isNow = k === current;
+              return (
+                <li
+                  key={k}
+                  data-k={k}
+                  data-who={turn.speaker === 'agent' ? 'hr' : 'cand'}
+                  className={isNow ? (reduce.current ? 'now' : 'now in') : undefined}
+                >
+                  <b>{turn.speaker === 'agent' ? 'HRVoice' : FIRST_NAME}</b>
+                  <span>{isNow && typing ? turn.text.slice(0, typed) : turn.text}</span>
+                </li>
+              );
+            })}
+            {current < SAMPLE_CALL.turns.length - 1 ? (
+              <li className="more" aria-hidden>
+                <i />
+                <i />
+                <i />
               </li>
-            );
-          })}
-          {current < SAMPLE_CALL.turns.length - 1 ? (
-            <li className="more" aria-hidden>
-              <i />
-              <i />
-              <i />
-            </li>
-          ) : null}
-        </ol>
-      </div>
-      <div>
-        <p className="ct">Your requirements</p>
-        <ul className="reqs">
-          {REQUIREMENTS.map((r) => {
-            const ok = now >= r.at + 1.5;
-            return (
-              <li key={r.need} className={ok ? 'req ok' : 'req'}>
-                <span className="ic">
-                  <Check aria-hidden strokeWidth={3} />
-                </span>
-                <span>
-                  <b>{r.need}</b>
-                  <span className="ev">
-                    {ok ? `${r.met}, at ${clock(r.at)}` : now >= r.at - 4 ? 'Asking now' : 'Not asked yet'}
+            ) : null}
+          </ol>
+        </div>
+        <div>
+          <p className="ct">
+            <span className="n">2</span>Your requirements
+            <span className="count">
+              {met} of {REQUIREMENTS.length} met
+            </span>
+          </p>
+          <ul className="reqs">
+            {REQUIREMENTS.map((r) => {
+              const ok = now >= r.at + 1.5;
+              return (
+                <li key={r.need} className={ok ? 'req ok' : 'req'}>
+                  <span className="ic">
+                    <Check aria-hidden strokeWidth={3} />
                   </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                  <span>
+                    <b>{r.need}</b>
+                    <span className="ev">
+                      {ok ? `${r.met}, at ${clock(r.at)}` : now >= r.at - 4 ? 'Asking now' : 'Not asked yet'}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </div>
   );

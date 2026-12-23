@@ -6,11 +6,12 @@
 
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sql } from '@platform/db';
+import { readFileSync } from 'node:fs';
+import { sql, withoutTenantContext } from '@platform/db';
 
 import { resolveVoice } from '../src/hiring/voice.js';
 import { createOrganization, registerUser, startApi, type ApiHarness, type TestActor } from './setup/api-harness.js';
-import { superDatabase } from './setup/fixtures.js';
+import { migratorDatabase, superDatabase } from './setup/fixtures.js';
 
 let api: ApiHarness;
 
@@ -108,14 +109,14 @@ describe('the voice on the job', () => {
   it('resolves job voice, then workspace default, then the engine default', () => {
     expect(resolveVoice('iapetus', 'kore')).toBe('iapetus');
     expect(resolveVoice(null, 'iapetus')).toBe('iapetus');
-    expect(resolveVoice(undefined, null)).toBe('kore');
+    expect(resolveVoice(undefined, null)).toBe('anika');
     expect(resolveVoice('nonsense', 'iapetus')).toBe('iapetus');
   });
 
   it('a new job follows the workspace default until a voice is chosen on it', async () => {
     const { owner } = await workspace('voice-flow');
     const before = await newJob(owner);
-    expect((await jobRow(owner, before)).voicePersona).toBe('kore');
+    expect((await jobRow(owner, before)).voicePersona).toBe('anika');
 
     const set = await api.request({ method: 'PUT', url: '/organization/settings', cookie: owner.cookie, payload: { defaultVoice: 'iapetus' } });
     expect(set.statusCode, set.body).toBe(200);
@@ -132,6 +133,33 @@ describe('the voice on the job', () => {
     const back = await api.request({ method: 'PATCH', url: `/jobs/${next}`, cookie: owner.cookie, payload: { voicePersona: null } });
     expect(back.statusCode, back.body).toBe(200);
     expect((await jobRow(owner, next)).voicePersona).toBe('iapetus');
+  });
+
+  it('jobs made before Anika became the default keep the voice, and the price, they had (migration 0059)', async () => {
+    const plain = await workspace('voice-before');
+    const plainJob = await newJob(plain.owner);
+    const picked = await workspace('voice-before-org');
+    await api.request({ method: 'PUT', url: '/organization/settings', cookie: picked.owner.cookie, payload: { defaultVoice: 'iapetus' } });
+    const pickedJob = await newJob(picked.owner);
+    // As the role that runs migrations; rolled back, so the other test files' jobs are untouched.
+    const db = migratorDatabase();
+    let voices: Record<string, string | null> = {};
+    const undo = new Error('undo');
+    try {
+      await withoutTenantContext(db.db, async (tx) => {
+        const parts = readFileSync(new URL('../../../packages/db/drizzle/0059_anika_default.sql', import.meta.url), 'utf8').split('--> statement-breakpoint');
+        // RLS stays lifted for the read below; the rollback puts it back.
+        for (const part of parts.slice(0, 2)) await tx.execute(sql.raw(part));
+        const rows = await tx.execute<{ id: string; voice_persona: string | null }>(sql`select id, voice_persona from jobs where id in (${plainJob}, ${pickedJob})`);
+        voices = Object.fromEntries(rows.map((r) => [r.id, r.voice_persona]));
+        throw undo;
+      });
+    } catch (err) {
+      if (err !== undo) throw err;
+    } finally {
+      await db.close();
+    }
+    expect(voices).toEqual({ [plainJob]: 'kore', [pickedJob]: 'iapetus' });
   });
 
   it('refuses a voice that is not approved', async () => {

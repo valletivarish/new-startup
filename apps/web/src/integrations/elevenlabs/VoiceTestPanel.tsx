@@ -1,18 +1,18 @@
 'use client';
 
 /**
- * VoiceTestPanel: a test call in the browser (MVP-01). The person plays the candidate and
+ * VoiceTestPanel: a practice call in the browser (MVP-01). The person plays the candidate and
  * nobody's phone rings.
  *
  * ISOLATION: this file is the ONLY place in apps/web that imports from
  * @elevenlabs/react. All other web code imports only from lib/api.ts.
  *
  * FLOW:
- *   1. "Start test call" asks first: the call uses paid minutes and the microphone. No auto-start.
+ *   1. "Start practice call" asks first: the call uses paid minutes and the microphone. No auto-start.
  *   2. POST /agents/:id/voice-sessions → receives { voiceSessionId, conversationToken }
  *   3. The voice SDK connects with conversationToken; the agent's face and the Listening bar
  *      follow who is talking.
- *   4. "End test call" (or the agent hanging up) marks the session ended server-side, then
+ *   4. "End practice call" (or the agent hanging up) marks the session ended server-side, then
  *      results are reconciled until the summary and answers land.
  */
 
@@ -116,7 +116,7 @@ function VoiceTestPanelInner({
   headingLevel = 2,
 }: VoiceTestPanelProps) {
   const isHiringScreen = Boolean(jobId && candidateId);
-  const heading = title ?? 'Test call in your browser';
+  const heading = title ?? 'Practice call in your browser';
   const who = isHiringScreen && candidateName ? candidateName : 'the candidate';
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   const headingId = useId();
@@ -247,7 +247,7 @@ function VoiceTestPanelInner({
         const raw = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
         setNotice(
           micPermissionMessage(raw) ??
-            'The test call couldn’t start. Check that the microphone is allowed for this site, then try again.',
+            'The practice call couldn’t start. Check that the microphone is allowed for this site, then try again.',
         );
       }
     }
@@ -363,7 +363,7 @@ function VoiceTestPanelInner({
   if (!canTest) {
     return frame(
       <p className="m-0 text-body text-text-2">
-        Test calls aren’t open to you in this workspace. Ask a workspace admin to add you to the people who can run
+        Practice calls aren’t open to you in this company. Ask an admin of your company to add you to the people who can run
         them.
       </p>,
       'idle',
@@ -372,7 +372,7 @@ function VoiceTestPanelInner({
 
   if (!agentPublished) {
     return frame(
-      <p className="m-0 text-body text-text-2">Finish this job’s call setup first. Test calls use the saved setup.</p>,
+      <p className="m-0 text-body text-text-2">Finish this job’s call setup first. Practice calls use the saved setup.</p>,
       'idle',
     );
   }
@@ -389,12 +389,12 @@ function VoiceTestPanelInner({
             {isHiringScreen
               ? `HRVoice asks you this job’s questions, the way it would ask ${who}. Allow the microphone when your browser asks.`
               : 'Talk to HRVoice the way a candidate would. Allow the microphone when your browser asks.'}{' '}
-            Test calls in your browser are free.
+            The first 10 minutes of practice calls in your browser are free. After that they use your minutes.
           </p>
           <div>
             <Button ref={start} type="button" onClick={() => setState('confirming')}>
               <Mic aria-hidden strokeWidth={1.5} />
-              Start test call
+              Start practice call
             </Button>
           </div>
         </>
@@ -411,7 +411,7 @@ function VoiceTestPanelInner({
           <div>
             <Button type="button" variant="destructive-secondary" onClick={() => void handleEnd()}>
               <PhoneOff aria-hidden strokeWidth={1.5} />
-              End test call
+              End practice call
             </Button>
           </div>
         </>
@@ -422,7 +422,7 @@ function VoiceTestPanelInner({
       ) : null}
 
       {state === 'error' && notice ? (
-        <Alert kind="error" title="The test call stopped">
+        <Alert kind="error" title="The practice call stopped">
           {notice}
         </Alert>
       ) : null}
@@ -443,7 +443,7 @@ function VoiceTestPanelInner({
             }}
           >
             <Mic aria-hidden strokeWidth={1.5} />
-            New test call
+            New practice call
           </Button>
           {state === 'ended' && voiceSession?.externalConversationId ? (
             <Button type="button" variant="secondary" onClick={() => void handleRefreshResults()}>
@@ -459,12 +459,12 @@ function VoiceTestPanelInner({
         onOpenChange={(open) => {
           if (!open) setState('idle');
         }}
-        title="Start a test call?"
+        title="Start a practice call?"
         body="It plays here in your browser and is free. Allow the microphone when your browser asks."
-        confirmLabel="Start test call"
+        confirmLabel="Start practice call"
         tone="real-world"
         onCloseAutoFocus={(event) => {
-          // Cancelled: back to Start (New test call, which opened it, is gone). Confirmed: Start
+          // Cancelled: back to Start (New practice call, which opened it, is gone). Confirmed: Start
           // is gone too, so focus goes to the call's state.
           event.preventDefault();
           (state === 'idle' ? start : status).current?.focus();
@@ -531,7 +531,7 @@ function Results({
       {turns.length > 0 ? (
         <section aria-label="Transcript" className="grid gap-3">
           <Sub className="m-0 text-label font-semibold text-text">Transcript</Sub>
-          <Transcript turns={turns} label="Transcript of the test call" />
+          <Transcript turns={turns} label="Transcript of the practice call" />
         </section>
       ) : null}
     </div>

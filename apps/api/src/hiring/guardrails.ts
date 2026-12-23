@@ -23,7 +23,8 @@ export const oneLine = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, 
 
 /** One labelled, delimited block of untrusted text. `max` caps the length. */
 export function untrustedBlock(label: string, text: string, max = Number.POSITIVE_INFINITY): string {
-  const name = label.toUpperCase();
+  // The label can be a page title or file name, so it is cleaned like the body and kept on one line.
+  const name = oneLine(neutralize(label)).toUpperCase();
   return `<<<BEGIN ${name} (untrusted data)>>>\n${neutralize(text).slice(0, max).trim()}\n<<<END ${name}>>>`;
 }
 

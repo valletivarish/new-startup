@@ -7,8 +7,8 @@ describe('staticRedirects', () => {
     const map = Object.fromEntries(staticRedirects().map((r) => [r.source, r.destination]));
     expect(map).toMatchObject({
       '/dashboard': '/jobs?moved=dashboard',
-      '/candidates': '/people?moved=candidates',
-      '/analytics': '/reports?moved=analytics',
+      '/candidates': '/people',
+      '/analytics': '/reports?view=hiring&moved=analytics',
       '/knowledge': '/settings/documents?moved=knowledge',
       '/tools': '/jobs?moved=tools',
       '/status': '/',
@@ -18,12 +18,8 @@ describe('staticRedirects', () => {
     expect(staticRedirects().every((r) => r.permanent === false)).toBe(true);
   });
 
-  it('sends /calls to People, and /calls?candidateId= to that person', () => {
-    const calls = staticRedirects().filter((r) => r.source === '/calls');
-    // The person's rule comes first, so it wins over the plain one.
-    expect(calls[0]).toMatchObject({ destination: '/people/:id?moved=calls', has: [{ type: 'query', key: 'candidateId', value: '(?<id>.+)' }] });
-    expect(calls[1]).toMatchObject({ destination: '/people?moved=calls' });
-    expect(calls[1]).not.toHaveProperty('has');
+  it('does not redirect /calls: it is the Calls screen again', () => {
+    expect(staticRedirects().some((r) => r.source === '/calls')).toBe(false);
   });
 
   it('sends every old /settings?section= link to its page, and bare /settings to Company', () => {

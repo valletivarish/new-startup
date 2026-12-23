@@ -17,6 +17,7 @@ if (event.type === 'call.completed') console.log(event.data.result.summary);
 ```
 
 - Every `/v1` route has a method: `ping`, `openApi`, `listJobs`, `createJob`, `getJob`, `updateJob`, `listCandidates`, `addCandidate`, `addCandidates` (batch), `getCandidate`, `startCall`, `getCall`, `getResults`, `recordingUrl`, `getRecording`, `getUsage`, `createCandidateLink`, `createWebhookEndpoint`, `listWebhookEndpoints`, `deleteWebhookEndpoint`, `listWebhookDeliveries`, `resendWebhookDelivery`.
+- Assistants, people, lists, campaigns and calls to people are on `hv.agents`, `hv.contacts`, `hv.lists`, `hv.campaigns` and `hv.calls` (for example `hv.calls.create({ agentId, contactId })`); a list method answers one page with `nextCursor`.
 - Writes send an `Idempotency-Key` (a UUID unless you pass `{ idempotencyKey }`), reused across retries.
 - 429, 5xx, in-flight duplicates and network errors are retried (`maxRetries`, default 2) with backoff that honours `Retry-After` and `details.resetsAt`; a wait longer than `maxRetryDelayMs` (30 s) fails at once, so a daily call limit surfaces immediately.
 - Non-2xx answers throw `HRVoiceError` with `status`, `code`, `message`, `requestId`, `fields`, `details` and `resetsAt`.

@@ -5,7 +5,7 @@ import type { JobTabKey } from '../../features/readiness/next-action';
 
 const TABS: { key: JobTabKey; label: string }[] = [
   { key: 'setup', label: 'Set up' },
-  { key: 'people', label: 'People' },
+  { key: 'people', label: 'Candidates' },
   { key: 'review', label: 'Review' },
 ];
 

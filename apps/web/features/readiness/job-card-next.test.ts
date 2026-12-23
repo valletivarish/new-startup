@@ -53,6 +53,8 @@ describe('jobCardNext', () => {
   });
   it('not called: Start calling', () => {
     expect(jobCardNext(ready, funnel({ total: 4, notCalled: 4 }))?.label).toBe('Start calling');
+    // While real calls are off nothing starts: the row says what does happen.
+    expect(jobCardNext(ready, funnel({ total: 4, notCalled: 4 }), true)?.label).toBe('Hear a practice call');
   });
   it('everyone called and decided: All caught up', () => {
     expect(jobCardNext(ready, funnel({ total: 2, movedForward: 2 }))?.label).toBe('All caught up');

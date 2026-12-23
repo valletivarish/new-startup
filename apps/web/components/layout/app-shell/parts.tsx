@@ -36,7 +36,7 @@ export const PLACEHOLDER = {
   onCanvas: 'block bg-muted motion-safe:animate-pulse',
 } as const;
 
-/** A workspace's first letter on the brand violet, like the Create job button. Decorative. */
+/** A company's first letter on the brand violet, like the Create job button. Decorative. */
 export function OrgAvatar({ name, className }: { name: string; className?: string }) {
   const letter = name.trim().charAt(0).toLocaleUpperCase();
   return (

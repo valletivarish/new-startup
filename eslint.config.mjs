@@ -17,6 +17,10 @@ export default tseslint.config(
       'BRD\'s/**',
       // Built from apps/web/embed/embed.ts by scripts/build-embed.mjs (gitignored); the source is linted.
       'apps/web/public/embed.js',
+      // Design mockups and the emailed landing export are scratch material, not product code.
+      'nexstopp-landing-from-email/**',
+      '.impeccable/**',
+      '.jury/**',
     ],
   },
   js.configs.recommended,

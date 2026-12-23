@@ -8,7 +8,7 @@ export interface Answer {
   answer: string | null;
   /** Seconds into the call where it was said: adds a time pill. */
   at?: number | null;
-  /** Said on the call but not one of the job's questions: listed under "Also mentioned", never counted. */
+  /** Said on the call but not one of the job's questions: listed under "Other things they said", never counted. */
   extra?: boolean;
 }
 
@@ -48,7 +48,7 @@ export interface AnswersListProps {
   items: readonly Answer[];
   /** Time pills call this with the answer's time: seek the recording, highlight the turn. */
   onSeek?: (at: number) => void;
-  /** Show only the first `limit` of the job's questions and hide "Also mentioned". The count still covers all. */
+  /** Show only the first `limit` of the job's questions and hide "Other things they said". The count still covers all. */
   limit?: number;
   /** Id for the rows, so a "Show all" toggle can point at them. */
   id?: string;
@@ -91,7 +91,7 @@ export function AnswersList({ items, onSeek, limit, id, className }: AnswersList
       {extras.length > 0 ? (
         // The rule only parts it from the job's questions above, when there are any.
         <section className={cn('grid gap-3', shown.length > 0 && 'border-t border-border pt-4')}>
-          <h3 className="m-0 text-label font-semibold text-text">Also mentioned</h3>
+          <h3 className="m-0 text-label font-semibold text-text">Other things they said</h3>
           <Rows items={extras} onSeek={onSeek} />
         </section>
       ) : null}

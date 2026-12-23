@@ -5,7 +5,7 @@ import { organizationsQueryKey } from '@/components/layout/app-shell/account';
 import { myOrganizations } from '@/lib/api';
 import { useMe } from '@/lib/use-me';
 
-/** What every Settings page needs: the profile, a permission check and the workspace's name. */
+/** What every Settings page needs: the profile, a permission check and the company's name. */
 export function useSettings() {
   const me = useMe();
   const profile = me.data ?? null;

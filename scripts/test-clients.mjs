@@ -12,7 +12,8 @@
  * loads /embed.js and posts through the real /backend proxy, as on nexstopp.com.
  *
  * Exotel and ElevenLabs settings are never passed to the API: nothing can
- * dial a real phone from this run.
+ * dial a real phone from this run. Check 13 (Acme Orders) uses the R4 routes
+ * (assistants, contacts, calls) with a practice key, so its call also goes to the fake line.
  *
  * Extra arguments go to vitest (e.g. `pnpm test:clients -t "v1 [1-3]\."`).
  * Exits with vitest's exit code; tears everything down on any exit. Logs of
@@ -168,7 +169,11 @@ async function main() {
   const base = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !/^(EXOTEL_|ELEVENLABS_|DATABASE_|CALLING_HOURS_NOW)/.test(k)),
   );
-  const istToday = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  // Outside calling hours the calling clock is the next noon in India: never behind the real clock (a campaign started now
+  // must be due). In the daytime the real clock is used, so the calls made are today's for the browser too.
+  const ist = new Date(Date.now() + 330 * 60_000);
+  const daytime = ist.getUTCHours() >= 9 && ist.getUTCHours() < 19;
+  const istDay = new Date(Date.now() + (330 + 720) * 60_000).toISOString().slice(0, 10);
   const apiEnv = {
     ...base,
     NODE_ENV: 'development',
@@ -188,7 +193,7 @@ async function main() {
     VOICE_SERVICE_URL: 'http://localhost:8765',
     PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL,
     // Inside calling hours; test calls skip hours anyway.
-    CALLING_HOURS_NOW: `${istToday}T12:00:00+05:30`,
+    ...(daytime ? {} : { CALLING_HOURS_NOW: `${istDay}T12:00:00+05:30` }),
     GEMINI_API_KEY: providers.GEMINI_API_KEY,
     GEMINI_BASE_URL: providers.GEMINI_BASE_URL,
     GEMINI_MODEL: providers.GEMINI_MODEL,

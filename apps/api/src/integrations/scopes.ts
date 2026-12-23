@@ -13,6 +13,10 @@ export const API_SCOPES = [
   'webhooks',
   'usage',
   'support',
+  // R4: the assistants, people and campaigns routes. Existing keys keep the scopes they have (N14).
+  'agents',
+  'contacts',
+  'campaigns',
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -36,6 +40,10 @@ export const SCOPE_PERMISSIONS: Record<ApiScope, readonly Permission[]> = {
   usage: ['usage.read'],
   // Raise, read and reply to the company's support tickets.
   support: ['support.use'],
+  agents: ['agents.read', 'agents.create', 'agents.update', 'agents.test', 'agents.deploy'],
+  // candidates.read_pii: the phone number and email of a contact.
+  contacts: ['contacts.read', 'contacts.create', 'contacts.update', 'contacts.delete', 'candidates.read_pii'],
+  campaigns: ['campaigns.read', 'campaigns.create', 'campaigns.update', 'campaigns.run'],
 };
 
 /** Every permission granted by any of `scopes`. Unknown scopes grant nothing. */

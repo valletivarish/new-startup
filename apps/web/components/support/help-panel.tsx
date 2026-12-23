@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CircleHelp, MessageSquareText } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import { closeTicket, createTicket, getTicket, listMyTickets, replyTicket } from
 import { StatusNotice } from './status-notice';
 import { Composer, Thread } from './thread';
 import { startTour } from '@/components/tour/product-tour';
+import { OPEN_HELP_EVENT } from '@/lib/client-errors';
 
 const ticketsKey = ['support', 'mine'] as const;
 
@@ -27,6 +28,15 @@ const ticketsKey = ['support', 'mine'] as const;
 export function HelpButton() {
   const [open, setOpen] = useState(false);
   const [related, setRelated] = useState<{ jobId?: string; candidateId?: string }>({});
+  // The error page's "Contact support" opens this same panel.
+  useEffect(() => {
+    const show = () => {
+      setRelated(relatedFromLocation(window.location.pathname, window.location.search));
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_HELP_EVENT, show);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, show);
+  }, []);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <IconButton

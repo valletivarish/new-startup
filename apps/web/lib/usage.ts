@@ -79,9 +79,10 @@ export function calendarMonthPeriod(now = new Date()): UsagePeriod {
   return { start, end, label };
 }
 
-/** The calendar month `offset` months from now's: 0 this month, -1 last month. */
+/** The calendar month `offset` months from now's, in India time like the server's reports: 0 this month, -1 last month. */
 export function monthPeriod(offset: number, now = new Date()): UsagePeriod {
-  return calendarMonthPeriod(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)));
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  return calendarMonthPeriod(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + offset, 1)));
 }
 
 export function inPeriod(iso: string | null | undefined, period: UsagePeriod): boolean {

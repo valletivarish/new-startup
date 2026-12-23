@@ -19,6 +19,16 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Env check
+        # Every key the API config and the voice service read is in .env.example and passed by the
+        # production compose overlay; VOICE_INTERNAL_TOKEN is required there.
+        run: node scripts/check-env.mjs
+      - name: Lint
+        run: pnpm lint
+      - name: Web unit tests
+        run: pnpm --filter @platform/web test
+      - name: Step engine tests
+        run: pnpm --filter @platform/steps test
       - name: API tests
         # Vitest harness boots Postgres via testcontainers (needs Docker).
         run: pnpm test:api
@@ -40,3 +50,32 @@ jobs:
         env:
           CI_OPS_OPTIONAL: 'true'
           API_URL: 'http://127.0.0.1:9'
+      - name: Backup and restore test
+        # Dumps a throwaway Postgres (init scripts + migrations + rows), restores it into a clean one, compares.
+        run: ./scripts/backup-restore-test.sh
+      - name: Dependency audit
+        # Fails the build on a known high or critical vulnerability in a production dependency.
+        run: pnpm audit --prod --audit-level=high
+
+  voice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          # The pipecat install is large; cached on the pins in requirements.txt.
+          cache: pip
+          cache-dependency-path: apps/voice/requirements.txt
+      - name: Install
+        run: pip install -r requirements.txt && python -m nltk.downloader punkt_tab
+      - name: Voice tests
+        # Plain scripts, no test runner: each one exits non-zero on failure.
+        run: |
+          for t in test_*.py; do
+            echo "== $t"
+            python "$t"
+          done

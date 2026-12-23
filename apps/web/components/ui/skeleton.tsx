@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from './cn';
 import { BOARD_COLUMN, Board } from './bay';
 import { ListCell, ListRow, ListRowPrimary, ListRows, RowLayoutContext } from './strip';
@@ -21,6 +21,9 @@ export function skeletonHoldMs(elapsed: number) {
   return shown <= 0 ? 0 : Math.max(0, HOLD_MS - shown);
 }
 
+/** False while the page hydrates (what the server drew), true from then on. */
+export const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () => false);
+
 /**
  * Loading, held so placeholders never flash: true while `loading`, and after it ends for as
  * long as the placeholders still owe their 500ms. A load done before 300ms swaps straight in.
@@ -28,6 +31,8 @@ export function skeletonHoldMs(elapsed: number) {
  *   return showSkeleton ? <SkeletonRows /> : <Rows ... />;
  */
 export function useHeldLoading(loading: boolean) {
+  // While the page is hydrating the server drew placeholders, so draw them too even if the account is already cached.
+  const hydrated = useHydrated();
   const [held, setHeld] = useState(loading);
   const startedAt = useRef(0);
   useEffect(() => {
@@ -44,7 +49,7 @@ export function useHeldLoading(loading: boolean) {
     const timer = window.setTimeout(() => setHeld(false), wait);
     return () => window.clearTimeout(timer);
   }, [loading]);
-  return loading || held;
+  return loading || held || !hydrated;
 }
 
 /** A placeholder block on muted. Size it with className; pass rounded-pill for a circle. */

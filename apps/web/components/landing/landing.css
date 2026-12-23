@@ -171,9 +171,15 @@
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+.lp .close .ctas .btn.s {
+  background: var(--night);
+}
 .lp .btn.s svg {
   width: 18px;
   height: 18px;
+}
+.lp .btn svg {
+  flex-shrink: 0;
 }
 .lp .btn .muted {
   margin-left: -6px;
@@ -256,8 +262,9 @@
   min-height: 40px;
 }
 .lp .nav ul {
+  position: relative;
   display: flex;
-  gap: 32px;
+  gap: 4px;
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -276,11 +283,142 @@
 .lp .nav .menu {
   display: none;
 }
+/* each link is a quiet pill: it fills on hover, and stays filled while its section is on screen */
+.lp .nav ul a,
+.lp .nav .in {
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ink2);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.lp .nav ul a {
+  position: relative;
+}
+.lp .nav ul a[aria-current] {
+  color: var(--ink);
+}
+/* the marker: one pill that glides between the links (placed by motion/page.ts) */
+.lp .nav .glide {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 999px;
+  background: var(--bg2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.4s var(--ease-out),
+    width 0.4s var(--ease-out),
+    opacity 0.2s ease;
+}
+/* the label rolls up and its copy rolls in from below */
+.lp .nav .roll {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  line-height: 1.4;
+}
+.lp .nav .roll > span {
+  display: block;
+}
+.lp .nav .roll::after {
+  content: attr(data-text);
+  content: attr(data-text) / '';
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+.lp .nav .roll > span,
+.lp .nav .roll::after {
+  transition: transform 0.45s var(--ease-out);
+}
 @media (hover: hover) and (pointer: fine) {
   .lp .nav ul a:hover,
   .lp .nav .in:hover {
-    color: var(--ink3);
+    color: var(--ink);
   }
+  .lp .nav .in:hover {
+    background: var(--bg2);
+  }
+  .lp .nav ul a:hover .roll > span,
+  .lp .nav ul a:hover .roll::after {
+    transform: translateY(-100%);
+  }
+}
+/* Create account carries its arrow in a small paper circle; the arrow passes through on hover */
+.lp .nav .btn.go {
+  gap: 12px;
+  padding: 0 6px 0 20px;
+}
+.lp .nav .arr {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--violet2);
+}
+.lp .nav .arr svg {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.4s var(--ease-out);
+}
+.lp .nav .arr svg + svg {
+  transform: translateX(-170%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .nav .btn.go:hover .arr svg {
+    transform: translateX(170%);
+  }
+  .lp .nav .btn.go:hover .arr svg + svg {
+    transform: translateX(0);
+  }
+}
+/* the logo's bars move like a voice while the pointer is on it */
+.lp .nav .logo rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lp .nav .logo:hover rect {
+    animation: lp-logo-bars 0.9s ease-in-out infinite;
+  }
+  .lp .nav .logo:hover rect:nth-child(2) {
+    animation-delay: -0.2s;
+  }
+  .lp .nav .logo:hover rect:nth-child(3) {
+    animation-delay: -0.45s;
+  }
+  .lp .nav .logo:hover rect:nth-child(4) {
+    animation-delay: -0.65s;
+  }
+  .lp .nav .logo:hover rect:nth-child(5) {
+    animation-delay: -0.3s;
+  }
+}
+@keyframes lp-logo-bars {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.4);
+  }
+}
+.lp .nav ul a:active,
+.lp .nav .in:active {
+  transform: scale(0.97);
 }
 
 /* Hero */
@@ -315,11 +453,9 @@
 
 /* The sample call: who and the player, the lines as they're said, the requirements ticking. */
 .lp .call {
-  display: grid;
-  grid-template-columns: 1fr 1.05fr 1fr;
   max-width: 1216px;
-  margin: 72px auto 96px;
-  padding: 40px 0;
+  margin: 56px auto 96px;
+  overflow: hidden;
   border-radius: 28px;
   background: var(--raised);
   box-shadow:
@@ -327,11 +463,87 @@
     0 40px 80px -40px rgb(0 0 0 / 0.7);
   scroll-margin-top: 96px;
 }
-.lp .call > div {
-  padding: 0 40px;
+/* Head: who is being called, how it's going, and the player. Body: the call | the requirements. */
+.lp .call .head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(320px, 440px);
+  align-items: center;
+  gap: 16px 20px;
+  padding: 28px 32px;
+  border-bottom: 1px solid var(--line);
 }
-.lp .call > div + div {
+.lp .call .av {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg2);
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.lp .call .head .who b {
+  font-size: 1.375rem;
+}
+.lp .call .head .who span {
+  margin-top: 2px;
+  font-size: 0.9375rem;
+}
+.lp .call .head .status {
+  margin: 0;
+}
+.lp .call .listen .player {
+  margin: 0;
+}
+.lp .call .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+.lp .call .body > div {
+  padding: 32px;
+}
+.lp .call .body > div + div {
   border-left: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.015);
+}
+.lp .call .ct {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.0625rem;
+}
+.lp .call .ct .n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.lp .call .ct .count {
+  margin-left: auto;
+  color: var(--ink3);
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lp .call .tx li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+}
+.lp .call .tx li.more {
+  display: flex;
+}
+.lp .call .listen {
+  position: relative;
+}
+.lp .call .tx li[data-who='hr'] b {
+  color: #cbbcff;
 }
 .lp .who b {
   display: block;
@@ -468,11 +680,6 @@
   margin: -7px 0 0 -7px;
   border-radius: 50%;
   background: var(--ink);
-}
-.lp .hint {
-  margin: 12px 0 0 4px;
-  font-size: 0.8125rem;
-  color: var(--ink3);
 }
 .lp .ct {
   margin: 0 0 16px;
@@ -683,6 +890,18 @@
   font-size: 1rem;
   color: var(--ink3);
 }
+/* each way ends in a slice of the app; the slices line up along the bottom */
+.lp .cols5 .mini {
+  width: 100%;
+  margin-top: auto;
+}
+.lp .cols5 p,
+.lp .cols5 .more {
+  margin-bottom: 28px;
+}
+.lp .cols5 p:has(+ .more) {
+  margin-bottom: 0;
+}
 
 /* After every call: one slice of the app, then two plain columns */
 .lp .record {
@@ -742,10 +961,6 @@
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-.lp .sumend {
-  margin: 8px 0 0;
-  color: var(--ink3);
 }
 .lp .sumtxt {
   max-width: 58ch;
@@ -981,117 +1196,330 @@
   width: 100%;
 }
 
-/* Pricing */
+/* Pricing, from the design pictures in reports/landing/design: the months switch over four plan cards, and
+   the calculator as the tall card beside them. The plan that fits the calculator is the dark card. */
 .lp .price {
+  --edge: rgb(20 18 16 / 0.3);
+  --rail: rgb(20 18 16 / 0.16);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-top: 56px;
+  grid-template-columns: minmax(0, 1fr) 362px;
+  column-gap: 12px;
 }
-.lp .price .plain {
-  padding: 8px 0;
+.lp .price > * {
+  grid-column: 1;
 }
-.lp .amt {
+.lp .price > .lede {
+  max-width: 46rem;
+}
+/* the calculator stands in the second column, its foot level with the plan cards */
+.lp .price > .calc {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: end;
+}
+.lp .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lp .plans {
+  margin-top: 52px;
+}
+/* a choice of one, drawn as one pill: the months over the plans, the voice in the calculator */
+.lp .seg {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 20px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
-.lp .amt b {
-  font-size: clamp(3.75rem, 2rem + 4vw, 5.25rem);
+.lp .seg button {
+  position: relative;
+  flex: 1 1 auto;
+  height: 60px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+.lp .seg button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on);
+}
+.lp .seg button + button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: var(--edge);
+}
+.lp .seg button[aria-pressed='true']::before,
+.lp .seg button[aria-pressed='true'] + button::before {
+  content: none;
+}
+.lp .tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 52px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .tiers li {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 400px;
+  padding: 40px 22px 30px;
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  transition:
+    background-color 220ms var(--ease-out),
+    color 220ms var(--ease-out);
+}
+.lp .tiers li[data-fit] {
+  --ink: #f4efe6;
+  --on: #141210;
+  --edge: transparent;
+  background: var(--night);
+  color: var(--ink);
+}
+.lp .tiers h3 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.lp .tiers p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.lp .tiers .cost {
+  margin-top: 16px;
+  font-size: 1.125rem;
+}
+.lp .tiers .cost b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 2rem;
+  font-size: min(2.75rem, 27cqi);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.lp .tiers .cost span {
+  display: block;
+  font-size: 1.0625rem;
+}
+.lp .tiers .gets {
+  margin-top: auto;
+  padding-top: 28px;
+  margin-bottom: 6px;
+}
+.lp .tiers li:last-child .gets {
+  margin-top: 16px;
+  padding-top: 0;
+}
+.lp .tiers .talk {
+  width: 100%;
+  margin-top: auto;
+  margin-bottom: -8px;
+  padding: 0 10px;
+  background: var(--ink);
+  color: var(--on);
+  font-weight: 600;
+}
+.lp .calc {
+  display: flex;
+  flex-direction: column;
+  padding: 30px 28px 28px;
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.lp .calc h3 {
+  margin: 0 0 22px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.lp .calc label,
+.lp .calc .lbl {
+  display: block;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.lp .calc .slide {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.lp .calc .slide b {
+  min-width: 5ch;
+  font-size: 1.375rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* the slider of the design: a thin rail, its used part dark, a white knob with a dark ring */
+.lp .calc input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.lp .calc input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) calc(12px + (100% - 24px) * var(--f)), var(--rail) 0);
+}
+.lp .calc input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) calc(12px + (100% - 24px) * var(--f)), var(--rail) 0);
+}
+.lp .calc input::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+}
+.lp .calc input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+}
+.lp .calc .seg {
+  margin-top: 10px;
+}
+.lp .calc .seg button {
+  flex: 1 1 0;
+  height: 48px;
+}
+.lp .calc .total {
+  display: block;
+  margin-top: 26px;
+  font-size: 3.75rem;
   font-weight: 700;
   letter-spacing: -0.05em;
   line-height: 1;
-}
-.lp .amt > span {
-  font-size: 1.375rem;
-  font-weight: 500;
-  color: var(--ink2);
-}
-.lp .price p {
-  max-width: 46ch;
-  margin: 24px 0 0;
-  font-size: 1.0625rem;
-  line-height: 1.6;
-  color: var(--ink2);
-}
-.lp .incl {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 1.0625rem;
-}
-.lp .incl li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.lp .incl svg {
-  width: 20px;
-  height: 20px;
-  color: var(--ink);
-}
-.lp .price .plain .btn {
-  margin-top: 36px;
-}
-.lp .calc {
-  align-self: start;
-  padding: 48px;
-  border-radius: var(--r);
-  background: var(--night);
-}
-.lp .calc label {
-  display: block;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.lp .calc output {
-  /* A number, not a box: a bordered box read as a field people tried to type into. */
-  display: block;
-  margin-top: 16px;
-  font-size: 2.25rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.lp .calc input {
-  width: 100%;
-  height: 24px;
-  margin: 36px 0 0;
-  accent-color: var(--paper);
-  cursor: pointer;
-}
-.lp .ticks {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
-  font-size: 0.9375rem;
-  color: var(--ink2);
-  font-variant-numeric: tabular-nums;
-}
-.lp .totals {
-  margin: 32px 0 0;
-}
-.lp .totals > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-}
-.lp .totals dt {
-  font-size: 1.25rem;
-  color: var(--ink2);
-}
-.lp .totals dd {
+.lp .calc p {
   margin: 0;
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+}
+.lp .calc .per {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+.lp .calc .why {
+  margin: 12px 0 24px;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.lp .calc .btn {
+  width: 100%;
+  height: 56px;
+  margin-top: auto;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .seg button:not([aria-pressed='true']):hover {
+    background: var(--rail);
+  }
+  .lp .tiers .talk:hover {
+    transform: translateY(-1px);
+  }
+}
+/* beside the plans the calculator keeps one height, so its top doesn't move as the sentence changes */
+@media (min-width: 1180px) {
+  .lp .calc .why {
+    min-height: 7.5em;
+  }
+}
+/* below a laptop the calculator goes under the plans, its result beside its controls */
+@media (max-width: 1179px) {
+  .lp .price {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp .price > .calc {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 16px;
+  }
+  .lp .tiers li {
+    min-height: 0;
+    padding-top: 32px;
+  }
+  .lp .tiers .talk {
+    margin-top: 28px;
+  }
+}
+@media (min-width: 641px) and (max-width: 1179px) {
+  .lp .calc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-content: start;
+  }
+  .lp .calc > * {
+    grid-column: 1;
+  }
+  .lp .calc .total {
+    grid-row: 1;
+    margin-top: 0;
+  }
+  .lp .calc .total,
+  .lp .calc .per,
+  .lp .calc .why,
+  .lp .calc .btn {
+    grid-column: 2;
+  }
+  .lp .calc .per {
+    grid-row: 2;
+  }
+  .lp .calc .why {
+    grid-row: 3 / span 3;
+    margin-bottom: 0;
+  }
+  .lp .calc .btn {
+    grid-row: 6 / span 2;
+    align-self: end;
+    margin-top: 0;
+  }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  .lp .tiers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* FAQ */
@@ -1105,6 +1533,17 @@
 }
 .lp .faqgrid .link {
   margin-top: 28px;
+}
+/* the heading stays beside the questions while the long list scrolls */
+.lp #faq {
+  overflow: clip;
+}
+@media (min-width: 1101px) {
+  .lp .faqgrid > :first-child {
+    position: sticky;
+    top: 128px;
+    align-self: start;
+  }
 }
 
 .lp .faq details {
@@ -1291,13 +1730,19 @@
   .lp .nav .menu {
     display: grid;
   }
-  .lp .call {
-    grid-template-columns: 1fr 1fr;
+  .lp .call .head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  .lp .call > div:last-child {
+  .lp .call .listen {
     grid-column: 1 / -1;
-    margin-top: 32px;
-    padding-top: 32px;
+  }
+  .lp .call .head {
+    padding-bottom: 40px;
+  }
+  .lp .call .body {
+    grid-template-columns: 1fr;
+  }
+  .lp .call .body > div + div {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
@@ -1324,9 +1769,6 @@
   }
   .lp .steps::before {
     display: none;
-  }
-  .lp .price {
-    grid-template-columns: 1fr;
   }
   .lp .faqgrid {
     grid-template-columns: 1fr;
@@ -1367,20 +1809,26 @@
     width: 100%;
   }
   .lp .call {
-    grid-template-columns: 1fr;
-    margin: 48px auto 32px;
-    padding: 28px 0 32px;
+    margin: 40px auto 32px;
     border-radius: 24px;
   }
-  .lp .call > div {
-    padding: 0 20px;
+  .lp .call .head {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 20px;
   }
-  .lp .call > div + div,
-  .lp .call > div:last-child {
-    margin-top: 28px;
-    padding-top: 28px;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+  .lp .call .av {
+    width: 44px;
+    height: 44px;
+  }
+  .lp .call .head .status {
+    grid-column: 1 / -1;
+  }
+  .lp .call .body > div {
+    padding: 24px 20px;
+  }
+  .lp .call .tx li {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
   .lp .who b {
     font-size: 1.375rem;
@@ -1427,6 +1875,9 @@
   .lp .cols5 h3 {
     margin: 0;
     font-size: 1.125rem;
+  }
+  .lp .cols5 .mini {
+    margin-top: 20px;
   }
   .lp .cols5 h3 br {
     display: none;
@@ -1494,14 +1945,82 @@
   .lp .step:nth-child(-n + 2) .mini {
     display: none;
   }
-  .lp .price .plain {
-    padding: 0;
+  /* the phone picture: four pills two by two, each plan a row with its price on the right */
+  .lp .plans {
+    margin-top: 32px;
+  }
+  .lp .seg.months {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    box-shadow: none;
+  }
+  .lp .seg.months button {
+    height: 48px;
+    padding: 0 8px;
+    font-size: 1rem;
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .lp .seg.months button::before {
+    content: none;
+  }
+  .lp .tiers {
+    grid-template-columns: 1fr;
+    margin-top: 20px;
+  }
+  .lp .tiers li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+    padding: 20px;
+  }
+  .lp .tiers li > * {
+    grid-column: 1;
+  }
+  .lp .tiers h3 {
+    font-size: 1.5rem;
+  }
+  .lp .tiers .cost {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+    font-size: 1rem;
+    text-align: right;
+  }
+  .lp .tiers .cost b {
+    font-size: 1.875rem;
+  }
+  .lp .tiers .cost span {
+    font-size: 0.9375rem;
+  }
+  .lp .tiers .gets {
+    margin-top: 6px;
+    margin-bottom: 0;
+    padding-top: 0;
+  }
+  .lp .tiers p {
+    font-size: 1rem;
+  }
+  .lp .tiers .talk {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    margin: 0;
+    padding: 0 20px;
+  }
+  .lp .tiers li:last-child .gets {
+    grid-column: 1 / -1;
+    margin-top: 12px;
   }
   .lp .calc {
-    padding: 28px;
+    padding: 26px 20px 20px;
   }
-  .lp .totals dd {
-    font-size: 1.75rem;
+  .lp .calc h3 {
+    font-size: 1.5rem;
+  }
+  .lp .calc .total {
+    font-size: 3.25rem;
   }
   .lp .faq summary {
     font-size: 1.1875rem;
@@ -1530,4 +2049,308 @@
 /* The sample call has its own heading now: land below the fixed nav when the Product link jumps here. */
 .lp #product {
   scroll-margin-top: 96px;
+}
+
+/* Phones: name, a compact Create account and the menu button, all 40px tall and evenly spaced. */
+@media (max-width: 640px) {
+  .lp .nav .bar {
+    gap: 8px;
+    height: 60px;
+    padding: 0 10px 0 18px;
+  }
+  .lp .nav .logo {
+    font-size: 1.125rem;
+  }
+  .lp .nav .logo svg {
+    width: 22px;
+    height: 19px;
+  }
+  .lp .nav .btn.go {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 0.9375rem;
+  }
+  .lp .nav .arr {
+    display: none;
+  }
+  .lp .nav .menu {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+}
+
+/* Phones: every section heading and its lede start on the left, like the rest of the page reads.
+   Centred multi-line text is harder to scan on a narrow screen. The closing band stays centred. */
+@media (max-width: 640px) {
+  .lp .sec .center,
+  .lp .story .center {
+    margin-left: 0;
+    margin-right: 0;
+    text-align: left;
+  }
+}
+
+/* Sample call section header: heading left, what to do right. */
+.lp .shead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  align-items: end;
+  gap: 24px 64px;
+  max-width: 1216px;
+  margin: 0 auto;
+}
+.lp .shead .h2,
+.lp .shead .lede {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .lp .shead {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The live demo: one dark card, the talk on the left with the ribbon moving to the voices, and beside it what to do,
+   then the job the call is about. */
+.lp .trycall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 25rem;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--r);
+  background: var(--inkbg);
+  scroll-margin-top: 112px;
+}
+.lp .trycall .talk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 36rem;
+  padding: 40px;
+}
+.lp .trycall .say {
+  max-width: 38rem;
+  min-height: 8.5rem;
+}
+.lp .trycall h3 {
+  margin: 0;
+  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.lp .trycall .say p {
+  margin: 12px 0 0;
+  font-size: 1.0625rem;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+.lp .trycall .say .who {
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+.lp .trycall .strands {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  margin: 0 -40px;
+}
+.lp .trycall .strands canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lp .trycall .act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  min-height: 52px;
+}
+.lp .trycall [role='alert'] {
+  margin-top: 20px;
+}
+.lp .btn.end {
+  background: #d92d20;
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp .btn.end:hover {
+    background: #b42318;
+  }
+}
+/* The call's status, on the dark card: the same height and shape as the button beside it. */
+.lp .trycall .lbar {
+  height: 52px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  background: var(--bg2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 1.0625rem;
+}
+.lp .trycall .lbar > span:first-child {
+  color: #a58cff;
+}
+.lp .trycall .lbar [role='status'] {
+  color: var(--ink);
+}
+.lp .trycall .lbar span:has(> time) {
+  height: 36px;
+  padding: 0 14px;
+  background: rgb(244 239 230 / 0.08);
+  color: var(--ink2);
+  font-size: 0.9375rem;
+}
+.lp .trycall .lbar span:has(> time) > span[aria-hidden] {
+  background: #f97066;
+}
+.lp .trycall .side {
+  min-width: 0;
+  padding: 40px 32px;
+  background: var(--raised);
+}
+.lp .trycall .side ol {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp .trycall .side li {
+  display: flex;
+  gap: 16px;
+}
+.lp .trycall .side li > span {
+  flex: none;
+  width: 1ch;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink3);
+}
+.lp .trycall .side li p {
+  margin: 0;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+.lp .trycall .side b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lp .trycall .sheet {
+  padding: 24px;
+  border-radius: 16px;
+}
+.lp .trycall .sheet h4 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.lp .trycall .sheet dl {
+  margin: 12px 0 0;
+}
+.lp .trycall .sheet dl > div {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.lp .trycall .sheet dt {
+  font-size: 0.875rem;
+  color: var(--ink3);
+}
+.lp .trycall .sheet dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.lp .trycall .sheet p {
+  margin: 16px 0 0;
+  font-size: 0.9375rem;
+  color: var(--ink2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lp .trycall .sheet {
+    animation: trycall-in 420ms var(--ease-out) both;
+  }
+}
+@keyframes trycall-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+@media (max-width: 1000px) {
+  .lp .trycall {
+    grid-template-columns: 1fr;
+  }
+  .lp .trycall .talk {
+    min-height: 32rem;
+    padding: 28px 24px;
+  }
+  .lp .trycall .strands {
+    min-height: 170px;
+    margin: 0 -24px;
+  }
+  .lp .trycall .side {
+    padding: 28px 24px;
+  }
+}
+
+/* The hero's "Talk to HRVoice now": the demo card opens over the page, where the visitor is. */
+.lp dialog.talk-over {
+  width: min(72rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
+  overflow: auto;
+}
+.lp dialog.talk-over[open] {
+  animation: talk-over-in 0.36s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.lp dialog.talk-over::backdrop {
+  background: rgb(5 5 5 / 0.72);
+  backdrop-filter: blur(8px);
+  animation: talk-back-in 0.3s ease-out both;
+}
+.lp dialog.talk-over .talk-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid rgb(244 239 230 / 0.2);
+  background: rgb(20 18 16 / 0.7);
+  color: #f4efe6;
+}
+.lp dialog.talk-over .talk-close svg {
+  width: 18px;
+  height: 18px;
+}
+@keyframes talk-over-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+@keyframes talk-back-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp dialog.talk-over[open],
+  .lp dialog.talk-over::backdrop {
+    animation: none;
+  }
 }

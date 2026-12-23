@@ -13,7 +13,7 @@ export class HRVoiceApi implements ICredentialType {
       default: '',
       required: true,
       description:
-        'Create one in HRVoice under Settings → Developers with the jobs, candidates, calls, results, webhooks and support scopes. Keys starting hrv_test_ place free calls on a test line.',
+        'Create one in HRVoice under Settings → Developers with the jobs, candidates, calls, results, webhooks and support scopes. Keys starting nx_test_ make practice calls: no one’s phone rings.',
     },
     {
       displayName: 'API URL',

@@ -71,16 +71,21 @@ export interface ToolExecutor {
 /** A hard ceiling on a single tool call, independent of the turn budget. */
 const TOOL_TIMEOUT_MS = 5_000;
 
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+/**
+ * Runs a tool with a deadline. At the deadline the caller gets "too long" and the tool's signal is aborted, so
+ * a slow write that finishes later is refused (assertLive) instead of landing after the failure was reported.
+ */
+export async function runWithDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
-      promise,
+      run(controller.signal),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new ToolBusinessError('The tool took too long to respond.')),
-          ms,
-        );
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new ToolBusinessError('The tool took too long to respond.'));
+        }, ms);
       }),
     ]);
   } finally {
@@ -191,14 +196,16 @@ export function createToolExecutor(
 
       // ---- Execute -------------------------------------------------------
       try {
-        const output = await withTimeout(
-          impl.run(call.input, {
-            organizationId: actor.organizationId,
-            sessionId,
-            // Ties a retry to the SAME logical call, so a duplicated request
-            // is one business action rather than two (§19).
-            idempotencyKey: `${sessionId}:${call.callId}`,
-          }),
+        const output = await runWithDeadline(
+          (signal) =>
+            impl.run(call.input, {
+              organizationId: actor.organizationId,
+              sessionId,
+              // Ties a retry to the SAME logical call, so a duplicated request
+              // is one business action rather than two (§19).
+              idempotencyKey: `${sessionId}:${call.callId}`,
+              signal,
+            }),
           TOOL_TIMEOUT_MS,
         );
 

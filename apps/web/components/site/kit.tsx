@@ -17,6 +17,7 @@ export const WORDMARK = 'HRVoice';
 /** The page's sections, in page order: the header's links, the menu sheet and the footer. */
 export const SECTIONS: readonly SiteMenuLink[] = [
   { href: '#product', label: 'Product' },
+  { href: '#try', label: 'Try it' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#pricing', label: 'Pricing' },
   { href: '#faq', label: 'FAQ' },

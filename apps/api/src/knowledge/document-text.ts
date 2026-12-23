@@ -5,18 +5,29 @@
 
 import { ApiError } from '../errors.js';
 
-export async function extractDocumentText(
+/** A piece of a document with the page (or slide) it came from; `page` is null for formats without pages. */
+export interface DocumentPage {
+  readonly page: number | null;
+  readonly text: string;
+}
+
+export async function extractDocumentText(contentType: string, bytes: Uint8Array): Promise<string> {
+  return (await extractDocumentPages(contentType, bytes)).map((p) => p.text).join('\n\n');
+}
+
+export async function extractDocumentPages(
   contentType: string,
   bytes: Uint8Array,
-): Promise<string> {
+): Promise<DocumentPage[]> {
+  const whole = (text: string): DocumentPage[] => [{ page: null, text }];
   switch (contentType) {
     case 'text/plain':
     case 'text/markdown':
-      return decodeUtf8Text(bytes);
+      return whole(decodeUtf8Text(bytes));
     case 'application/pdf':
       return extractPdf(bytes);
     case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-      return extractDocx(bytes);
+      return whole(await extractDocx(bytes));
     case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
       return extractPptx(bytes);
     default:
@@ -44,15 +55,19 @@ function decodeUtf8Text(bytes: Uint8Array): string {
   return normalizeText(decoded);
 }
 
-async function extractPdf(bytes: Uint8Array): Promise<string> {
-  let parser: { getText: () => Promise<{ text: string }>; destroy: () => Promise<void> } | null =
+async function extractPdf(bytes: Uint8Array): Promise<DocumentPage[]> {
+  let parser: { getText: () => Promise<{ text: string; pages?: { num: number; text: string }[] }>; destroy: () => Promise<void> } | null =
     null;
   try {
     const { PDFParse } = await import('pdf-parse');
     parser = new PDFParse({ data: Buffer.from(bytes) });
     const result = await parser.getText();
-    const text = normalizeText(result.text ?? '');
-    if (!text) {
+    const pages = (result.pages ?? [])
+      .map((p) => ({ page: p.num, text: normalizeText(p.text ?? '') }))
+      .filter((p) => p.text);
+    // A reader that gives no page list still gives the whole text.
+    const text = pages.length > 0 ? '' : normalizeText(result.text ?? '');
+    if (pages.length === 0 && !text) {
       throw ApiError.validation([
         {
           field: 'content',
@@ -61,7 +76,7 @@ async function extractPdf(bytes: Uint8Array): Promise<string> {
         },
       ]);
     }
-    return text;
+    return pages.length > 0 ? pages : [{ page: null, text }];
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw ApiError.validation([
@@ -106,7 +121,7 @@ async function extractDocx(bytes: Uint8Array): Promise<string> {
   }
 }
 
-async function extractPptx(bytes: Uint8Array): Promise<string> {
+async function extractPptx(bytes: Uint8Array): Promise<DocumentPage[]> {
   try {
     const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(Buffer.from(bytes));
@@ -114,19 +129,18 @@ async function extractPptx(bytes: Uint8Array): Promise<string> {
       .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-    const parts: string[] = [];
-    for (const name of slideFiles) {
+    const parts: DocumentPage[] = [];
+    for (const [i, name] of slideFiles.entries()) {
       const xml = await zip.files[name]!.async('string');
       const text = xml
         .replace(/<a:t[^>]*>/g, '')
         .replace(/<\/a:t>/g, ' ')
         .replace(/<[^>]+>/g, ' ');
       const cleaned = normalizeText(text);
-      if (cleaned) parts.push(cleaned);
+      if (cleaned) parts.push({ page: i + 1, text: cleaned });
     }
 
-    const joined = normalizeText(parts.join('\n\n'));
-    if (!joined) {
+    if (parts.length === 0) {
       throw ApiError.validation([
         {
           field: 'content',
@@ -134,7 +148,7 @@ async function extractPptx(bytes: Uint8Array): Promise<string> {
         },
       ]);
     }
-    return joined;
+    return parts;
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw ApiError.validation([

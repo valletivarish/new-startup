@@ -17,6 +17,8 @@ import type { Logger } from 'pino';
 export const EMAIL_QUEUE = 'notifications.email';
 export const DOCUMENT_QUEUE = 'knowledge.document.process';
 export const CALL_QUEUE = 'calls.place';
+/** What a call leaves behind (answers, outcome, summary, the call-ended event), worked out after it ends. */
+export const CALL_RESULT_QUEUE = 'calls.result';
 export const WEBHOOK_QUEUE = 'webhooks.deliver';
 export const SUPPORT_QUEUE = 'support.unanswered';
 /** Zoho Recruit: one connection's sync, the 15-minute schedule that fans out, and note delivery. */
@@ -55,6 +57,14 @@ export interface CallJob {
   readonly callRequestId: string;
 }
 
+/** One ended call's results to work out. Ids only; the transcript stays in voice_sessions (RLS). */
+export interface CallResultJob {
+  readonly organizationId: string;
+  readonly voiceSessionId: string;
+  /** The carrier's call id the voice service posted the result under. */
+  readonly callId: string;
+}
+
 export interface EmailJob {
   readonly to: string;
   readonly subject: string;
@@ -81,17 +91,25 @@ export interface DocumentJob {
   readonly version: number;
 }
 
+/** Read a website source again (BRD I3): its pages become, or update, the source's documents. Ids only. */
+export interface WebsiteJob {
+  readonly organizationId: string;
+  readonly actorUserId: string;
+  readonly sourceId: string;
+}
+
 export interface JobQueue {
   start(): Promise<void>;
   stop(): Promise<void>;
   enqueueEmail(job: EmailJob, idempotencyKey?: string): Promise<void>;
   enqueueDocumentProcessing(
-    job: DocumentJob,
+    job: DocumentJob | WebsiteJob,
     idempotencyKey?: string,
   ): Promise<void>;
   /** `startAfter` holds the job until then (calls outside calling hours). */
   enqueueCall(job: CallJob, startAfter?: Date): Promise<void>;
   enqueueWebhook(job: WebhookJob): Promise<void>;
+  enqueueCallResult(job: CallResultJob): Promise<void>;
   enqueueSupportCheck(job: SupportJob, startAfter: Date): Promise<void>;
   enqueueZohoSync(job: ZohoSyncJob): Promise<void>;
   enqueueZohoNote(job: ZohoNoteJob): Promise<void>;
@@ -154,6 +172,11 @@ export function createJobQueue(
         retentionSeconds: 3 * 86_400,
         deleteAfterSeconds: 3600,
       });
+      await boss.createQueue(CALL_RESULT_QUEUE, {
+        // Ids only. Extraction takes up to a minute; retries are 30 s doubling, so a few hours at most.
+        retentionSeconds: 2 * 86_400,
+        deleteAfterSeconds: 3600,
+      });
       await boss.createQueue(SUPPORT_QUEUE, {
         // Ids only (ticket ref + message id); the thread stays in support_messages (RLS).
         retentionSeconds: 86_400,
@@ -164,7 +187,7 @@ export function createJobQueue(
         await boss.createQueue(name, { retentionSeconds: 3 * 86_400, deleteAfterSeconds: 3600 });
       }
       logger.info(
-        { queues: [EMAIL_QUEUE, DOCUMENT_QUEUE, CALL_QUEUE, WEBHOOK_QUEUE, SUPPORT_QUEUE, ZOHO_SYNC_QUEUE, ZOHO_TICK_QUEUE, ZOHO_NOTE_QUEUE] },
+        { queues: [EMAIL_QUEUE, DOCUMENT_QUEUE, CALL_QUEUE, WEBHOOK_QUEUE, CALL_RESULT_QUEUE, SUPPORT_QUEUE, ZOHO_SYNC_QUEUE, ZOHO_TICK_QUEUE, ZOHO_NOTE_QUEUE] },
         'jobs.queue_ready',
       );
     },
@@ -179,7 +202,8 @@ export function createJobQueue(
         retryLimit: 3,
         retryDelay: 15,
         retryBackoff: true,
-        expireInSeconds: 600,
+        // Reading a website takes minutes (up to 50 pages); indexing one document takes seconds.
+        expireInSeconds: 'sourceId' in job ? 1800 : 600,
         ...(idempotencyKey ? { singletonKey: idempotencyKey } : {}),
       });
     },
@@ -204,6 +228,18 @@ export function createJobQueue(
         retryDelayMax: 21_600,
         retentionSeconds: 3 * 86_400,
         expireInSeconds: 60,
+      });
+    },
+
+    async enqueueCallResult(job) {
+      await boss.send(CALL_RESULT_QUEUE, job as unknown as object, {
+        // The work is safe to run twice, so a retry after a crash or a database blip is fine.
+        retryLimit: 5,
+        retryDelay: 30,
+        retryBackoff: true,
+        expireInSeconds: 600,
+        // One per call, however often the voice service posts the result.
+        singletonKey: job.voiceSessionId,
       });
     },
 

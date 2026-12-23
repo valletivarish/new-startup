@@ -46,6 +46,8 @@ describe('nextAction', () => {
       label: 'Start calling',
       tab: 'people',
     });
+    // Real calls off: no button says Start calling.
+    expect(nextAction(null, counts({ total: 10, notCalled: 6 }), 'abc', true).label).toBe('Hear a practice call');
   });
 
   it('otherwise says all caught up', () => {

@@ -1,21 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleX, PhoneMissed, PhoneOff } from "lucide-react";
-import type { ReactNode } from "react";
-import { DayChart, ShareBars } from "@/components/analytics/charts";
-import { cn } from "@/components/ui/cn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExamplePreview } from "@/components/ui/example-preview";
-import { StatusBadge } from "@/components/ui/state-tag";
+import { cn } from "@/lib/utils";
 import { getHiringActivity, type HiringActivity } from "@/lib/api";
-import { toPublicId } from "@/lib/public-id";
 
 /*
   The home dashboard above the job list: today's numbers, calls over the last 30 days,
   where each open job stands, and usage against the limits. One request (GET /hiring/activity).
 */
+
+export { CallsOverTime, Pipeline, Usage } from "./activity-cards";
+import { CallsOverTime, Pipeline, Stat, Usage } from "./activity-cards";
 
 export const activityQueryKey = ["hiring-activity"] as const;
 
@@ -26,253 +23,6 @@ export function useHiringActivity(enabled: boolean) {
     enabled,
     refetchOnWindowFocus: true,
   });
-}
-
-const CARD =
-  "rounded-card border border-border bg-canvas p-5 shadow-card sm:p-6";
-
-function Card({
-  title,
-  note,
-  className,
-  children,
-}: {
-  title: string;
-  note?: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className={cn(CARD, className)} aria-label={title}>
-      <h2 className="m-0 text-label font-semibold text-text">{title}</h2>
-      {note ? <p className="mb-0 mt-1 text-meta text-text-3">{note}</p> : null}
-      <div className="mt-5">{children}</div>
-    </section>
-  );
-}
-
-/** One cell of the numbers row: a label and a figure, nothing else. */
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="px-5 py-4 sm:px-6">
-      <p className="m-0 text-meta text-text-2">{label}</p>
-      <p className="m-0 mt-2 text-[1.75rem] font-semibold leading-none tabular-nums text-text">{value}</p>
-    </div>
-  );
-}
-
-const DAY_MS = 86_400_000;
-
-function CallsOverTime({ daily }: { daily: HiringActivity["daily"] }) {
-  const days = daily.map((d) => {
-    const start = Date.parse(`${d.day}T00:00:00Z`);
-    return {
-      start,
-      day: new Date(start).getUTCDate(),
-      calls: d.answered + d.noAnswer + d.busy + d.notConnected,
-    };
-  });
-  const sum = (k: keyof Omit<HiringActivity["daily"][number], "day">) =>
-    daily.reduce((n, d) => n + d[k], 0);
-  const total = days.reduce((n, d) => n + d.calls, 0);
-  return (
-    <Card
-      title="Calls in the last 30 days"
-      note={
-        total === 0
-          ? "No calls yet. Each phone call HRVoice places shows here by day."
-          : `${total} ${total === 1 ? "call" : "calls"} placed`
-      }
-      className="lg:col-span-2"
-    >
-      <DayChart
-        days={days}
-        loadedFrom={days[0]?.start ?? Date.now() - 29 * DAY_MS}
-      />
-      {total > 0 ? (
-        <div className="mt-6">
-          <ShareBars
-            label="How calls ended"
-            total={total}
-            rows={[
-              {
-                key: "answered",
-                label: (
-                  <StatusBadge tone="success" icon={CircleCheck}>
-                    Connected
-                  </StatusBadge>
-                ),
-                count: sum("answered"),
-              },
-              {
-                key: "no-answer",
-                label: (
-                  <StatusBadge tone="warning" icon={PhoneMissed}>
-                    Rang out
-                  </StatusBadge>
-                ),
-                count: sum("noAnswer"),
-              },
-              {
-                key: "busy",
-                label: (
-                  <StatusBadge tone="warning" icon={PhoneOff}>
-                    Line busy
-                  </StatusBadge>
-                ),
-                count: sum("busy"),
-              },
-              {
-                key: "failed",
-                label: (
-                  <StatusBadge tone="danger" icon={CircleX}>
-                    Didn’t connect
-                  </StatusBadge>
-                ),
-                count: sum("notConnected"),
-              },
-            ]}
-          />
-        </div>
-      ) : null}
-    </Card>
-  );
-}
-
-function Meter({
-  label,
-  used,
-  limit,
-}: {
-  label: string;
-  used: number;
-  limit: number;
-}) {
-  const share = limit > 0 ? Math.min(1, used / limit) : 0;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-meta text-text-2">{label}</span>
-        <span className="text-meta tabular-nums text-text">
-          <span className="font-semibold">{used}</span> of {limit}
-        </span>
-      </div>
-      <div
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={limit}
-        aria-valuenow={used}
-        className="mt-2 h-2 rounded-pill bg-muted"
-      >
-        <div
-          className={cn(
-            "h-full rounded-pill",
-            share >= 1 ? "bg-destructive" : "bg-primary",
-          )}
-          style={{ width: `${share * 100}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function Usage({ usage }: { usage: NonNullable<HiringActivity["usage"]> }) {
-  return (
-    <Card
-      title="Usage"
-      note="There’s a limit on calls at the same time and calls per day. Calls over a limit wait and start by themselves when a slot frees up."
-    >
-      <p className="m-0 text-meta text-text-2">Call minutes this month</p>
-      <p className="m-0 mt-1 text-[1.5rem] font-semibold leading-none tabular-nums text-text">
-        {usage.minutesThisMonth}
-      </p>
-      <div className="mt-6 space-y-5">
-        <Meter
-          label="Calls live now"
-          used={usage.liveCalls}
-          limit={usage.liveCallLimit}
-        />
-        <Meter
-          label="Calls today"
-          used={usage.callsToday}
-          limit={usage.dailyCallLimit}
-        />
-      </div>
-    </Card>
-  );
-}
-
-function Pipeline({ jobs }: { jobs: HiringActivity["pipeline"] }) {
-  if (jobs.length === 0) return null;
-  const head =
-    "px-3 py-2 text-left text-meta font-medium text-text-3 first:pl-0";
-  const cell = "px-3 py-3 tabular-nums text-text first:pl-0";
-  return (
-    <Card
-      title="Where each job stands"
-      note="Open and draft jobs. The sort uses each person’s latest call against the job’s requirements."
-      className="lg:col-span-3"
-    >
-      <div className="-mx-1 overflow-x-auto px-1">
-        <table className="w-full min-w-[36rem] border-collapse text-label">
-          <thead>
-            <tr className="border-b border-border">
-              <th scope="col" className={head}>
-                Job
-              </th>
-              <th scope="col" className={cn(head, "text-right")}>
-                People
-              </th>
-              <th scope="col" className={cn(head, "text-right")}>
-                Called
-              </th>
-              <th scope="col" className={cn(head, "text-right")}>
-                Meets all
-              </th>
-              <th scope="col" className={cn(head, "text-right")}>
-                Needs a look
-              </th>
-              <th scope="col" className={cn(head, "text-right")}>
-                Doesn’t meet
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((j) => (
-              <tr
-                key={j.jobId}
-                className="border-b border-border last:border-0"
-              >
-                <th
-                  scope="row"
-                  className={cn(cell, "max-w-[16rem] truncate font-medium")}
-                >
-                  <Link
-                    href={`/jobs/${toPublicId(j.jobId)}/people`}
-                    className="text-text hover:text-accent hover:underline"
-                  >
-                    {j.jobTitle}
-                  </Link>
-                </th>
-                <td className={cn(cell, "text-right")}>{j.people}</td>
-                <td className={cn(cell, "text-right")}>{j.called}</td>
-                <td className={cn(cell, "text-right text-status-success-text")}>
-                  {j.meetsAll}
-                </td>
-                <td className={cn(cell, "text-right text-status-warning-text")}>
-                  {j.check}
-                </td>
-                <td className={cn(cell, "text-right text-text-2")}>
-                  {j.doesntMeet}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
 }
 
 /** Nothing to chart yet: no call in 30 days, nobody added to a job, nothing held. */
@@ -298,7 +48,7 @@ const STEPS = [
   },
   {
     title: "HRVoice calls them",
-    body: "You get each person’s answers, a summary and the recording, then decide who moves forward.",
+    body: "You get each person’s answers, a summary and the recording, then decide who to shortlist.",
   },
 ];
 
@@ -347,20 +97,53 @@ function ActivityEmpty() {
 
 export function ActivityDashboard({ activity }: { activity: HiringActivity }) {
   if (!hasActivity(activity)) return <ActivityEmpty />;
-  const { today } = activity;
   return (
     <div className="mb-8 space-y-4">
-      <div className="grid grid-cols-2 divide-border overflow-hidden rounded-card border border-border bg-canvas lg:grid-cols-4 lg:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l [&>*:nth-child(2n)]:border-border lg:[&>*]:border-l-0">
-        <Stat label="Calls today" value={today.callsPlaced} />
-        <Stat label="Waiting for your decision" value={today.awaitingReview} />
-        <Stat label="Meet every requirement" value={today.meetsAll} />
-        <Stat label="Waiting to be called" value={today.scheduled} />
-      </div>
+      <TodayNumbers today={activity.today} />
       <div className="grid gap-4 lg:grid-cols-3">
         <CallsOverTime daily={activity.daily} />
         {activity.usage ? <Usage usage={activity.usage} /> : null}
         <Pipeline jobs={activity.pipeline} />
       </div>
+    </div>
+  );
+}
+
+/** Today's four figures in one strip. */
+export const TODAY_FIGURES = [
+  { key: "calls", label: "Calls today" },
+  { key: "decision", label: "Waiting for your decision" },
+  { key: "meets", label: "Meet all requirements" },
+  { key: "waiting", label: "Calls waiting to go out" },
+] as const;
+export type TodayFigure = (typeof TODAY_FIGURES)[number]["key"];
+
+/** Today's figures in one strip; `show` picks which (all four when left out). A figure that is zero is not drawn: it says nothing. */
+export function TodayNumbers({
+  today,
+  show,
+  className,
+}: {
+  today: HiringActivity["today"];
+  show?: readonly TodayFigure[];
+  className?: string;
+}) {
+  const value: Record<TodayFigure, number> = {
+    calls: today.callsPlaced,
+    decision: today.awaitingReview,
+    meets: today.meetsAll,
+    waiting: today.scheduled,
+  };
+  const figures = TODAY_FIGURES.filter((f) => (!show || show.includes(f.key)) && value[f.key] > 0);
+  if (figures.length === 0) return null;
+  return (
+    // Hairlines between cells at any count and width: the 1px gaps show the border colour behind.
+    <div className={cn("grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-px overflow-hidden rounded-card border border-border bg-border", className)}>
+      {figures.map((f) => (
+        <div key={f.key} className="bg-canvas">
+          <Stat label={f.label} value={value[f.key]} />
+        </div>
+      ))}
     </div>
   );
 }

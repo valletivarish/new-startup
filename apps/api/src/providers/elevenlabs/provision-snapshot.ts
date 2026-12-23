@@ -56,8 +56,12 @@ export interface VoiceProvisionSnapshot {
   readonly voiceStyle?: string;
   /** Own loop, Google voice: the voice's gender, for languages that gender the speaker's verbs. */
   readonly speaker?: 'woman' | 'man';
+  /** A dearer voice or listener: billed at the premium rate. */
+  readonly premium?: true;
   /** The job's requirements at call start; the fit is scored against these (absent = pre-0035). */
   readonly requirements?: JobRequirements | null;
+  /** Own loop: the tools this call may run besides stop_calling (look_up when the documents are searched). */
+  readonly tools?: readonly string[];
 }
 
 export function fingerprintKnowledgeContent(content: string): string {
@@ -82,7 +86,9 @@ export function buildVoiceProvisionSnapshot(input: {
   ttsModel?: string;
   voiceStyle?: string;
   speaker?: 'woman' | 'man';
+  premium?: boolean;
   requirements?: JobRequirements | null;
+  tools?: readonly string[];
   frozenAt?: string;
 }): VoiceProvisionSnapshot {
   const jobId = input.jobId ?? null;
@@ -122,7 +128,9 @@ export function buildVoiceProvisionSnapshot(input: {
     ...(input.ttsModel ? { ttsModel: input.ttsModel } : {}),
     ...(input.voiceStyle ? { voiceStyle: input.voiceStyle } : {}),
     ...(input.speaker ? { speaker: input.speaker } : {}),
+    ...(input.premium ? { premium: true } : {}),
     ...(input.requirements !== undefined ? { requirements: input.requirements } : {}),
+    ...(input.tools ? { tools: [...input.tools] } : {}),
   };
 }
 

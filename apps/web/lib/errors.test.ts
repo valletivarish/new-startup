@@ -208,9 +208,9 @@ describe('toUserMessage', () => {
   it('403: no access, the server’s own reason when it gives one', () => {
     const m = toUserMessage(err(403, { message: 'You do not have permission to do this' }));
     expect(m.action).toBe('contact_admin');
-    expect(messageText(m)).toBe('You don’t have access to this. Ask a workspace admin.');
+    expect(messageText(m)).toBe('You don’t have access to this. Ask an admin of your company.');
     expect(toUserMessage(err(403), 'invite people').detail).toBe(
-      'You don’t have access to this. Ask a workspace admin.',
+      'You don’t have access to this. Ask an admin of your company.',
     );
     const own = toUserMessage(err(403, { code: 'forbidden', message: 'Only an Owner can invite an Owner' }), 'send the invite');
     expect(messageText(own)).toBe('Couldn’t send the invite. Only an Owner can invite an Owner.');
@@ -224,6 +224,8 @@ describe('toUserMessage', () => {
       action: null,
     });
     expect(toUserMessage(err(404), 'open the candidate').title).toBe('Couldn’t open the candidate');
+    // An address with no real id in it ("/campaigns/undefined") is the same: nothing is there.
+    expect(toUserMessage(err(422, { message: 'Validation failed', errors: [{ field: '(body)', message: 'Invalid UUID' }] })).detail).toBe(m.detail);
   });
 
   it('409: shows plain server text, our sentence otherwise', () => {

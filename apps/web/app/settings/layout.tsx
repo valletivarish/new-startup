@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * Settings (spec 7.11, D2): one real route per part of the workspace, so each has its own link.
+ * Settings (spec 7.11, D2): one real route per part of the company's settings, so each has its own link.
  * The menu is SETTINGS_SECTIONS filtered by what the person may use; a direct URL to a part
  * they can't use shows the "no access" state instead of the page.
  */
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { House, Lock } from 'lucide-react';
+import { ChevronDown, House, Lock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { ZOHO_STATUS_KEY } from '@/components/settings/connected-systems';
 import { Button } from '@/components/ui/button';
@@ -20,17 +20,11 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Alert } from '@/components/ui/notice';
 import { PageHeader, PageMain } from '@/components/ui/page-header';
 import { SkeletonCard, useHeldLoading } from '@/components/ui/skeleton';
-import { TAB_LIST, TAB_LIST_FLUSH, TAB_TRIGGER } from '@/components/ui/tabs';
 import { getZohoStatus } from '@/lib/connected-systems';
 import { toUserMessage } from '@/lib/errors';
 import { useOnline } from '@/lib/use-online';
-import { visibleSections } from './sections';
+import { canOpenSources, menuSlugFor, visibleSections } from './sections';
 import { useSettings } from './use-settings';
-
-const GROUPS = [
-  { id: 'workspace', label: 'Workspace' },
-  { id: 'you', label: 'You' },
-] as const;
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const { me, profile, hasOrg, can } = useSettings();
@@ -43,29 +37,21 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     queryFn: getZohoStatus,
     enabled: hasOrg && can('integrations.read'),
   });
-  const sections = visibleSections({
+  const context = {
     hasOrg,
     can,
     sourcesAvailable: Boolean(zoho.data?.available || zoho.data?.connection),
-  });
+    // An older answer without the list means every product.
+    hasProduct: (id: string) => profile?.activeOrganization?.products?.includes(id) ?? true,
+  };
+  const sections = visibleSections(context);
   const current = pathname.split('/')[2] ?? '';
-  // On a phone the tab row scrolls sideways; bring the open part into view (e.g. after a reload).
-  const tabsRef = useRef<HTMLElement>(null);
-  const hasTabs = Boolean(profile);
-  useEffect(() => {
-    const nav = tabsRef.current;
-    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !tab) return;
-    // Just far enough to show it, not centred: centring cut the first tab in half on a phone.
-    const n = nav.getBoundingClientRect();
-    const t = tab.getBoundingClientRect();
-    if (t.left < n.left) nav.scrollLeft -= n.left - t.left + 16;
-    else if (t.right > n.right) nav.scrollLeft += t.right - n.right + 16;
-  }, [current, hasTabs, sections.length]);
+  // The hiring-system page has no menu entry: Connections stays open while it is shown.
+  const open = menuSlugFor(current);
   // Wait for the status before judging /settings/sources, so a deep link doesn't flash "no access".
   const waitingOnSources = current === 'sources' && hasOrg && can('integrations.read') && zoho.isPending;
 
-  // With no workspace the app shell shows the no-workspace screen on every part except Your account.
+  // With no company the app shell shows the no-company screen on every part except Your account.
 
   let body: ReactNode = null;
   if (me.isError) {
@@ -84,7 +70,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       const m = toUserMessage(zoho.error, 'load your connected systems');
       body = <ErrorState title={m.title} cause={m.detail} onRetry={() => void zoho.refetch()} retrying={zoho.isFetching} />;
     }
-  } else if (sections.some((s) => s.slug === current)) {
+  } else if (sections.some((s) => s.slug === current) || (current === 'sources' && canOpenSources(context))) {
     body = children;
   } else if (current === 'sources' && hasOrg && can('integrations.read') && zoho.isError) {
     // A failed status check is not "no access": say what happened and let them retry.
@@ -95,7 +81,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       <EmptyState
         icon={<Lock />}
         title="No hiring system to connect here"
-        description="This workspace has none set up to connect."
+        description="Your company has none set up to connect."
       />
     );
   } else if (hasOrg) {
@@ -103,22 +89,38 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       <EmptyState
         icon={<Lock />}
         title="This part of Settings isn’t shared with you"
-        description="Ask a workspace admin to give you access."
+        description="Ask an admin of your company to give you access."
       />
     );
   }
 
+  const list = (
+    <ul className="space-y-0.5">
+      {sections.map((s) => (
+        <li key={s.slug}>
+          <Link
+            href={`/settings/${s.slug}`}
+            aria-current={s.slug === open ? 'page' : undefined}
+            className={cn(
+              'flex min-h-11 items-center rounded-input px-3 text-label text-text-2 no-underline transition-colors hover:bg-muted hover:text-text md:min-h-9',
+              s.slug === open && 'bg-muted font-medium text-text',
+            )}
+          >
+            {s.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <AppShell profile={profile}>
       <PageMain>
-        <PageHeader
-          title="Settings"
-          accent="for your workspace"
-        />
+        <PageHeader title="Settings" />
         {profile && !hasOrg ? (
           <Alert
             kind="info"
-            title="You’re not in a workspace yet"
+            title="You’re not in a company yet"
             action={
               <Button asChild variant="secondary" size="sm">
                 <Link href="/jobs">
@@ -133,49 +135,20 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         ) : null}
         {profile ? (
           <div className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-10">
-            {/* Wide screens: a side menu in two groups, the pattern most work apps use for settings. */}
-            <nav aria-label="Settings sections" className="sticky top-6 hidden space-y-6 md:block">
-              {GROUPS.map((g) => {
-                const items = sections.filter((s) => s.group === g.id);
-                if (!items.length) return null;
-                return (
-                  <div key={g.id}>
-                    <p className="mb-2 px-3 text-caption font-medium text-text-3">{g.label}</p>
-                    <ul className="space-y-0.5">
-                      {items.map((s) => (
-                        <li key={s.slug}>
-                          <Link
-                            href={`/settings/${s.slug}`}
-                            aria-current={s.slug === current ? 'page' : undefined}
-                            className={cn(
-                              'flex min-h-9 items-center rounded-input px-3 text-label text-text-2 no-underline transition-colors hover:bg-muted hover:text-text',
-                              s.slug === current && 'bg-muted font-medium text-text',
-                            )}
-                          >
-                            {s.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+            {/* One list. A side menu on wide screens; on a phone it opens from the name of the open part. */}
+            <nav aria-label="Settings sections" className="sticky top-6 hidden md:block">
+              {list}
             </nav>
-            {/* Phones: one row that scrolls sideways. */}
-            <nav ref={tabsRef} aria-label="Settings sections" className={cn(TAB_LIST, TAB_LIST_FLUSH, 'mb-2 md:hidden')}>
-              {sections.map((s) => (
-                <Link
-                  key={s.slug}
-                  href={`/settings/${s.slug}`}
-                  className={TAB_TRIGGER}
-                  data-state={s.slug === current ? 'active' : 'inactive'}
-                  aria-current={s.slug === current ? 'page' : undefined}
-                >
-                  {s.label}
-                </Link>
-              ))}
+            <nav aria-label="Settings sections" className="md:hidden">
+              <details key={open} className="group rounded-input border border-border">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-label font-medium text-text">
+                  {sections.find((s) => s.slug === open)?.label ?? 'Settings'}
+                  <ChevronDown aria-hidden className="size-4 text-text-3 group-open:rotate-180" strokeWidth={1.5} />
+                </summary>
+                <div className="pb-2">{list}</div>
+              </details>
             </nav>
-            <div className="min-w-0 pt-6 md:pt-0">{body}</div>
+            <div className="min-w-0 pt-4 md:pt-0">{body}</div>
           </div>
         ) : (
           <div className="pt-6">{body}</div>

@@ -14,14 +14,18 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 import { organizations } from './organizations.js';
+import { agents } from './agents.js';
 import { users } from './auth.js';
+import { contacts } from './contacts.js';
 import { jobs, candidates } from './hiring.js';
 import { voiceSessions } from './voice.js';
 
@@ -87,12 +91,13 @@ export const callRequests = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     organizationId: orgId(),
-    jobId: uuid('job_id')
-      .notNull()
-      .references(() => jobs.id, { onDelete: 'cascade' }),
-    candidateId: uuid('candidate_id')
-      .notNull()
-      .references(() => candidates.id, { onDelete: 'cascade' }),
+    /** A recruitment call has a job and a candidate; any other call an agent and a contact (0054, checked in SQL). */
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'cascade' }),
+    candidateId: uuid('candidate_id').references(() => candidates.id, { onDelete: 'cascade' }),
+    agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    /** service | promotional */
+    purpose: text('purpose').notNull().default('service'),
     source: text('source').notNull(),
     status: text('status').notNull().default('queued'),
     reason: text('reason'),
@@ -104,15 +109,43 @@ export const callRequests = pgTable(
     createdByKeyId: uuid('created_by_key_id').references(() => apiKeys.id, {
       onDelete: 'set null',
     }),
+    /** The ended call this one follows up (0053); at most one follow-up per call. */
+    followsVoiceSessionId: uuid('follows_voice_session_id').references(() => voiceSessions.id, {
+      onDelete: 'set null',
+    }),
+    /** Why HRVoice is calling again: callback_requested | no_answer | busy | voicemail | network | engine_error. */
+    followUpReason: text('follow_up_reason'),
+    /** Calls in the chain since a person or an integration last asked for one; 0 = they asked. */
+    attempt: smallint('attempt').notNull().default(0),
+    /** Dials the carrier certainly did not take (rate limited, never sent); 3 and the request fails (0057). */
+    dialTries: smallint('dial_tries').notNull().default(0),
+    /** When a queue job was created for it; null for a follow-up days ahead until its job is made. */
+    queuedAt: tstz('queued_at'),
+    /** The campaign and the person in it this call is for (0063; FKs in SQL, set null). */
+    campaignId: uuid('campaign_id'),
+    campaignPersonId: uuid('campaign_person_id'),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    check('call_requests_source_check', sql`${t.source} in ('api', 'dashboard', 'link', 'zoho', 'embed')`),
+    check(
+      'call_requests_source_check',
+      sql`${t.source} in ('api', 'dashboard', 'link', 'zoho', 'embed', 'follow_up', 'campaign')`,
+    ),
     check(
       'call_requests_status_check',
-      sql`${t.status} in ('queued', 'scheduled', 'placing', 'placed', 'skipped', 'failed')`,
+      sql`${t.status} in ('queued', 'scheduled', 'placing', 'placed', 'skipped', 'failed', 'cancelled')`,
     ),
+    check(
+      'call_requests_follow_up_reason_check',
+      sql`${t.followUpReason} is null or ${t.followUpReason} in ('callback_requested', 'no_answer', 'busy', 'voicemail', 'network', 'engine_error')`,
+    ),
+    uniqueIndex('call_requests_one_follow_up_idx')
+      .on(t.followsVoiceSessionId)
+      .where(sql`${t.followsVoiceSessionId} is not null`),
+    uniqueIndex('call_requests_campaign_person_live_idx')
+      .on(t.campaignPersonId)
+      .where(sql`${t.campaignPersonId} is not null and ${t.status} in ('queued', 'scheduled', 'placing')`),
     index('call_requests_org_status_idx').on(t.organizationId, t.status, t.notBefore),
     index('call_requests_org_candidate_idx').on(t.organizationId, t.candidateId),
   ],
@@ -126,6 +159,8 @@ export const orgCallLimits = pgTable('org_call_limits', {
   maxConcurrent: integer('max_concurrent').notNull().default(3),
   monthlyCap: integer('monthly_cap'),
   pricePerScreenInr: numeric('price_per_screen_inr', { precision: 10, scale: 2 }),
+  /** Longest hiring call in seconds (0051); null = 480. */
+  maxCallSeconds: integer('max_call_seconds'),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
@@ -138,6 +173,11 @@ export const webhookEndpoints = pgTable(
     secret: text('secret').notNull(),
     events: text('events').array().notNull(),
     disabledAt: tstz('disabled_at'),
+    /** Set after the fifth failed delivery in a row (migration 0069); nothing is sent while it is set. */
+    pausedAt: tstz('paused_at'),
+    failedInARow: integer('failed_in_a_row').notNull().default(0),
+    /** Made with a practice key (migration 0069); it gets only practice events. */
+    isTest: boolean('is_test').notNull().default(false),
     createdAt: tstz('created_at').notNull().defaultNow(),
   },
   (t) => [index('webhook_endpoints_org_idx').on(t.organizationId)],
@@ -160,6 +200,8 @@ export const webhookDeliveries = pgTable(
     nextAttemptAt: tstz('next_attempt_at').notNull().defaultNow(),
     createdAt: tstz('created_at').notNull().defaultNow(),
     deliveredAt: tstz('delivered_at'),
+    /** One delivery of a thing per endpoint (migration 0069). */
+    onceKey: text('once_key'),
   },
   (t) => [
     check(

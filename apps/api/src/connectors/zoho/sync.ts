@@ -123,7 +123,7 @@ export interface NoteInput {
   jobTitle: string;
   startedAt: string | null;
   durationSeconds: number | null;
-  outcome: 'completed' | 'short' | 'no_answer' | 'busy' | 'voicemail' | 'failed';
+  outcome: 'completed' | 'short' | 'no_answer' | 'busy' | 'voicemail' | 'callback_requested' | 'failed';
   answers: readonly { question: string; answer: unknown }[];
   questions: readonly string[];
   summary: string | null;
@@ -136,6 +136,7 @@ const OUTCOME: Record<NoteInput['outcome'], string> = {
   no_answer: 'No answer',
   busy: 'Line busy',
   voicemail: 'Reached voicemail',
+  callback_requested: 'Asked to be called later',
   failed: 'The call could not be completed',
 };
 

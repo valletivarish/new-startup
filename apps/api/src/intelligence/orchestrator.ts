@@ -126,22 +126,36 @@ function toSpec(tool: ToolRecord): LLMToolSpec {
   };
 }
 
+const RETRY_BASE_MS = 400;
+const RETRY_MAX_MS = 4_000;
+
+/** The wait before retry number `attempt` (0 for the first): doubles each time, capped, with half of it random so callers do not retry in step. */
+export function retryDelay(attempt: number, random: () => number = Math.random): number {
+  const full = Math.min(RETRY_BASE_MS * 2 ** attempt, RETRY_MAX_MS);
+  return Math.round(full / 2 + (random() * full) / 2);
+}
+
 export function createIntelligenceOrchestrator(
   provider: IntelligenceProvider,
   executor: ToolExecutor,
+  /** Tests replace the wait and the dice. */
+  timing: { sleep?: (ms: number) => Promise<void>; random?: () => number } = {},
 ): IntelligenceOrchestrator {
+  const sleep = timing.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   /**
    * One provider call with a bounded retry policy.
    *
    * Retries happen ONLY for faults the provider itself marked retryable. A
    * refusal, a validation failure or a malformed response is never retried:
    * repeating an identical request that produced bad output is how a bounded
-   * loop turns into an unbounded bill.
+   * loop turns into an unbounded bill. Each retry waits longer than the last,
+   * and never past the turn's deadline.
    */
   async function callProvider(
     request: Parameters<IntelligenceProvider['complete']>[0],
     limits: RuntimeLimits,
     usage: LLMUsage[],
+    deadline: number,
   ): Promise<
     | { ok: true; response: NormalizedLLMResponse }
     | { ok: false; outcome: RuntimeOutcome }
@@ -162,10 +176,12 @@ export function createIntelligenceOrchestrator(
                 retryable: false,
               };
 
-        if (!failure.retryable || attempt >= limits.maxRetries) {
+        const wait = retryDelay(attempt, timing.random);
+        if (!failure.retryable || attempt >= limits.maxRetries || Date.now() + wait >= deadline) {
           return { ok: false, outcome: { kind: 'ProviderFailure', failure } };
         }
         attempt += 1;
+        await sleep(wait);
       }
     }
   }
@@ -202,6 +218,8 @@ export function createIntelligenceOrchestrator(
       let citations: readonly Citation[] = [];
       let iterations = 0;
       let totalToolCalls = 0;
+      // The conversation so far. When it does not fit, the oldest turns go first and stay gone for the rest of the turn.
+      let history = input.history;
 
       async function emitAndExecute(call: LLMToolCall): Promise<void> {
         await emit({
@@ -252,19 +270,25 @@ export function createIntelligenceOrchestrator(
         }
 
         // ---- Assemble ----------------------------------------------------
-        const context = assembleContext({
-          configuration,
-          history: input.history,
-          userMessage: input.userMessage,
-          knowledge: input.knowledge?.chunks ?? [],
-          toolResults,
-          limits,
-        });
+        const assemble = () =>
+          assembleContext({
+            configuration,
+            history,
+            userMessage: input.userMessage,
+            knowledge: input.knowledge?.chunks ?? [],
+            toolResults,
+            limits,
+          });
+        let context = assemble();
+        while (context.totalChars > limits.maxContextChars && history.length > 0) {
+          history = history.slice(1);
+          context = assemble();
+        }
         citations = context.citations;
 
         if (context.totalChars > limits.maxContextChars) {
-          // Dropping history silently would change what the model sees
-          // without anyone knowing. Refuse the turn instead and say why.
+          // Even the message, the knowledge and the tool results alone do not fit:
+          // no amount of dropping old turns helps, so say why.
           return {
             outcome: { kind: 'LimitExceeded', limit: 'max_context_chars' },
             usage,
@@ -282,6 +306,7 @@ export function createIntelligenceOrchestrator(
           },
           limits,
           usage,
+          deadline,
         );
         if (!called.ok) return { outcome: called.outcome, usage };
         const response = called.response;

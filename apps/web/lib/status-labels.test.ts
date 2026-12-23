@@ -7,7 +7,6 @@ import {
   PIPELINE_STATUS_LABEL,
   JOB_ACTION_LABEL,
   STATE_MAP,
-  TEST_ONLY_BANNER,
   callStateKey,
   getStateMeta,
   labelStatus,
@@ -22,8 +21,8 @@ afterEach(() => {
 const SPEC: [StateDomain, string, string, string, string][] = [
   ['candidate', 'new', 'No decision yet', 'queued', 'Clock'],
   ['candidate', 'screening', 'On hold', 'decided', 'CirclePause'],
-  ['candidate', 'reviewed', 'Moved forward', 'decided', 'CircleCheck'],
-  ['candidate', 'declined', 'Not moving forward', 'decided', 'CircleX'],
+  ['candidate', 'reviewed', 'Shortlisted', 'decided', 'CircleCheck'],
+  ['candidate', 'declined', 'Not selected', 'decided', 'CircleX'],
   ['call', 'not_called', 'Not called yet', 'queued', 'Clock'],
   ['call', 'dialing', 'On the phone', 'live', 'PhoneOutgoing'],
   ['call', 'ringing', 'On the phone', 'live', 'PhoneOutgoing'],
@@ -34,6 +33,7 @@ const SPEC: [StateDomain, string, string, string, string][] = [
   ['call', 'no_answer', "Didn’t connect · Rang out", 'failed', 'PhoneMissed'],
   ['call', 'busy', "Didn’t connect", 'failed', 'PhoneMissed'],
   ['call', 'voicemail', "Didn’t connect · Voicemail", 'failed', 'Voicemail'],
+  ['call', 'callback_requested', 'Asked to be called later', 'queued', 'Clock'],
   ['call', 'failed', "Didn’t connect", 'failed', 'TriangleAlert'],
   ['call', 'line_not_connected', "Didn’t connect · Number not reachable", 'failed', 'Unplug'],
   ['call', 'invalid_number', "Didn’t connect · Number not reachable", 'failed', 'TriangleAlert'],
@@ -45,10 +45,10 @@ const SPEC: [StateDomain, string, string, string, string][] = [
   ['voice', 'speaking', 'Speaking', 'live', 'LiveBars'],
   ['voice', 'completed', 'Call ended', 'decided', 'PhoneOff'],
   ['voice', 'failed', "Didn’t connect", 'failed', 'TriangleAlert'],
-  ['job', 'draft', 'Draft', 'decided', 'PenLine'],
-  ['job', 'open', 'Active', 'live', 'CirclePlay'],
+  ['job', 'draft', 'Not open yet', 'decided', 'PenLine'],
+  ['job', 'open', 'Open', 'live', 'CirclePlay'],
   ['job', 'closed', 'Closed', 'decided', 'Archive'],
-  ['agent', 'draft', 'Draft', 'decided', 'PenLine'],
+  ['agent', 'draft', 'Not live yet', 'decided', 'PenLine'],
   ['agent', 'published', 'Live', 'live', 'CirclePlay'],
   ['agent', 'paused', 'Paused', 'review', 'CirclePause'],
   ['agent', 'archived', 'Archived', 'decided', 'Archive'],
@@ -99,6 +99,12 @@ describe('callStateKey', () => {
     expect(callStateKey({ callStatus: 'failed' })).toBe('failed');
   });
 
+  it('asked to be called later reads as ended once no call is planned', () => {
+    expect(callStateKey({ callStatus: 'failed', failureReason: 'callback_requested' })).toBe('callback_requested');
+    expect(callStateKey({ callStatus: 'failed', failureReason: 'callback_requested', followUpPlanned: true })).toBe('callback_requested');
+    expect(callStateKey({ callStatus: 'failed', failureReason: 'callback_requested', followUpPlanned: false })).toBe('completed');
+  });
+
   it('a finished call waits on a person while the stage is open (backend readyForReview)', () => {
     for (const callStatus of ['completed', 'ended']) {
       expect(callStateKey({ callStatus, stage: 'new' })).toBe('ready_for_review');
@@ -124,8 +130,8 @@ describe('legacy maps follow the state map', () => {
     expect(PIPELINE_STATUS_LABEL).toEqual({
       new: 'No decision yet',
       screening: 'On hold',
-      reviewed: 'Moved forward',
-      declined: 'Not moving forward',
+      reviewed: 'Shortlisted',
+      declined: 'Not selected',
     });
     expect(CALL_STATUS_LABEL).toEqual({
       not_called: 'Not called yet',
@@ -133,7 +139,7 @@ describe('legacy maps follow the state map', () => {
       completed: 'Call ended',
       failed: "Didn’t connect",
     });
-    expect(JOB_STATUS_LABEL.open).toBe('Active');
+    expect(JOB_STATUS_LABEL.open).toBe('Open');
     expect(AGENT_STATUS_LABEL.paused).toBe('Paused');
   });
 });
@@ -141,7 +147,7 @@ describe('legacy maps follow the state map', () => {
 describe('labelStatus', () => {
   it('never returns "None" or a raw value', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(labelStatus(JOB_STATUS_LABEL, 'open')).toBe('Active');
+    expect(labelStatus(JOB_STATUS_LABEL, 'open')).toBe('Open');
     expect(labelStatus(JOB_STATUS_LABEL, null)).toBe('Unknown');
     expect(labelStatus(JOB_STATUS_LABEL, undefined)).toBe('Unknown');
     expect(labelStatus(JOB_STATUS_LABEL, 'weird_value')).toBe('Unknown');
@@ -150,14 +156,13 @@ describe('labelStatus', () => {
 });
 
 describe('one vocabulary (redesign slice 1)', () => {
-  it('jobs read Active, with the test-only case a banner rather than a word', () => {
-    expect(STATE_MAP.job.open!.label).toBe('Active');
-    expect(STATE_MAP.job.open_test_only!.label).toBe('Active');
-    expect(TEST_ONLY_BANNER).toBe('Until your calling number is set up, calls can only be tried in your browser');
+  it('jobs read Open, with the test-only case a sentence rather than a word', () => {
+    expect(STATE_MAP.job.open!.label).toBe('Open');
+    expect(STATE_MAP.job.open_test_only!.label).toBe('Open');
     expect(JOB_ACTION_LABEL).toEqual({
-      open: 'Make active',
-      reopen: 'Make active again',
-      draft: 'Move to draft',
+      open: 'Open for applications',
+      reopen: 'Open again',
+      draft: 'Back to not open yet',
       close: 'Close job',
     });
   });
@@ -167,6 +172,11 @@ describe('one vocabulary (redesign slice 1)', () => {
     expect(STATE_MAP.call.voicemail!.label).toBe("Didn’t connect · Voicemail");
     expect(STATE_MAP.call.line_not_connected!.label).toBe("Didn’t connect · Number not reachable");
     expect(STATE_MAP.call.not_called!.label).toBe('Not called yet');
+  });
+
+  it('a person who asked to be called later reads as that, not as a failed call', () => {
+    expect(callStateKey({ callStatus: 'failed', failureReason: 'callback_requested' })).toBe('callback_requested');
+    expect(callStateKey({ callStatus: 'failed', failureReason: 'something_new' })).toBe('failed');
   });
 
   it('fit lanes read Needs a look, and the old words are gone', async () => {

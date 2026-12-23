@@ -18,6 +18,7 @@ out/
 *.pem
 *.key
 secrets/
+!apps/api/src/secrets/
 
 # Test and coverage
 coverage/
@@ -59,6 +60,9 @@ benchmark/reports/
 # contains transcripts of real people's voices.
 runs/
 reports/
+# Source code that happens to carry an ignored name.
+!apps/api/src/reports/
+!apps/web/app/reports/
 
 # Loose audio ANYWHERE in the tree. Voice recordings are personal data under the
 # DPDP Act, and a take dropped in the repo root would otherwise be committed by
@@ -80,3 +84,8 @@ apps/web/.impeccable/
 
 # Per-engineer dev build dirs
 apps/web/.next-*/
+.reanimate/
+
+# design tool working folders
+.impeccable/
+.jury/

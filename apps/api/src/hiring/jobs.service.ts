@@ -5,6 +5,7 @@ import { jobKnowledgeIssues, type KnowledgeIssue } from '../knowledge/prompt-kno
 import { DEFAULT_VOICE_ENGINE } from '../costs/pricing.js';
 import { AgentConfiguration } from '../agents/configuration.js';
 import { deleteSampleJob } from './sample-job.js';
+import { eraseCandidate } from '../privacy/erase.js';
 import type { RecordingStore } from '../providers/own-loop/recordings.js';
 import { resolveVoice, resolveVoiceStyle, type VoicePersona, type VoiceStyle } from './voice.js';
 import type { WorkspaceEngine } from './workspace-engine.js';
@@ -91,6 +92,14 @@ export interface JobCandidateRow {
 }
 
 /** Board lanes: the latest scored call's overall, or not_screened. */
+/** The number an incoming call came in on, from the session's frozen snapshot; null for calls we placed. */
+function incomingToOf(snapshot: unknown): string | null {
+  const s = snapshot && typeof snapshot === 'object' ? (snapshot as Record<string, unknown>) : {};
+  if (s['direction'] !== 'inbound') return null;
+  const n = s['answeredNumber'] ?? s['callerNumber'];
+  return typeof n === 'string' ? n : null;
+}
+
 export const FIT_LANES = ['meets_all', 'check', 'doesnt_meet', 'not_screened'] as const;
 export type FitLane = (typeof FIT_LANES)[number];
 
@@ -112,6 +121,14 @@ export interface CandidateScreeningResults {
   readonly fit: CallFit | null;
   readonly startedAt: string | null;
   readonly durationSeconds: number | null;
+  /** The candidate rang us: the number they dialled (the company's own number when forwarded). Null for calls we placed. */
+  readonly incomingTo: string | null;
+  /** Why the call did not connect (no_answer, busy, voicemail, callback_requested…); null when it did. */
+  readonly failureReason: string | null;
+  /** callback_requested: the time the person asked to be called, when they named one. */
+  readonly callbackAt: string | null;
+  /** A practice call (you played the candidate), not a call to them. */
+  readonly isPractice: boolean;
 }
 
 export interface CandidateScreeningPacket {
@@ -641,6 +658,15 @@ export function createJobsService(
     async deleteSample(actor, jobId) {
       // Recordings first: the delete unlinks the calls from the job, and the audio is personal data.
       await recordings?.erase(actor, { jobId });
+      // Each person goes through the one erase, so no call row keeps their words, answers or contact.
+      const people = await withTenantContext(
+        database.db,
+        { organizationId: actor.organizationId, userId: actor.userId },
+        (tx) => tx.execute<{ id: string }>(sql`
+          select c.id from candidates c join jobs j on j.id = c.job_id
+          where c.job_id = ${jobId} and c.organization_id = ${actor.organizationId} and j.is_sample`),
+      );
+      for (const p of people) await eraseCandidate({ database, recordings }, actor, p.id);
       await deleteSampleJob(database, actor, jobId);
     },
 
@@ -1132,6 +1158,10 @@ export function createJobsService(
         fit: null,
         startedAt: null,
         durationSeconds: null,
+        incomingTo: null,
+        failureReason: null,
+        callbackAt: null,
+        isPractice: false,
       };
 
       const packet = await withTenantContext(
@@ -1154,16 +1184,21 @@ export function createJobsService(
             duration_seconds: number | null;
             provision_snapshot: unknown;
             fit: unknown;
+            failure_reason: string | null;
+            callback_at: string | null;
+            is_test: boolean;
           }>(sql`
             select vs.id, vs.status, vs.transcript, vs.summary, vs.structured_answers,
                    vs.cost_credits::text, vs.external_conversation_id, vs.recording_key,
-                   vs.started_at::text, vs.duration_seconds, vs.provision_snapshot, vs.fit
+                   vs.started_at::text, vs.duration_seconds, vs.provision_snapshot, vs.fit,
+                   vs.failure_reason, vs.callback_at::text, vs.is_test
             from voice_sessions vs
             join agent_sessions s on s.id = vs.session_id
             where vs.organization_id = ${actor.organizationId}
               and vs.job_id = ${jobId}
               and vs.candidate_id = ${candidateId}
               and s.channel = 'phone'
+              and not (vs.is_test and vs.status = 'failed')
             order by vs.started_at desc
             limit 50
           `);
@@ -1204,6 +1239,10 @@ export function createJobsService(
               fit: parseStoredFit(row.fit),
               startedAt: row.started_at,
               durationSeconds: row.duration_seconds,
+              incomingTo: incomingToOf(row.provision_snapshot),
+              failureReason: row.failure_reason,
+              callbackAt: row.callback_at ? new Date(row.callback_at).toISOString() : null,
+              isPractice: row.is_test,
             };
           });
 

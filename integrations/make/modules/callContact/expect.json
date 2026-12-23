@@ -1,0 +1,15 @@
+[
+  {
+    "name": "agentId",
+    "type": "select",
+    "label": "Assistant",
+    "options": "rpc://listAgents",
+    "required": true
+  },
+  {
+    "name": "contactId",
+    "type": "text",
+    "label": "Contact ID",
+    "required": true
+  }
+]

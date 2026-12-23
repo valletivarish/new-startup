@@ -21,8 +21,8 @@ describe('HIRING_USE_CASE', () => {
     ).toEqual([
       { value: 'new', label: 'No decision yet', family: 'queued', glyph: 'Clock', closing: false },
       { value: 'screening', label: 'On hold', family: 'decided', glyph: 'CirclePause', closing: false },
-      { value: 'reviewed', label: 'Moved forward', family: 'decided', glyph: 'CircleCheck', closing: true },
-      { value: 'declined', label: 'Not moving forward', family: 'decided', glyph: 'CircleX', closing: true },
+      { value: 'reviewed', label: 'Shortlisted', family: 'decided', glyph: 'CircleCheck', closing: true },
+      { value: 'declined', label: 'Not selected', family: 'decided', glyph: 'CircleX', closing: true },
     ]);
   });
 
@@ -31,8 +31,8 @@ describe('HIRING_USE_CASE', () => {
     expect(words).toEqual([
       ['new', 'clear decision', 'Everyone here has a decision', 'Cleared the decision for Asha'],
       ['screening', 'put on hold', 'No one is on hold', 'Put Asha on hold'],
-      ['reviewed', 'move forward', 'No one has moved forward yet', 'Moved Asha forward'],
-      ['declined', 'not moving forward', 'No one is marked as not moving forward', 'Marked Asha as not moving forward'],
+      ['reviewed', 'shortlist', 'No one is shortlisted yet', 'Shortlisted Asha'],
+      ['declined', 'not selected', 'No one is marked as not selected', 'Marked Asha as not selected. HRVoice does not message them.'],
     ]);
   });
 });

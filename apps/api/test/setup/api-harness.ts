@@ -60,6 +60,10 @@ export async function startApi(
       SAMPLE_JOB_ON_SIGNUP: 'false',
       // Tests run at any hour; call-window-and-caps.test.ts turns the 9 am - 8 pm check back on.
       CALLING_HOURS_ENFORCED: 'false',
+      // Tests place calls without buying minutes; credits.test.ts turns the check back on.
+      CREDITS_ENFORCED: 'false',
+      // Calls from earlier test files stay live in the shared database; call-gate.test.ts sets a real platform cap.
+      PLATFORM_MAX_CONCURRENT_CALLS: '10000',
       ...extraEnv,
     },
     {
@@ -126,7 +130,7 @@ export async function registerUser(
   const res = await api.request({
     method: 'POST',
     url: '/api/auth/sign-up/email',
-    payload: { email, password: 'correct-horse-battery-staple', name: label },
+    payload: { email, password: 'correct-horse-battery-staple', name: label, acceptedTerms: true },
   });
   if (res.statusCode !== 200) {
     throw new Error(`sign-up failed (${res.statusCode}): ${res.body.slice(0, 300)}`);

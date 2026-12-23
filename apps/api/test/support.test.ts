@@ -26,6 +26,7 @@ import {
   type TestActor,
 } from './setup/api-harness.js';
 import { handleWebhookJob, signPayload } from '../src/integrations/deliver.js';
+import { createSafeFetch } from '../src/net/safe-fetch.js';
 import { ticketRefIn, visibleReply, verifyInboundSignature } from '../src/support/inbound-email.js';
 import { statusAfterCustomer, subjectFrom, type SupportService } from '../src/support/support.service.js';
 import { combine } from '../src/support/status.controller.js';
@@ -91,7 +92,7 @@ beforeAll(async () => {
     });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  hookUrl = `http://localhost:${(server.address() as AddressInfo).port}/hook`;
+  hookUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`;
 
   api = await startApi({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL, INBOUND_EMAIL_SECRET: SECRET, SUPPORT_EMAIL: 'support@example.test' });
   app = appDatabase();
@@ -99,7 +100,7 @@ beforeAll(async () => {
   const res = await api.request({
     method: 'POST',
     url: '/api/auth/sign-up/email',
-    payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Founder' },
+    payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Founder', acceptedTerms: true },
   });
   adminCookie = sessionCookie(res);
 });
@@ -424,7 +425,8 @@ describe('founder inbox', () => {
       select id, payload from webhook_deliveries where organization_id = ${a.orgId} and event = 'ticket.updated'`);
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]!.payload.data).toMatchObject({ status: 'waiting_on_customer', message: { body: 'Fixed on our side.' } });
-    await handleWebhookJob(api.built.database, { organizationId: a.orgId, deliveryId: deliveries[0]!.id });
+    // The receiver is on this machine, so the outgoing-request guard is told private addresses are fine.
+    await handleWebhookJob(api.built.database, { organizationId: a.orgId, deliveryId: deliveries[0]!.id }, { send: createSafeFetch({ allowPrivate: true }) });
     const hit = hits.find((h) => h.body.includes(t.id))!;
     const [, ts, v1] = /t=(\d+),v1=([0-9a-f]+)/.exec(String(hit.headers['hrvoice-signature']))!;
     expect(v1).toBe(signPayload(secret, Number(ts), hit.body));

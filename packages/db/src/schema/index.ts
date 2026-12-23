@@ -13,6 +13,17 @@ export {
   agentSessions,
   agentEvents,
 } from './agents.js';
+export {
+  contacts,
+  contactConsents,
+  suppressions,
+  platformBlockedNumbers,
+  contactFields,
+  contactLists,
+  contactListMembers,
+  contactViews,
+  contactImports,
+} from './contacts.js';
 export { tools, agentTools, toolExecutions } from './tools.js';
 export {
   EMBEDDING_DIMENSIONS,
@@ -81,18 +92,23 @@ export const KNOWLEDGE_TABLES = [
   'agent_knowledge_sources',
   'job_knowledge_sources',
   'knowledge_processing_runs',
+  'knowledge_document_versions',
+  'knowledge_qa_items',
+  'knowledge_web_sites',
 ] as const;
 
 /** MVP-01 ElevenLabs voice tables. Plain tenant RLS, same posture as above. */
 export const VOICE_TABLES = [
   'voice_provider_deployments',
   'voice_sessions',
+  'inbound_numbers',
+  'receptionists',
 ] as const;
 
 /** P1 hiring desk tables. Plain tenant RLS, same posture as above. */
 export const HIRING_TABLES = ['jobs', 'candidates', 'job_candidates'] as const;
 
-export { voiceProviderDeployments, voiceSessions } from './voice.js';
+export { voiceProviderDeployments, voiceSessions, inboundNumbers, receptionists } from './voice.js';
 export { jobs, candidates, jobCandidates } from './hiring.js';
 export type { JobScreeningQuestion } from './hiring.js';
 
@@ -130,3 +146,46 @@ export const ZOHO_TABLES = [
   'zoho_notes',
 ] as const;
 export { zohoConnections, zohoOauthStates, zohoJobLinks, zohoApplicants, zohoNotes } from './zoho.js';
+
+/** Billing in minutes (migration 0051). Plain tenant RLS. */
+export const CREDIT_TABLES = [
+  'billing_orders',
+  'memberships',
+  'membership_pauses',
+  'credit_entitlements',
+  'credit_ledger',
+  'credit_invoices',
+  'credit_notices',
+] as const;
+export {
+  billingOrders,
+  memberships,
+  membershipPauses,
+  creditEntitlements,
+  creditLedger,
+  creditInvoices,
+  invoiceCounters,
+  creditNotices,
+  signupTrialPhones,
+  billingSweeps,
+} from './credits.js';
+
+/** The phone check and the incoming-call limit (migration 0057). Plain tenant RLS. */
+export const PHONE_CHECK_TABLES = ['phone_verifications', 'incoming_call_attempts'] as const;
+export { phoneVerifications, incomingCallAttempts } from './phoneCheck.js';
+
+/** One assistant calling the people in some lists (migration 0063). */
+export { campaigns, campaignLists, campaignPeople, campaignHistory } from './campaigns.js';
+/** Marks left on each finished one, spreadsheets being prepared, changes to a contact (migration 0064). */
+export { callReviews, dataExports, contactEvents } from './reviewsExports.js';
+/** Calling numbers our team manages, and the typed practice counter (migration 0062). */
+export const CALL_NUMBER_TABLES = ['calling_numbers', 'practice_chat_days'] as const;
+export { callingNumbers, practiceChatDays, practiceSwitches } from './callNumbers.js';
+
+/** Number rules, hand-overs and every try of a webhook delivery (migration 0069). Plain tenant RLS. */
+export const LINES_TABLES = ['number_rules', 'call_handovers', 'webhook_delivery_attempts'] as const;
+export { numberRules, callHandovers, webhookDeliveryAttempts } from './lines.js';
+
+/** Web actions, their secrets and each run on a call (migration 0066). Plain tenant RLS. */
+export const ACTION_TABLES = ['workspace_secrets', 'web_actions', 'action_runs'] as const;
+export { workspaceSecrets, webActions, actionRuns } from './actions.js';

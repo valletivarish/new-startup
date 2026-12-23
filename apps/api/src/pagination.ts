@@ -27,6 +27,16 @@ export type PaginationInput = z.infer<typeof PaginationQuery>;
 /** A timestamp as Postgres prints one (2026-10-22 18:19:38.8+00) or as JS does (…T…Z). Not 'yesterday', not SQL. */
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
+/** The pattern alone lets "2026-13-45 25:61:61Z" through; the database would refuse it with a 500. */
+function realTimestamp(v: string): boolean {
+  const [y, mo, d] = [+v.slice(0, 4), +v.slice(5, 7), +v.slice(8, 10)];
+  const day = new Date(Date.UTC(2000, mo - 1, d));
+  day.setUTCFullYear(y);
+  const hh = +v.slice(11, 13), mm = +v.slice(14, 16), ss = +v.slice(17, 19);
+  const tz = /(?:[+-])(\d{2})(?::?(\d{2}))?$/.exec(v);
+  return y >= 1 && mo >= 1 && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d && hh < 24 && mm < 60 && ss < 60 && (!tz || (+tz[1]! < 16 && +(tz[2] ?? 0) < 60)) /* Postgres takes zones up to 15:59 */;
+}
+
 export interface Cursor {
   readonly createdAt: string;
   readonly id: string;
@@ -42,7 +52,7 @@ export function decodeCursor(raw: string): Cursor {
       Buffer.from(raw, 'base64url').toString('utf8'),
     );
     const result = z
-      .object({ createdAt: z.string().regex(TIMESTAMP), id: z.string().uuid() })
+      .object({ createdAt: z.string().regex(TIMESTAMP).refine((v) => realTimestamp(v)), id: z.string().uuid() })
       .safeParse(parsed);
     if (!result.success) throw new Error('shape');
     return result.data;

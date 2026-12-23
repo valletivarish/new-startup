@@ -20,6 +20,8 @@ import {
 } from '@platform/db';
 import type { Logger } from 'pino';
 
+import { pathOnly } from '../observability/log-redact.js';
+
 export interface AuditRecord {
   /** Null for platform-level events with no tenant context (login, register). */
   readonly organizationId: string | null;
@@ -83,7 +85,7 @@ export function createAuditService(
         // never silently loses the record (audit finding — the previous
         // fallback kept only the event type).
         logger.error(
-          { audit: entry, err: (error as Error).message },
+          { audit: { ...entry, metadata: entry.metadata && { ...entry.metadata, url: pathOnly(entry.metadata.url as string | undefined) } }, err: (error as Error).message },
           'audit.write_failed',
         );
       }

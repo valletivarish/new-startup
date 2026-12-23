@@ -27,6 +27,7 @@ import {
   sweepExpiredDeliveries,
 } from '../src/integrations/deliver.js';
 import { assertWebhookUrl } from '../src/integrations/webhooks.service.js';
+import { createSafeFetch } from '../src/net/safe-fetch.js';
 import type { WebhookJob } from '../src/jobs/queue.js';
 import { JOBS_SERVICE, VOICE_SESSION_SERVICE } from '../src/tokens.more.js';
 
@@ -43,6 +44,8 @@ const hits: Hit[] = [];
 const enqueued: WebhookJob[] = [];
 const queue = { enqueueWebhook: async (job: WebhookJob) => void enqueued.push(job) };
 let phoneSeq = 700;
+// The test server is on this machine: the guard is told so, as the practice setup does.
+const send = createSafeFetch({ allowPrivate: true });
 
 interface Org {
   owner: TestActor;
@@ -213,7 +216,7 @@ describe('call events and signed webhooks', () => {
     expect(await emit(orgA, call.vsId)).toHaveLength(0);
 
     const before = hits.length;
-    await handleWebhookJob(api.built.database, jobs[0]!);
+    await handleWebhookJob(api.built.database, jobs[0]!, { send });
     const hit = hits[before]!;
     expect(hit.headers['hrvoice-event']).toBe('call.completed');
     expect(hit.headers['hrvoice-delivery']).toBe(jobs[0]!.deliveryId);
@@ -240,11 +243,41 @@ describe('call events and signed webhooks', () => {
     expect(await deliveryRow(jobs[0]!.deliveryId)).toMatchObject({ status: 'delivered', attempts: 1 });
   });
 
+  it('a hiring call.completed is exactly what it was before assistants had events (stored copy)', async () => {
+    const call = await endedCall(orgA);
+    await superSql(sql`update voice_sessions set started_at = '2026-12-01T10:00:00Z', ended_at = '2026-12-01T10:01:00Z' where id = ${call.vsId}`);
+    const [job] = await emit(orgA, call.vsId);
+    const [row] = await superSql<{ payload: Record<string, unknown> }>(sql`select payload from webhook_deliveries where id = ${job!.deliveryId}`);
+    const { id, createdAt, ...rest } = row!.payload;
+    expect(String(id)).toMatch(/^evt_[0-9a-f-]{36}$/);
+    expect(new Date(String(createdAt)).toISOString()).toBe(createdAt);
+    // Copied from a delivery made before the new events existed. Keys of a stored object come back in any order; the values are the contract.
+    expect(rest).toEqual({
+      type: 'call.completed',
+      data: {
+        callId: call.callId,
+        jobId: orgA.jobId,
+        candidateId: call.candidateId,
+        externalId: expect.stringMatching(/^ats-\d+$/),
+        isTest: false,
+        result: {
+          status: 'ended',
+          answers: [],
+          startedAt: '2026-12-01 10:00:00+00',
+          endedAt: '2026-12-01T10:01:00.000Z',
+          durationSeconds: 60,
+          summary: 'Call notes are in the transcript and collected answers. Hire or reject decisions stay with you.',
+          transcript: [{ role: 'user', message: 'Thirty days notice.' }],
+        },
+      },
+    });
+  });
+
   it('a short or unanswered call is call.failed', async () => {
     const call = await endedCall(orgA, { status: 'failed', failureReason: 'no_answer', spoke: false });
     const [job] = await emit(orgA, call.vsId);
     const before = hits.length;
-    await handleWebhookJob(api.built.database, job!);
+    await handleWebhookJob(api.built.database, job!, { send });
     expect(JSON.parse(hits[before]!.body).type).toBe('call.failed');
     const got = JSON.parse((await v1(orgA, 'GET', `/v1/calls/${call.callId}`)).body);
     expect(got.reason).toBe('no_answer');
@@ -254,14 +287,14 @@ describe('call events and signed webhooks', () => {
     const call = await endedCall(orgA);
     const [job] = await emit(orgA, call.vsId);
     replyStatus = 500;
-    await expect(handleWebhookJob(api.built.database, job!)).rejects.toThrow(/HTTP 500/);
+    await expect(handleWebhookJob(api.built.database, job!, { send })).rejects.toThrow(/HTTP 500/);
     expect(await deliveryRow(job!.deliveryId)).toMatchObject({
       status: 'pending',
       attempts: 1,
       last_status_code: 500,
     });
     replyStatus = 200;
-    await handleWebhookJob(api.built.database, job!);
+    await handleWebhookJob(api.built.database, job!, { send });
     expect(await deliveryRow(job!.deliveryId)).toMatchObject({
       status: 'delivered',
       attempts: 2,
@@ -277,7 +310,7 @@ describe('call events and signed webhooks', () => {
       where id = ${job!.deliveryId}
     `);
     const before = hits.length;
-    await handleWebhookJob(api.built.database, job!);
+    await handleWebhookJob(api.built.database, job!, { send });
     expect(hits.length).toBe(before);
     expect((await deliveryRow(job!.deliveryId)).status).toBe('failed');
 
@@ -297,12 +330,16 @@ describe('call events and signed webhooks', () => {
     expect(res.statusCode, res.body).toBe(201);
     expect(JSON.parse(res.body)).toMatchObject({ id: failed!.id, status: 'pending', attempts: 0 });
     replyStatus = 200;
-    await handleWebhookJob(api.built.database, { organizationId: orgA.orgId, deliveryId: failed!.id });
+    await handleWebhookJob(api.built.database, { organizationId: orgA.orgId, deliveryId: failed!.id }, { send });
     expect((await deliveryRow(failed!.id)).status).toBe('delivered');
 
     // Another company cannot resend it.
     const other = await v1(orgB, 'POST', `/v1/webhook-deliveries/${failed!.id}/resend`);
     expect(other.statusCode).toBe(404);
+
+    // A client that says "JSON" on a call with no body gets the same answer as one that does not.
+    const noBody = await api.request({ method: 'POST', url: `/v1/webhook-deliveries/${failed!.id}/resend`, headers: { authorization: `Bearer ${orgB.key}`, 'content-type': 'application/json' } });
+    expect(noBody.statusCode).toBe(404);
   });
 
   it('the last allowed attempt fails the row instead of retrying', async () => {
@@ -310,7 +347,7 @@ describe('call events and signed webhooks', () => {
     const [job] = await emit(orgA, call.vsId);
     await superSql(sql`update webhook_deliveries set attempts = 12 where id = ${job!.deliveryId}`);
     replyStatus = 500;
-    await handleWebhookJob(api.built.database, job!); // no throw: nothing left to retry
+    await handleWebhookJob(api.built.database, job!, { send }); // no throw: nothing left to retry
     replyStatus = 200;
     expect(await deliveryRow(job!.deliveryId)).toMatchObject({
       status: 'failed',
@@ -342,7 +379,7 @@ describe('call events and signed webhooks', () => {
     expect(pending.statusCode, pending.body).toBe(409);
     expect(JSON.parse(pending.body).code).toBe('delivery_in_progress');
 
-    await handleWebhookJob(api.built.database, job!);
+    await handleWebhookJob(api.built.database, job!, { send });
     const headers = { authorization: `Bearer ${orgA.key}`, 'idempotency-key': `resend-${job!.deliveryId}` };
     const url = `/v1/webhook-deliveries/${job!.deliveryId}/resend`;
     const first = await api.request({ method: 'POST', url, headers });

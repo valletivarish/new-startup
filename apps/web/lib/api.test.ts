@@ -158,6 +158,16 @@ describe('optional endpoints', () => {
   });
 });
 
+describe('a call held back for want of an agreement', () => {
+  it('asks again in different words when the agreement is too old', async () => {
+    const api = await load();
+    const held = (reason: string) => new api.ApiClientError(422, { code: 'consent_required', message: 'x', details: { reason } });
+    expect(api.isConsentRequired(held('no_consent'))).toBe(true);
+    expect(api.consentQuestion(held('no_consent'), 'Asha').title).toBe('Has Asha agreed to be called?');
+    expect(api.consentQuestion(held('consent_expired'), 'Asha').title).toBe('Does Asha still agree to be called?');
+  });
+});
+
 describe('new client functions', () => {
   const lastCall = () => fetchMock.mock.calls.at(-1) as [string, RequestInit | undefined];
 
@@ -168,7 +178,7 @@ describe('new client functions', () => {
     expect(lastCall()[0]).toBe('/backend/jobs/j1/candidates/c1');
     await api.previewInvitation('a/b c');
     expect(lastCall()[0]).toBe('/backend/invitations/a%2Fb%20c');
-    await api.acceptInvitationAsNewUser({ token: 't', name: 'Asha', password: 'pw123456' });
+    await api.acceptInvitationAsNewUser({ token: 't', name: 'Asha', password: 'pw123456', acceptedTerms: true });
     expect(lastCall()).toMatchObject(['/backend/invitations/accept-new', { method: 'POST' }]);
     await api.resendInvitation('i1');
     expect(lastCall()).toMatchObject(['/backend/organization/invitations/i1/resend', { method: 'POST' }]);
@@ -234,6 +244,6 @@ describe('new client functions', () => {
     const api = await load();
     expect(api.formatApiError(new Error('boom'), 'Could not save.')).toBe('Could not save.');
     const e = new api.ApiClientError(403, { code: 'forbidden', message: '' });
-    expect(api.formatApiError(e, 'x')).toBe('You don’t have access to this. Ask a workspace admin.');
+    expect(api.formatApiError(e, 'x')).toBe('You don’t have access to this. Ask an admin of your company.');
   });
 });

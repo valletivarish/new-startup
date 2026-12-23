@@ -108,7 +108,7 @@ describe('POST /invitations/accept-new', () => {
     const owner = await ownerWithOrg('Accept Freight');
     const email = fresh('new');
     const token = await inviteAndCaptureToken(api, owner, email, 'recruiter');
-    const res = await acceptNew({ token, name: 'Nia New', password: 'a-good-password-1' });
+    const res = await acceptNew({ token, name: 'Nia New', password: 'a-good-password-1', acceptedTerms: true });
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body) as { organizationId: string; userId: string };
     expect(body.organizationId).toEqual(expect.any(String));
@@ -125,12 +125,12 @@ describe('POST /invitations/accept-new', () => {
     const login = await api.request({
       method: 'POST',
       url: '/api/auth/sign-in/email',
-      payload: { email, password: 'a-good-password-1' },
+      payload: { email, password: 'a-good-password-1', acceptedTerms: true },
     });
     expect(login.statusCode).toBe(200);
 
     // Single use.
-    const again = await acceptNew({ token, name: 'Nia New', password: 'a-good-password-1' });
+    const again = await acceptNew({ token, name: 'Nia New', password: 'a-good-password-1', acceptedTerms: true });
     expect(again.statusCode).toBe(410);
   });
 
@@ -143,12 +143,12 @@ describe('POST /invitations/accept-new', () => {
       const email = fresh(label);
       const token = await inviteAndCaptureToken(api, owner, email, 'viewer');
       await setInvitation(email, set);
-      const res = await acceptNew({ token, name: 'Late', password: 'a-good-password-1' });
+      const res = await acceptNew({ token, name: 'Late', password: 'a-good-password-1', acceptedTerms: true });
       expect(res.statusCode).toBe(410);
       const login = await api.request({
         method: 'POST',
         url: '/api/auth/sign-in/email',
-        payload: { email, password: 'a-good-password-1' },
+        payload: { email, password: 'a-good-password-1', acceptedTerms: true },
       });
       expect(login.statusCode).not.toBe(200);
     }
@@ -157,12 +157,12 @@ describe('POST /invitations/accept-new', () => {
   it('enforces the invited email', async () => {
     const owner = await ownerWithOrg('Accept Email');
     const token = await inviteAndCaptureToken(api, owner, fresh('inv'), 'viewer');
-    const wrong = await acceptNew({ token, name: 'Mallory', password: 'a-good-password-1', email: fresh('other') });
+    const wrong = await acceptNew({ token, name: 'Mallory', password: 'a-good-password-1', email: fresh('other'), acceptedTerms: true });
     expect(wrong.statusCode).toBe(404);
     // An account that already exists for the invited email is a 409, never taken over.
     const existing = await registerUser(api, 'acc-existing');
     const t2 = await inviteAndCaptureToken(api, owner, existing.email, 'viewer');
-    const dup = await acceptNew({ token: t2, name: 'Dup', password: 'a-good-password-1' });
+    const dup = await acceptNew({ token: t2, name: 'Dup', password: 'a-good-password-1', acceptedTerms: true });
     expect(dup.statusCode).toBe(409);
     // The failed attempts did not spend the invitation.
     expect(JSON.parse((await get(`/invitations/${token}`)).body).status).toBe('pending');
@@ -178,7 +178,7 @@ describe('POST /invitations/accept-new', () => {
           method: 'POST',
           url: '/invitations/accept-new',
           remoteAddress: '10.9.0.1', // the route has its own per-IP limit; keep clear of the shared one
-          payload: { token, name: `Racer ${i}`, password: 'a-good-password-1' },
+          payload: { token, name: `Racer ${i}`, password: 'a-good-password-1', acceptedTerms: true },
         }),
       ),
     );
@@ -199,9 +199,9 @@ describe('POST /invitations/accept-new', () => {
     const owner = await ownerWithOrg('Accept Validate');
     const token = await inviteAndCaptureToken(api, owner, fresh('val'), 'viewer');
     expect((await acceptNew({ token, name: 'Ok', password: 'short' })).statusCode).toBe(422);
-    expect((await acceptNew({ token, name: ' ', password: 'a-good-password-1' })).statusCode).toBe(422);
+    expect((await acceptNew({ token, name: ' ', password: 'a-good-password-1', acceptedTerms: true })).statusCode).toBe(422);
     expect(
-      (await acceptNew({ token: 'z'.repeat(43), name: 'Ok', password: 'a-good-password-1' })).statusCode,
+      (await acceptNew({ token: 'z'.repeat(43), name: 'Ok', password: 'a-good-password-1', acceptedTerms: true })).statusCode,
     ).toBe(404);
   });
 });

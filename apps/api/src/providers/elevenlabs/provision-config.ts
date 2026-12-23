@@ -269,8 +269,8 @@ export function buildVoiceProvisionConfig(input: {
 
   const greeting = (input.greeting ?? '').trim();
   const defaultFirstMessage = orgName
-    ? `Hi, I'm calling from the ${orgName} hiring team about the role you applied for. Do you have a couple of minutes for a quick chat?`
-    : "Hi, I'm calling from the hiring team about the role you applied for. Do you have a couple of minutes for a quick chat?";
+    ? `Hello, I'm calling from the ${orgName} hiring team about your job application. Is this a good time to talk for a few minutes?`
+    : "Hello, I'm calling from the hiring team about your job application. Is this a good time to talk for a few minutes?";
   const firstMessage = greeting || defaultFirstMessage;
 
   return {

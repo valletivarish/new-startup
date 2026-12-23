@@ -199,6 +199,19 @@ describe('version immutability and lifecycle', () => {
     expect(list.find((v) => v.version === 2)?.status).toBe('published');
   });
 
+  it('restores an old hiring version without the assistant publish checks', async () => {
+    const versions = JSON.parse(
+      (await api.request({ method: 'GET', url: `/agents/${world.agentId}/versions`, cookie: world.owner.cookie })).body,
+    ) as { versions: { id: string; version: number }[] };
+    const v1 = versions.versions.find((v) => v.version === 1)!;
+    const res = await api.request({
+      method: 'POST',
+      url: `/agents/${world.agentId}/versions/${v1.id}/restore`,
+      cookie: world.owner.cookie,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+  });
+
   it('enforces valid lifecycle transitions and refuses invalid ones', async () => {
     // published → paused → published is allowed.
     expect(

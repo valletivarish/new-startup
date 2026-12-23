@@ -102,29 +102,37 @@ class Call(TypedDict):
     status: str
     reason: str | None
     notBefore: str | None
-    candidateId: str
-    jobId: str
+    candidateId: str | None
+    jobId: str | None
     result: dict[str, Any] | None
+    agentId: NotRequired[str]
+    contactId: NotRequired[str | None]
+    campaignId: NotRequired[str | None]
+    direction: NotRequired[Literal["outbound", "inbound"]]
+    outcome: NotRequired[str | None]
+    results: NotRequired[dict[str, Any]]
+    metadata: NotRequired[dict[str, Any]]
 
 
 class Usage(TypedDict):
     month: str
     callsPlaced: int
-    completedScreens: int
-    pricePerScreenInr: float | None
-    amountInr: float | None
+    callsCharged: int
+    minutesUsed: float
+    minutesLeft: float
 
 
 class WebhookEndpointCreate(TypedDict):
     url: str
-    events: list[Literal["call.completed", "call.failed"]]
+    events: list[Literal["call.completed", "call.failed", "ticket.updated", "call.started", "call.analyzed", "campaign.finished", "minutes.low", "action.completed", "action.failed", "contact.created", "contact.updated", "contact.opted_out", "contact.deleted"]]
 
 
 class WebhookEndpoint(TypedDict):
     id: str
     url: str
-    events: list[Literal["call.completed", "call.failed"]]
+    events: list[Literal["call.completed", "call.failed", "ticket.updated", "call.started", "call.analyzed", "campaign.finished", "minutes.low", "action.completed", "action.failed", "contact.created", "contact.updated", "contact.opted_out", "contact.deleted"]]
     createdAt: str
+    pausedAt: NotRequired[str | None]
 
 
 class WebhookEndpointCreated(TypedDict):
@@ -135,7 +143,7 @@ class WebhookEndpointCreated(TypedDict):
 class WebhookDelivery(TypedDict):
     id: str
     endpointId: str
-    event: Literal["call.completed", "call.failed"]
+    event: Literal["call.completed", "call.failed", "ticket.updated", "call.started", "call.analyzed", "campaign.finished", "minutes.low", "action.completed", "action.failed", "contact.created", "contact.updated", "contact.opted_out", "contact.deleted"]
     status: Literal["pending", "delivered", "failed"]
     attempts: int
     lastStatusCode: int | None
@@ -148,6 +156,30 @@ class WebhookEvent(TypedDict):
     id: str
     type: Literal["call.completed", "call.failed"]
     createdAt: str
+    livemode: NotRequired[bool]
+    data: dict[str, Any]
+
+
+class AssistantCallEvent(TypedDict):
+    id: str
+    type: Literal["call.started", "call.completed", "call.failed", "call.analyzed"]
+    createdAt: str
+    livemode: bool
+    data: dict[str, Any]
+
+
+class OtherWebhookEvent(TypedDict):
+    id: str
+    type: Literal["campaign.finished", "minutes.low", "action.completed", "action.failed", "ticket.updated"]
+    createdAt: str
+    data: dict[str, Any]
+
+
+class ContactEvent(TypedDict):
+    id: str
+    type: Literal["contact.created", "contact.updated", "contact.opted_out", "contact.deleted"]
+    createdAt: str
+    livemode: bool
     data: dict[str, Any]
 
 
@@ -157,9 +189,257 @@ class CandidateLinkCreate(TypedDict):
     email: NotRequired[str]
 
 
+class CallCreate(TypedDict):
+    consent: NotRequired[Literal[True]]
+
+
 class CandidateLinkSubmit(TypedDict):
     fullName: str
     phone: str
     countryCode: NotRequired[str]
     when: Literal["now"] | str
     consent: Literal[True]
+
+
+class Ticket(TypedDict):
+    id: str
+    ref: str
+    subject: str
+    status: Literal["open", "waiting_on_us", "waiting_on_customer", "solved"]
+    channel: Literal["dashboard", "chat", "email", "api", "mcp"]
+    jobId: str | None
+    candidateId: str | None
+    callId: str | None
+    createdAt: str
+    updatedAt: str
+    lastMessageAt: str
+    messages: NotRequired[list[dict[str, Any]]]
+
+
+class TicketMessage(TypedDict):
+    id: str
+    authorKind: Literal["customer", "staff", "system"]
+    body: str
+    createdAt: str
+
+
+class TicketCreate(TypedDict):
+    subject: NotRequired[str]
+    body: str
+    jobId: NotRequired[str]
+    candidateId: NotRequired[str]
+    callId: NotRequired[str]
+    channel: NotRequired[Literal["api", "mcp"]]
+
+
+class TicketMessageCreate(TypedDict):
+    body: str
+
+
+class TicketEvent(TypedDict):
+    id: str
+    type: Literal["ticket.updated"]
+    createdAt: str
+    data: dict[str, Any]
+
+
+class Agent(TypedDict):
+    id: str
+    name: str
+    status: Literal["draft", "published", "paused", "archived"]
+    startingPoint: str | None
+    language: Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa"]
+    purpose: Literal["service", "promotional"]
+    direction: Literal["outbound", "inbound", "both"]
+    publishedVersionId: str | None
+    createdAt: str
+    updatedAt: str
+
+
+class AgentCreate(TypedDict):
+    name: str
+    startingPoint: NotRequired[str]
+    language: NotRequired[Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa"]]
+    purpose: NotRequired[Literal["service", "promotional"]]
+
+
+class AgentPublish(TypedDict):
+    versionId: NotRequired[str]
+
+
+class AgentVersion(TypedDict):
+    id: str
+    number: int
+    publishedAt: str | None
+
+
+class StartingPoint(TypedDict):
+    key: str
+    name: str
+    description: str
+    direction: Literal["outbound", "inbound", "both"]
+
+
+class Contact(TypedDict):
+    id: str
+    externalId: str | None
+    fullName: str
+    phone: str | None
+    email: str | None
+    countryCode: str | None
+    language: str | None
+    timeZone: str | None
+    fields: dict[str, Any]
+    tags: list[str]
+    optedOut: bool
+    consents: list[dict[str, Any]]
+    createdAt: str
+    updatedAt: str
+
+
+class ContactCreate(TypedDict):
+    phone: str
+    countryCode: NotRequired[str]
+    fullName: str
+    email: NotRequired[str]
+    language: NotRequired[Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa"]]
+    timeZone: NotRequired[str]
+    fields: NotRequired[dict[str, Any]]
+    tags: NotRequired[list[str]]
+    externalId: NotRequired[str]
+    consent: NotRequired[dict[str, Any]]
+
+
+class ContactBatch(TypedDict):
+    contacts: list[dict[str, Any]]
+
+
+class ContactPatch(TypedDict):
+    fullName: NotRequired[str]
+    email: NotRequired[str | None]
+    language: NotRequired[Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa"] | None]
+    timeZone: NotRequired[str | None]
+    fields: NotRequired[dict[str, Any]]
+    tags: NotRequired[list[str]]
+    externalId: NotRequired[str | None]
+    consent: NotRequired[dict[str, Any]]
+
+
+class ContactCreated(TypedDict):
+    id: str
+    externalId: str | None
+    fullName: str
+    phone: str | None
+    email: str | None
+    countryCode: str | None
+    language: str | None
+    timeZone: str | None
+    fields: dict[str, Any]
+    tags: list[str]
+    optedOut: bool
+    consents: list[dict[str, Any]]
+    createdAt: str
+    updatedAt: str
+    created: bool
+
+
+class ContactBatchCreated(TypedDict):
+    contacts: list[dict[str, Any]]
+
+
+class OptOut(TypedDict):
+    note: NotRequired[str]
+
+
+class OptedOut(TypedDict):
+    contactId: str
+    optedOut: Literal[True]
+    at: str
+
+
+class ContactList(TypedDict):
+    id: str
+    name: str
+    memberCount: int
+    createdAt: str
+
+
+class ListCreate(TypedDict):
+    name: str
+
+
+class ListMembers(TypedDict):
+    contactIds: list[str]
+
+
+class ListMembersAdded(TypedDict):
+    added: int
+    alreadyIn: int
+
+
+class Campaign(TypedDict):
+    id: str
+    name: str
+    agentId: str | None
+    agentVersionId: str | None
+    status: Literal["draft", "scheduled", "running", "paused", "finished", "cancelled"]
+    listIds: list[str]
+    leaveOutListIds: list[str]
+    counts: dict[str, Any]
+    createdAt: str
+    startedAt: str | None
+    finishedAt: str | None
+
+
+class CampaignCreate(TypedDict):
+    name: str
+    agentId: str
+    listIds: list[str]
+    leaveOutListIds: NotRequired[list[str]]
+    startAt: NotRequired[str]
+    endDate: NotRequired[str | str]
+    days: NotRequired[list[int]]
+    hours: NotRequired[dict[str, Any]]
+    maxCallsPerDay: NotRequired[int]
+    maxConcurrent: NotRequired[int]
+    extraTries: NotRequired[int]
+    minutesBudget: NotRequired[int]
+    details: NotRequired[dict[str, Any]]
+
+
+class CampaignRetry(TypedDict):
+    reasons: list[Literal["no_answer", "busy", "voicemail", "not_reachable", "dropped", "other"]]
+
+
+class CampaignResult(TypedDict):
+    contactId: str | None
+    status: str
+    outcome: str | None
+    callId: str | None
+    attempts: int
+    lastAttemptAt: str | None
+
+
+class CallToContact(TypedDict):
+    agentId: str
+    contactId: NotRequired[str]
+    to: NotRequired[str]
+    countryCode: NotRequired[str]
+    fullName: NotRequired[str]
+    consent: NotRequired[dict[str, Any]]
+    variables: NotRequired[dict[str, Any]]
+    metadata: NotRequired[dict[str, Any]]
+    notBefore: NotRequired[str]
+
+
+class WebhookEndpointUpdate(TypedDict):
+    events: NotRequired[list[Literal["call.completed", "call.failed", "ticket.updated", "call.started", "call.analyzed", "campaign.finished", "minutes.low", "action.completed", "action.failed", "contact.created", "contact.updated", "contact.opted_out", "contact.deleted"]]]
+    resume: NotRequired[Literal[True]]
+
+
+class WebhookAttempt(TypedDict):
+    attempt: int
+    at: str
+    statusCode: int | None
+    reply: str | None
+    error: str | None

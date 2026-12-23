@@ -14,6 +14,7 @@
 
 import type { Env } from '../config.js';
 import { signCallReference } from './call-reference.js';
+import type { NumberSource } from './numbers.js';
 import {
   dialFailure,
   parseNumbers,
@@ -44,11 +45,15 @@ export interface PlivoLiveCall {
 
 export class PlivoProvider implements PhoneProvider {
   readonly id = 'plivo' as const;
+  /** The answer URL can return <Speak>, so a code can be read out. */
+  readonly canSpeakCode = true;
 
   constructor(
     private readonly env: Env,
     private readonly fetchFn: typeof fetch = fetch,
     private readonly timeoutMs = 15_000,
+    /** Numbers our team added in the database; with none, the environment's. */
+    private readonly book?: NumberSource,
   ) {}
 
   private url(path: string): string {
@@ -67,7 +72,7 @@ export class PlivoProvider implements PhoneProvider {
   }
 
   numbers(): string[] {
-    return parseNumbers(this.env.PLIVO_PHONE_NUMBERS);
+    return this.book?.numbers(this.id) ?? parseNumbers(this.env.PLIVO_PHONE_NUMBERS);
   }
 
   async dial({ to, from, timeLimitSeconds, reference }: DialRequest): Promise<{ callId: string }> {
@@ -111,6 +116,19 @@ export class PlivoProvider implements PhoneProvider {
       from: String(b['from'] ?? ''),
       to: String(b['to'] ?? ''),
     };
+  }
+
+  /** Hangs up a live call; a call not yet answered is cancelled by its request id. 404 on both: it had already ended. */
+  async hangUp(callId: string): Promise<void> {
+    for (const path of [`Call/${encodeURIComponent(callId)}/`, `Request/${encodeURIComponent(callId)}/`]) {
+      const res = await this.fetchFn(this.url(path), {
+        method: 'DELETE',
+        headers: this.headers(),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (res.ok) return;
+      if (res.status !== 404) throw new Error(`Plivo hangup failed: HTTP ${res.status}`);
+    }
   }
 
   async getCallOutcome(callId: string): Promise<CallOutcome> {

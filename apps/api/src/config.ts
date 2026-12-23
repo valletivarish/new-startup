@@ -213,17 +213,62 @@ const EnvSchema = z.object({
   /** Outside production only: the fake Zoho (pnpm test:clients) instead of Zoho's hosts. */
   ZOHO_TEST_BASE_URL: z.string().default(''),
 
+  /** Key for secrets customers save (secrets/secret-box.ts), apart from the login secret. Empty = saving a secret says it is not set up. SECRETS_KEY_OLD opens values sealed before a change of key. */
+  SECRETS_KEY: z.string().default(''),
+  SECRETS_KEY_OLD: z.string().default(''),
+  /** Lets actions and website import reach this machine's own addresses (tests, the practice setup). Refused in production. */
+  ACTIONS_ALLOW_PRIVATE: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
+
+  /**
+   * The receptionist's business tools account (receptionist/adapters: Google Calendar and
+   * Sheets today). Both empty = connecting tools is off. The redirect URI registered with the
+   * provider is `${WEB_URL}/backend/receptionist/callback`.
+   */
+  TOOLS_OAUTH_CLIENT_ID: z.string().default(''),
+  TOOLS_OAUTH_CLIENT_SECRET: z.string().default(''),
+
   /** A new workspace starts with a Sample job to hear a test call on. Off in tests that expect an empty workspace. */
   SAMPLE_JOB_ON_SIGNUP: z
     .string()
     .default('true')
     .transform((v) => v === 'true'),
 
-  /** Real calls only go out 9 am - 8 pm IST (Privacy and Terms say so). Off only in tests, which run at any hour. */
+  /** Calls need minutes (credits/): at zero, new calls wait for more minutes. Off only in tests. */
+  CREDITS_ENFORCED: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** The 10,000-minute plan in the billing catalog: offered only once our own phone line is live. */
+  CREDITS_BIG_PACK_ENABLED: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Seller details printed on GST tax invoices. In production memberships are not sold, and no payment is accepted, until INVOICE_SELLER_GSTIN is a valid GSTIN. */
+  INVOICE_SELLER_NAME: z.string().default('Nexstopp'),
+  INVOICE_SELLER_GSTIN: z.string().default(''),
+  INVOICE_SELLER_STATE: z.string().default('Telangana'),
+  // CA to confirm: the invoice series and the SAC code.
+  INVOICE_SERIES: z.string().regex(/^[A-Z0-9-]{1,6}$/).default('HRV'),
+  INVOICE_SAC: z.string().regex(/^\d{6}$/).default('998599'),
+
+  /** Real calls only go out in the company’s calling hours (9 am - 8 pm IST unless they change them). Off only in tests, which run at any hour. */
   CALLING_HOURS_ENFORCED: z
     .string()
     .default('true')
     .transform((v) => v === 'true'),
+  /** Countries we dial, as calling codes with no plus, comma separated (91 = India). Any other number is refused by the call gate. */
+  CALL_COUNTRY_CODES: z
+    .string()
+    .regex(/^\d{1,3}(,\d{1,3})*$/, 'CALL_COUNTRY_CODES is calling codes separated by commas, like 91 or 91,1')
+    .default('91')
+    .transform((v) => v.split(',')),
+  /** Days an agreement to be called counts for service calls. Our phone line accepts none older than 7; change it only when a lawyer confirms. */
+  CONSENT_SERVICE_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  /** Most real calls live at once across every company (our phone line and voice servers). Over it, calls wait. */
+  PLATFORM_MAX_CONCURRENT_CALLS: z.coerce.number().int().min(1).max(10_000).default(30),
 
   /** Own voice loop (apps/voice). Off = every job uses the ElevenLabs agent. */
   VOICE_OWN_LOOP_ENABLED: z
@@ -234,8 +279,12 @@ const EnvSchema = z.object({
   VOICE_INTERNAL_TOKEN: z.string().default(''),
   /** apps/voice base URL, for starting test calls on the fake line. */
   VOICE_SERVICE_URL: z.string().default('http://voice:8765'),
-  /** Hard cap on one own-loop call. */
-  VOICE_MAX_CALL_SECONDS: z.coerce.number().int().min(60).max(1800).default(360),
+  /** apps/voice as browsers reach it, for talking to a job in the browser (empty = VOICE_SERVICE_URL). */
+  VOICE_PUBLIC_URL: z.string().default(''),
+  /** Rupees a day the live demo on the website may cost us. 0 = the demo is closed. */
+  DEMO_DAILY_CAP_INR: z.coerce.number().min(0).max(100_000).default(0),
+  /** Longest call when a company has not set its own (org_call_limits.max_call_seconds). */
+  VOICE_MAX_CALL_SECONDS: z.coerce.number().int().min(60).max(1800).default(480),
   /** Record own-loop calls (both sides, one mono file) and keep them for playback. */
   VOICE_RECORDING_ENABLED: z
     .string()
@@ -264,6 +313,13 @@ const EnvSchema = z.object({
   PLIVO_AUTH_ID: z.string().default(''),
   PLIVO_AUTH_TOKEN: z.string().default(''),
   PLIVO_PHONE_NUMBERS: z.string().default(''),
+  /** Plivo V3 signature on answer/hangup: log (default) only logs a mismatch; enforce rejects it; off skips it. Set enforce after one real call logs no mismatch. */
+  PLIVO_VERIFY_SIGNATURE: z.enum(['off', 'log', 'enforce']).default('log'),
+  /** Passing a live call to a person (04 F6). Off until it has worked on one real Indian number; with no phone line adapter for it, it stays "not available yet" even when on. */
+  HANDOVER_ENABLED: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
 
   /** Providers to dial through, in order of preference; later ones are the fallback. */
   TELEPHONY_PROVIDERS: z.string().default('plivo,exotel'),
@@ -308,6 +364,14 @@ const EnvSchema = z.object({
     }
   }
 
+  if (env.NODE_ENV === 'production' && env.ACTIONS_ALLOW_PRIVATE) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['ACTIONS_ALLOW_PRIVATE'],
+      message: 'ACTIONS_ALLOW_PRIVATE must be false in production: it lets actions reach private addresses',
+    });
+  }
+
   if (env.NODE_ENV === 'production') {
     if (!env.COOKIE_SECURE) {
       ctx.addIssue({
@@ -334,6 +398,36 @@ const EnvSchema = z.object({
         path: ['NOTIFICATION_TRANSPORT'],
         message:
           'NOTIFICATION_TRANSPORT=console is not allowed in production — set smtp and SMTP_URL (or SMTP_HOST)',
+      });
+    }
+  }
+
+  // The own voice loop needs three things production cannot guess; each one fails quietly later
+  // (a talk link nobody can open, recordings lost on redeploy, an open internal door), so refuse now.
+  if (env.NODE_ENV === 'production' && env.VOICE_OWN_LOOP_ENABLED) {
+    if (!env.VOICE_PUBLIC_URL || isInternalUrl(env.VOICE_PUBLIC_URL) || !env.VOICE_PUBLIC_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['VOICE_PUBLIC_URL'],
+        message:
+          'VOICE_PUBLIC_URL must be the public https address browsers reach the voice service at, not empty or an internal host (voice, localhost, a private IP), when VOICE_OWN_LOOP_ENABLED=true',
+      });
+    }
+    if (!env.VOICE_INTERNAL_TOKEN) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['VOICE_INTERNAL_TOKEN'],
+        message:
+          'VOICE_INTERNAL_TOKEN is required when VOICE_OWN_LOOP_ENABLED=true (it guards the internal voice routes). Generate one: openssl rand -hex 32',
+      });
+    }
+    // Recording only happens on the own loop, so the bucket matters only then.
+    if (env.VOICE_RECORDING_ENABLED && !env.RECORDINGS_BUCKET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['RECORDINGS_BUCKET'],
+        message:
+          'RECORDINGS_BUCKET is required in production while VOICE_RECORDING_ENABLED is on: without it recordings sit on the container disk and are lost on redeploy',
       });
     }
   }
@@ -371,6 +465,21 @@ const EnvSchema = z.object({
     }
   }
 });
+
+/** True for an empty/invalid URL or a host only the VM's own network can reach. */
+function isInternalUrl(value: string): boolean {
+  let host: string;
+  try {
+    host = new URL(value).hostname.toLowerCase();
+  } catch {
+    return true;
+  }
+  return (
+    !host.includes('.') || // docker service names (voice), localhost, [::1]
+    /\.(local|internal|localhost)$/.test(host) ||
+    /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(host)
+  );
+}
 
 export type Env = z.infer<typeof EnvSchema>;
 

@@ -48,19 +48,16 @@ export function currentTurnIndex(
   return index;
 }
 
-/** API turns ({ role: 'agent' | 'user', message, timeInCallSecs }) as Transcript turns. */
+/** API turns as Transcript turns. Hiring routes say agent, user and timeInCallSecs; the Calls routes say assistant, person and at. */
 export function toTranscriptTurns(
-  turns: readonly { role: string; message: string; timeInCallSecs?: number | null }[] | null | undefined,
+  turns: readonly { role: string; message: string; timeInCallSecs?: number | null; at?: number | null }[] | null | undefined,
   contactName?: string,
 ): TranscriptTurn[] {
-  return (turns ?? []).map(
-    (turn): TranscriptTurn => ({
-      speaker: turn.role === 'agent' ? 'agent' : 'contact',
-      name: turn.role === 'agent' ? undefined : contactName,
-      at: typeof turn.timeInCallSecs === 'number' && turn.timeInCallSecs >= 0 ? turn.timeInCallSecs : null,
-      text: turn.message,
-    }),
-  );
+  return (turns ?? []).map((turn): TranscriptTurn => {
+    const agent = turn.role === 'agent' || turn.role === 'assistant';
+    const at = turn.timeInCallSecs ?? turn.at;
+    return { speaker: agent ? 'agent' : 'contact', name: agent ? undefined : contactName, at: typeof at === 'number' && at >= 0 ? at : null, text: turn.message };
+  });
 }
 
 function fullyInside(box: HTMLElement, el: HTMLElement) {

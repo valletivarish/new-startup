@@ -11,6 +11,7 @@ import { sql, withTenantContext, type Database } from '@platform/db';
 import type { ObjectStorage } from '@platform/providers';
 
 import type { Env } from '../../config.js';
+import { ApiError } from '../../errors.js';
 import { createObjectStorage } from '../../knowledge/create-object-storage.js';
 import { createGcsObjectStorage } from '../../knowledge/gcs-object-storage.js';
 
@@ -29,12 +30,13 @@ export const maxRecordingBytes = (maxCallSeconds: number): number => (maxCallSec
 
 export interface RecordingStore {
   readonly enabled: boolean;
-  /** Whether this audio is the kind and size a call of this length can produce. */
-  accepts(audio: { body: Buffer; contentType: string }): boolean;
+  /** Whether this audio is the kind and size a call capped at `maxCallSeconds` (default: the env cap) can produce. */
+  accepts(audio: { body: Buffer; contentType: string }, maxCallSeconds?: number): boolean;
   /** Store the audio for the session `voiceSessionId` of `organizationId`; replaces an earlier one. */
   save(
     target: { organizationId: string; voiceSessionId: string },
     audio: { body: Buffer; contentType: string },
+    maxCallSeconds?: number,
   ): Promise<void>;
   /** The audio, or null when this session has none (or it is gone from storage). */
   read(
@@ -43,10 +45,19 @@ export interface RecordingStore {
   ): Promise<{ body: Buffer; contentType: string } | null>;
   /** Whether a recording is kept for this session (no audio is read). */
   has(actor: { organizationId: string; userId: string }, voiceSessionId: string): Promise<boolean>;
-  /** Delete the recordings of a person's calls, or of a job's calls. Storage first, then the row. */
+  /**
+   * Delete the recordings of a person's calls, a job's calls, named calls, calls ended before a date, or every
+   * call of the workspace. Storage first, then the row. A recording that cannot be deleted keeps its row (so the
+   * erase can be run again) and the call throws once the rest are done: never report success with a file left.
+   */
   erase(
     actor: { organizationId: string; userId: string },
-    scope: { candidateId: string } | { jobId: string },
+    scope:
+      | { candidateId: string }
+      | { jobId: string }
+      | { voiceSessionIds: readonly string[] }
+      | { endedBefore: Date }
+      | { all: true },
   ): Promise<number>;
 }
 
@@ -75,13 +86,13 @@ export function createRecordingStore(
   return {
     enabled: env.VOICE_RECORDING_ENABLED,
 
-    accepts: ({ body, contentType }) =>
+    accepts: ({ body, contentType }, maxCallSeconds) =>
       (RECORDING_TYPES as readonly string[]).includes(contentType) &&
       body.length > 0 &&
-      body.length <= maxRecordingBytes(env.VOICE_MAX_CALL_SECONDS),
+      body.length <= maxRecordingBytes(maxCallSeconds ?? env.VOICE_MAX_CALL_SECONDS),
 
-    async save({ organizationId, voiceSessionId }, { body, contentType }) {
-      if (!this.accepts({ body, contentType })) throw new Error('recording: unsupported audio');
+    async save({ organizationId, voiceSessionId }, { body, contentType }, maxCallSeconds) {
+      if (!this.accepts({ body, contentType }, maxCallSeconds)) throw new Error('recording: unsupported audio');
       const key = `recordings/${voiceSessionId}.${EXTENSION[contentType]}`;
       await storage.put({ organizationId, key, contentType, body });
       await asOrg(organizationId, SYSTEM_ACTOR_ID, (tx) =>
@@ -108,17 +119,29 @@ export function createRecordingStore(
     },
 
     async erase(actor, scope) {
+      if ('voiceSessionIds' in scope && scope.voiceSessionIds.length === 0) return 0;
+      const which =
+        'candidateId' in scope
+          ? sql`and candidate_id = ${scope.candidateId}`
+          : 'jobId' in scope
+            ? sql`and job_id = ${scope.jobId}`
+            : 'voiceSessionIds' in scope
+              ? sql`and id in (${sql.join(scope.voiceSessionIds.map((id) => sql`${id}::uuid`), sql`, `)})`
+              : 'endedBefore' in scope
+                ? sql`and coalesce(ended_at, started_at) < ${scope.endedBefore.toISOString()}::timestamptz`
+                : sql``;
       const rows = await asOrg(actor.organizationId, actor.userId, (tx) =>
         tx.execute<{ id: string; recording_key: string }>(sql`
           select id, recording_key from voice_sessions
-          where organization_id = ${actor.organizationId} and recording_key is not null
-            and ${'candidateId' in scope ? sql`candidate_id = ${scope.candidateId}` : sql`job_id = ${scope.jobId}`}`),
+          where organization_id = ${actor.organizationId} and recording_key is not null ${which}`),
       );
+      let failed = 0;
       for (const row of rows) {
         try {
           await storage.delete(actor.organizationId, row.recording_key);
         } catch (err) {
           // Keep the row so the key is not lost; the erase can be run again.
+          failed += 1;
           log.warn(`recording ${row.id} could not be deleted: ${err instanceof Error ? err.message : String(err)}`);
           continue;
         }
@@ -127,6 +150,12 @@ export function createRecordingStore(
             update voice_sessions
             set recording_key = null, recording_content_type = null, recording_bytes = null
             where id = ${row.id} and organization_id = ${actor.organizationId}`),
+        );
+      }
+      if (failed > 0) {
+        throw new ApiError(
+          'service_unavailable',
+          `${failed} recording${failed === 1 ? '' : 's'} could not be deleted yet. Nothing else was removed. Try again in a few minutes.`,
         );
       }
       return rows.length;

@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import type { Database } from '@platform/db';
 
 import { RequirePermission } from '../authz/decorators.js';
@@ -8,6 +8,7 @@ import { ApiError } from '../errors.js';
 import type { Env } from '../config.js';
 import { DATABASE, ENV } from '../tokens.js';
 import { loadHiringActivity } from './activity.js';
+import { loadHiringReport } from './reports.js';
 import { loadHiringSummary } from './summary.js';
 
 /** The Jobs home in one request (replaces one candidate list per job). */
@@ -50,6 +51,20 @@ export class HiringSummaryController {
         liveCallLimit: this.env.ELEVENLABS_MAX_CONCURRENT_PHONE,
         dailyCallLimit: this.env.ELEVENLABS_DAILY_PHONE_SESSIONS,
       },
+    );
+  }
+
+  /** The Reports page: one month's calls and results, by day and by job, counted in the database. */
+  @RequirePermission('analytics.read')
+  @Get('reports')
+  async reports(@Req() req: RequestWithAuth, @Query('month') month?: string) {
+    const ctx = requireOrganization(
+      req.authContext ?? (() => { throw ApiError.unauthorized(); })(),
+    );
+    return loadHiringReport(
+      this.database,
+      { organizationId: ctx.organization.organizationId, userId: ctx.userId },
+      { ...(month !== undefined ? { month } : {}), canReadCandidates: ctx.organization.permissions.has('candidates.read') },
     );
   }
 }

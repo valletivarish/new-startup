@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Settings › Activity: the workspace's audit log as sentences (audit T3), filters that apply at
+ * Settings › Activity: the company's audit log as sentences (audit T3), filters that apply at
  * once, and the server's CSV exports for a compliance copy.
  */
 
@@ -12,6 +12,7 @@ import { ChevronDown, Download, History } from 'lucide-react';
 import { downloadAuditExportCsv, listAuditEvents, type AuditEventRow } from '@/lib/api';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { formatWhen } from '@/lib/format';
+import { NEW_EVENT_LABEL, newEventText } from './activity-words';
 import { PIPELINE_STATUS_LABEL } from '@/lib/status-labels';
 import { useUseCase } from '@/lib/use-cases';
 import { UserInitials } from '@/components/shared/user-initials';
@@ -33,8 +34,8 @@ type AuditFilter = 'all' | 'stage' | 'access';
 // Downloads are changes too, so they list under Changes rather than a filter of their own.
 const FILTERS: { value: AuditFilter; label: string }[] = [
   { value: 'all', label: 'Changes' },
-  { value: 'stage', label: 'Stage moves' },
-  { value: 'access', label: 'Opened records' },
+  { value: 'stage', label: 'Decisions' },
+  { value: 'access', label: 'Who looked at details' },
 ];
 
 function eventTypeForFilter(filter: AuditFilter): string | undefined {
@@ -46,6 +47,7 @@ function eventTypeForFilter(filter: AuditFilter): string | undefined {
 // What people did, in words. "Changes" lists these; the rest (sign-ins, page visits, the agent's
 // own bookkeeping) stays out of it.
 const EVENT_LABEL: Record<string, string> = {
+  ...NEW_EVENT_LABEL,
   'hiring.job_created': 'Created a job',
   'hiring.job_updated': 'Updated a job',
   'hiring.candidate_imported': 'Imported candidates',
@@ -54,40 +56,40 @@ const EVENT_LABEL: Record<string, string> = {
   'candidates.deleted': 'Deleted candidates',
   'voice.session.outbound_started': 'Placed a phone call',
   'voice.session.ended_by_user': 'Ended a call',
-  'agent.created': 'Created the call setup',
-  'agent.updated': 'Changed how calls work',
-  'agent.version.published': 'Saved changes to the call setup',
+  'agent.created': 'Made an assistant',
+  'agent.updated': 'Changed an assistant',
+  'agent.version.published': 'Made changes to an assistant live',
   'knowledge.document.created': 'Added a document',
   'knowledge.document.deleted': 'Deleted a document',
   'knowledge.document.reindexed': 'Re-read a document',
-  'knowledge.source.created': 'Added company info',
-  'knowledge.source.updated': 'Edited company info',
-  'knowledge.source.deleted': 'Removed company info',
+  'knowledge.source.created': 'Added a document group',
+  'knowledge.source.updated': 'Changed a document group',
+  'knowledge.source.deleted': 'Removed a document group',
   'invitation.created': 'Invited someone',
   'invitation.resent': 'Made a new invite link',
   'invitation.revoked': 'Revoked an invite',
-  'invitation.accepted': 'Joined the workspace',
-  'membership.role_changed': 'Changed someone’s access level',
-  'membership.removed': 'Removed someone from the workspace',
+  'invitation.accepted': 'Joined the company',
+  'membership.role_changed': 'Changed what someone can do',
+  'membership.removed': 'Removed someone from the company',
   'membership.suspended': 'Suspended someone',
   'membership.reactivated': 'Let someone back in',
   'membership.password_reset_sent': 'Sent someone a password reset link',
-  'role.created': 'Created an access level',
-  'role.updated': 'Edited an access level',
-  'role.deleted': 'Deleted an access level',
-  'organization.created': 'Created the workspace',
-  'organization.updated': 'Renamed the workspace',
+  'role.created': 'Made a new role',
+  'role.updated': 'Edited a role',
+  'role.deleted': 'Deleted a role',
+  'organization.created': 'Created the company',
+  'organization.updated': 'Renamed the company',
   // Nest names for the same facts.
   'org.member_invited': 'Invited someone',
-  'org.member_joined': 'Joined the workspace',
-  'org.settings_updated': 'Changed workspace settings',
+  'org.member_joined': 'Joined the company',
+  'org.settings_updated': 'Changed company settings',
 };
 const CHANGES = new Set([...Object.keys(EVENT_LABEL), 'hiring.candidate_status_changed', 'audit.exported']);
 
 // Opened records name what was opened, never the page's address.
 const OPENED: Record<string, string> = {
-  'candidates.read_pii': 'Opened contact details',
-  'calls.read_transcript': 'Opened a call transcript',
+  'candidates.read_pii': 'Looked at phone numbers and details',
+  'calls.read_transcript': 'Opened what was said on a call',
   'calls.read_recording': 'Played a call recording',
   'agents.sessions.read': 'Opened the calls list',
   'candidates.export': 'Exported candidates',
@@ -116,26 +118,28 @@ function summarizeAudit(ev: AuditEventRow): string {
     return `${who ?? 'Someone'}${job ? ` on ${job}` : ''}: ${from} → ${to}${reason ? `. Note: ${reason}` : ''}`;
   }
   if (ev.eventType === 'audit.exported') {
-    const what = meta.kind === 'stage' ? 'stage moves' : 'the activity log';
+    const what = meta.kind === 'stage' ? 'decisions' : 'the activity list';
     const count = typeof meta.count === 'number' ? meta.count : null;
     return count != null ? `Downloaded ${what} (${count} ${count === 1 ? 'row' : 'rows'})` : `Downloaded ${what}`;
   }
   if (ev.eventType === 'membership.role_changed' && str(meta.from) && str(meta.to)) {
-    return `Changed someone’s access from ${accessName(str(meta.from) ?? '')} to ${accessName(str(meta.to) ?? '')}`;
+    return `Changed what someone can do, from ${accessName(str(meta.from) ?? '')} to ${accessName(str(meta.to) ?? '')}`;
   }
   if (ev.eventType === 'invitation.created' && str(meta.role)) {
     return `Invited someone as ${accessName(str(meta.role) ?? '')}`;
   }
 
   let base: string;
+  const newer = newEventText(ev.eventType, meta);
+  if (newer) return newer;
   if (ev.eventType === 'authz.sensitive_access') {
     const permission = str(meta.permission);
     base = (permission && OPENED[permission]) || 'Opened a restricted record';
     // A list has no single record: say which list instead of a bare "Opened contact details".
     const path = str(meta.url)?.split('?')[0] ?? '';
     if (permission === 'candidates.read_pii' && !who) {
-      if (path.startsWith('/people')) base = 'Opened the people list with contact details';
-      else if (/^\/candidates\/?$/.test(path)) base = 'Opened a job’s candidates with contact details';
+      if (path.startsWith('/people')) base = 'Opened the candidates list with phone numbers';
+      else if (/^\/candidates\/?$/.test(path)) base = 'Opened a job’s candidates with phone numbers';
     }
   } else {
     // Last resort: the event's own words, without the dotted namespace.
@@ -263,16 +267,16 @@ export function ActivityLog() {
         title: dated ? 'No changes in these dates' : 'No changes yet',
         description:
           events.length > 0
-            ? 'So far people have only opened records. Choose Opened records to see who opened what.'
-            : 'Stage moves, invites and access changes show up here as your team works.',
+            ? 'So far people have only looked at details. Choose Who looked at details to see who opened what.'
+            : 'Decisions, invites and changes to what people can do show up here as your team works.',
       },
       stage: {
-        title: dated ? 'No stage moves in these dates' : 'No stage moves yet',
-        description: `They show up here when someone moves ${labels.contact.many.toLowerCase()} along.`,
+        title: dated ? 'No decisions in these dates' : 'No decisions yet',
+        description: `They show up here when someone shortlists or turns down ${labels.contact.many.toLowerCase()}.`,
       },
       access: {
-        title: dated ? 'No opened records in these dates' : 'No opened records yet',
-        description: 'When someone opens contact details, a transcript or a recording, it shows up here.',
+        title: dated ? 'Nobody looked at details in these dates' : 'Nobody has looked at details yet',
+        description: 'When someone opens phone numbers, what was said or a recording, it shows up here.',
       },
     }[filter];
     body = (
@@ -319,7 +323,7 @@ export function ActivityLog() {
       <SectionHead
         id="activity"
         title="Activity"
-        description="What changed in this workspace and who did it. Use Download to save a copy for your records."
+        description="What changed in your company and who did it. Use Download to save a copy for your records."
       />
       <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-4">
         <Segmented label="Show" options={FILTERS} value={filter} onValueChange={setFilter} collapseBelow="sm" className="max-sm:w-full" />
@@ -347,11 +351,11 @@ export function ActivityLog() {
               </Menu.Label>
               <Menu.Item className={MENU.item} disabled={exporting !== null} onSelect={() => void onExport('stage')}>
                 <Download aria-hidden strokeWidth={1.5} />
-                Stage moves (CSV)
+                Decisions (spreadsheet)
               </Menu.Item>
               <Menu.Item className={MENU.item} disabled={exporting !== null} onSelect={() => void onExport('all')}>
                 <Download aria-hidden strokeWidth={1.5} />
-                Everything in the log (CSV)
+                Everything (spreadsheet)
               </Menu.Item>
             </Menu.Content>
           </Menu.Portal>

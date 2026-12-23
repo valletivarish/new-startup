@@ -1,6 +1,7 @@
 import { sql, withTenantContext, type Database } from '@platform/db';
 
 import { decodeCursor, encodeCursor } from '../pagination.js';
+import { followUpsFor, notReachedAmong, type FollowUp } from '../integrations/follow-ups.js';
 import type { Actor } from './jobs.service.js';
 
 /** One person on one job, as the People page and search list them. */
@@ -15,6 +16,10 @@ export interface PersonRow {
   /** Why the latest call didn't connect, when known. */
   failureReason: string | null;
   source: string;
+  /** The call HRVoice has scheduled to this person (a callback they asked for, or another try), or null. */
+  followUp: FollowUp | null;
+  /** HRVoice tried the last time it will and did not reach them: the person needs a human, not another call. */
+  notReached: boolean;
   /** Only when the viewer holds candidates.read_pii. */
   phone?: string | null;
 }
@@ -37,7 +42,7 @@ export async function listPeople(
   const term = opts.q?.trim().replace(/[%_\\]/g, '') ?? '';
   const like = term ? `%${term}%` : null;
 
-  return withTenantContext(
+  const page = await withTenantContext(
     database.db,
     { organizationId: actor.organizationId, userId: actor.userId },
     async (tx) => {
@@ -96,12 +101,20 @@ export async function listPeople(
           callStatus: r.call_status,
           failureReason: r.failure_reason,
           source: r.source,
+          followUp: null as FollowUp | null,
+          notReached: false,
           ...(opts.includePhone ? { phone: r.phone } : {}),
         })),
         nextCursor: rows.length > limit && last ? encodeCursor({ createdAt: last.created_at, id: last.id }) : null,
       };
     },
   );
+  const ids = page.people.map((p) => p.candidateId);
+  const [scheduled, gaveUp] = await Promise.all([followUpsFor(database, actor, ids), notReachedAmong(database, actor, ids)]);
+  return {
+    ...page,
+    people: page.people.map((p) => ({ ...p, followUp: scheduled.get(p.candidateId) ?? null, notReached: gaveUp.has(p.candidateId) })),
+  };
 }
 
 export interface SourceCount {

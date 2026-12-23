@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  listDeliveries,
   API_SCOPES,
   ERROR_INFO,
   SCOPE_INFO,
   canResend,
+  EVENT_GROUPS,
+  eventExample,
+  WEBHOOK_EVENTS,
   deliveryProblem,
+  eventsWords,
+  waitWords,
   monthLabel,
   partitionKeys,
   recentMonths,
@@ -12,6 +18,15 @@ import {
   scopeList,
   typeLabel,
 } from './developers';
+
+vi.mock('./api', () => ({
+  call: async () => ({
+    deliveries: [
+      { id: 'a', endpointId: 'e1', status: 'delivered' },
+      { id: 'b', endpointId: 'e2', status: 'failed' },
+    ],
+  }),
+}));
 
 describe('scopes', () => {
   it('describes every scope the API knows', () => {
@@ -221,5 +236,38 @@ describe('partitionKeys', () => {
   });
   it('handles none at all', () => {
     expect(partitionKeys([])).toEqual({ active: [], revoked: [] });
+  });
+});
+
+describe('webhook events in words', () => {
+  it('groups every event once', () => {
+    expect(EVENT_GROUPS.flatMap((g) => g.events).sort()).toEqual([...WEBHOOK_EVENTS].sort());
+  });
+  it('names events and waits plainly', () => {
+    expect(eventsWords(['call.completed', 'contact.created', 'odd.event'])).toBe('Call finished, Person added, odd.event');
+    expect(waitWords(420.4)).toBe('420 ms');
+    expect(waitWords(1234)).toBe('1.2 s');
+    expect(waitWords(null)).toBe('–');
+  });
+});
+
+describe('event examples', () => {
+  it('shows a whole event, valid JSON, for every event', () => {
+    for (const e of WEBHOOK_EVENTS) {
+      const x = JSON.parse(eventExample(e));
+      expect(x.type).toBe(e);
+      expect(x.data).toBeTruthy();
+    }
+    expect(JSON.parse(eventExample('contact.created')).livemode).toBe(false);
+    expect(JSON.parse(eventExample('minutes.low')).livemode).toBeUndefined();
+  });
+});
+
+describe('listDeliveries', () => {
+  it('reads the dashboard route and filters here', async () => {
+    const all = await listDeliveries();
+    expect(all.deliveries).toHaveLength(2);
+    expect((await listDeliveries({ status: 'failed' })).deliveries.map((d) => d.id)).toEqual(['b']);
+    expect((await listDeliveries({ endpointId: 'e1' })).deliveries.map((d) => d.id)).toEqual(['a']);
   });
 });

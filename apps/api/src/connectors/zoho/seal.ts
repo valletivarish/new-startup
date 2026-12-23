@@ -3,10 +3,12 @@
  * stored as base64url "v1.<iv>.<tag>.<ciphertext>". The key is derived (HKDF-SHA256)
  * from BETTER_AUTH_SECRET, so no new secret has to be managed.
  * ponytail: rotating BETTER_AUTH_SECRET makes stored tokens unreadable; the
- * connection then needs a reconnect. A dedicated key env var if that ever hurts.
+ * connection then needs a reconnect. Tokens are moving to secrets/secret-box.ts (a key of its own): see createTokenSealer.
  */
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+
+import { open as openSecret, seal as sealSecret, secretsReady } from '../../secrets/secret-box.js';
 
 export interface Sealer {
   seal(plain: string): string;
@@ -29,5 +31,19 @@ export function createSealer(secret: string): Sealer {
       decipher.setAuthTag(Buffer.from(tag, 'base64url'));
       return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
     },
+  };
+}
+
+/**
+ * What the Zoho and calendar tokens are stored with (BRD 05 J11): the secrets key when this server has one, so a change of the
+ * login secret no longer loses them. A token sealed the old way still opens; the next save writes it the new way. With no
+ * secrets key the old way is kept, so nothing stops working. The old form starts "v1."; a new one starts with an 8-digit hex key version.
+ */
+export function createTokenSealer(secret: string): Sealer {
+  const legacy = createSealer(secret);
+  const old = (sealed: string) => sealed.startsWith('v1.');
+  return {
+    seal: (plain) => (secretsReady() ? sealSecret(plain) : legacy.seal(plain)),
+    open: (sealed) => (old(sealed) ? legacy.open(sealed) : openSecret(sealed)),
   };
 }

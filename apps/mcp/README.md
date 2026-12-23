@@ -12,8 +12,13 @@ An MCP server (stdio) that lets an AI assistant run HRVoice phone screens: creat
 | `get_results` | Latest answers and summary (transcript on request) |
 | `list_candidates` | One page of a job's candidates |
 | `get_usage` | Calls placed and billable screens for a month |
+| `list_assistants`, `create_assistant`, `publish_assistant` | Assistants: list them, make a draft from a starting point, publish it |
+| `add_contacts`, `list_contacts`, `opt_out_contact` | People (the user must confirm consent; the same number updates, never duplicates) |
+| `create_contact_list`, `add_to_contact_list` | Lists of people |
+| `call_contact`, `list_calls` | An assistant calls one person; read calls by time, status, assistant or person |
+| `create_campaign`, `start_campaign`, `pause_campaign`, `resume_campaign`, `cancel_campaign`, `get_campaign_results` | Call everyone on some lists |
 
-Environment: `HRVOICE_API_KEY` (`hrv_live_...`, or `hrv_test_...` for free calls on the fake line) and `HRVOICE_API_URL` (your HRVoice API origin). Create a key in Settings → Developers.
+Environment: `HRVOICE_API_KEY` (`nx_live_...`, or `nx_test_...` for practice calls, where no one's phone rings) and `HRVOICE_API_URL` (your HRVoice API origin). Create a key in Settings → Developers.
 
 ## Claude Desktop
 

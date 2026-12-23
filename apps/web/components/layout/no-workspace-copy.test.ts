@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { expiresPhrase, noWorkspaceCopy } from './no-workspace-copy';
 
 describe('noWorkspaceCopy', () => {
-  it('names the workspace a removed person lost', () => {
+  it('names the company a removed person lost', () => {
     const c = noWorkspaceCopy({ organizationName: 'Acme Corp', reason: 'removed' });
     expect(c.title).toBe('You no longer have access to Acme Corp');
     expect(c.lead).toMatch(/removed you/);
@@ -13,8 +13,8 @@ describe('noWorkspaceCopy', () => {
     expect(c.lead).toMatch(/let you back in/);
   });
   it('is plain for someone who never had one', () => {
-    expect(noWorkspaceCopy(null).title).toBe('You’re not in a workspace yet');
-    expect(noWorkspaceCopy(undefined).title).toBe('You’re not in a workspace yet');
+    expect(noWorkspaceCopy(null).title).toBe('You’re not in a company yet');
+    expect(noWorkspaceCopy(undefined).title).toBe('You’re not in a company yet');
   });
 });
 

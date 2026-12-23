@@ -23,7 +23,18 @@ export const OPERATIONS: [string, string, string, string, string, 'important' | 
   ['post', '/v1/jobs/{jobId}/candidates', 'AddCandidate', 'Add candidate',
     'Adds a candidate to a job. The candidate must have agreed to a screening call (consent = true). The same external ID updates the existing candidate.', 'important'],
   ['post', '/v1/jobs/{jobId}/candidates/{id}/calls', 'StartCall', 'Start screening call',
-    'Queues a screening call. Calls are placed between 9:00 and 20:00 India time; outside those hours the call waits until 9:00.', 'important'],
+    'Queues a screening call. Calls are placed in your company’s calling hours; outside them the call waits until they open.', 'important'],
+  ['post', '/v1/contacts', 'AddContact', 'Add or update contact',
+    'Adds a person. A number already in HRVoice updates that person and never makes a second. The person must have agreed to be called.', 'important'],
+  ['post', '/v1/calls', 'CallContact', 'Call contact',
+    'An assistant calls one person. The call is queued and checked like every call: consent, opt-out, calling hours and minutes.', 'important'],
+  ['post', '/v1/contacts/{id}/opt-out', 'OptOutContact', 'Opt contact out',
+    'The person asked not to be called: queued calls to them are cancelled. Nothing here can undo it.', 'advanced'],
+  ['post', '/v1/campaigns/{id}/start', 'StartCampaign', 'Start campaign',
+    'Starts calling the people on the campaign\'s lists. Every person is checked first.', 'important'],
+  ['post', '/v1/campaigns/{id}/pause', 'PauseCampaign', 'Pause campaign', 'Stops dialling new people. Calls already on the line finish.', 'advanced'],
+  ['get', '/v1/agents', 'ListAgents', 'List assistants', 'Lists the company\'s assistants.', 'internal'],
+  ['get', '/v1/campaigns', 'ListCampaigns', 'List campaigns', 'Lists the company\'s campaigns.', 'internal'],
   ['post', '/v1/tickets', 'RaiseTicket', 'Raise support ticket', 'Asks HRVoice support for help.', 'important'],
   ['post', '/v1/jobs', 'CreateJob', 'Create job', 'Creates a job with the questions every candidate must be asked.', 'important'],
   ['get', '/v1/jobs/{jobId}/candidates', 'FindCandidates', 'Find candidates',
@@ -100,7 +111,11 @@ export function buildSwagger(doc: Json, host = 'nexstopp.com', basePath = '/back
         'x-ms-summary': 'Job',
         'x-ms-dynamic-values': { operationId: 'ListJobs', 'value-collection': 'jobs', 'value-path': 'id', 'value-title': 'title' },
       });
-      else if (p['name'] === 'id') p['x-ms-summary'] = path.includes('candidates') ? 'Candidate ID' : path.includes('calls') ? 'Call ID' : 'ID';
+      else if (p['name'] === 'id' && path.startsWith('/v1/campaigns')) Object.assign(p, {
+        'x-ms-summary': 'Campaign',
+        'x-ms-dynamic-values': { operationId: 'ListCampaigns', 'value-collection': 'campaigns', 'value-path': 'id', 'value-title': 'name' },
+      });
+      else if (p['name'] === 'id') p['x-ms-summary'] = path.includes('contacts') ? 'Contact ID' : path.includes('candidates') ? 'Candidate ID' : path.includes('calls') ? 'Call ID' : 'ID';
       else p['x-ms-summary'] ??= p['name'];
     }
     const body = src['requestBody']?.['content']?.['application/json']?.['schema'];
@@ -160,6 +175,16 @@ export function buildSwagger(doc: Json, host = 'nexstopp.com', basePath = '/back
   };
   walk(paths);
 
+  const definitions: Json = Object.fromEntries([...used].sort().map((n) => [n, schema2(all[n])]));
+  // The assistant of a call is picked from a list, as the job of a candidate is.
+  const agentId = definitions['CallToContact']?.['properties']?.['agentId'];
+  if (agentId) {
+    Object.assign(agentId, {
+      'x-ms-summary': 'Assistant',
+      'x-ms-dynamic-values': { operationId: 'ListAgents', 'value-collection': 'agents', 'value-path': 'id', 'value-title': 'name' },
+    });
+  }
+
   return {
     swagger: '2.0',
     info: {
@@ -173,7 +198,7 @@ export function buildSwagger(doc: Json, host = 'nexstopp.com', basePath = '/back
     consumes: ['application/json'],
     produces: ['application/json'],
     paths,
-    definitions: Object.fromEntries([...used].sort().map((n) => [n, schema2(all[n])])),
+    definitions,
     securityDefinitions: { api_key: { type: 'apiKey', in: 'header', name: 'Authorization' } },
     security: [{ api_key: [] }],
     'x-ms-connector-metadata': [

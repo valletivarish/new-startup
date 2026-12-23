@@ -92,7 +92,7 @@ export function PersonSheet({
           title={missing ? 'They may have been removed' : message.title}
           description={
             missing
-              ? 'This link may be out of date, or the person belongs to another workspace.'
+              ? 'This link may be out of date, or the person belongs to another company.'
               : message.detail
           }
           action={
@@ -184,6 +184,7 @@ function LoadedPerson({
       }),
     touch,
     refresh,
+    afterDelete: onClose,
   });
 
   const at = neighbors.indexOf(candidateId);

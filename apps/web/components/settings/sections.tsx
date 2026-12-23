@@ -1,10 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CircleCheck, Hourglass, PhoneCall, RotateCw, Unplug } from 'lucide-react';
+import { CircleCheck, RotateCw } from 'lucide-react';
 import {
   ApiClientError,
   changePassword,
@@ -15,6 +14,7 @@ import {
   updateUser,
   type Me,
 } from '@/lib/api';
+import { RealCallsOff } from '@/components/calling/real-calls-off';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import { meQueryKey } from '@/lib/use-me';
@@ -121,19 +121,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 /* ------------------------------------------------------------------------------------------ */
 /* Workspace                                                                                   */
 
-export function WorkspaceSection({ profile }: { profile: Me }) {
-  const can = (p: string) => profile.activeOrganization?.permissions.includes(p) ?? false;
-  return (
-    <div className="space-y-4">
-      <WorkspaceName profile={profile} canRename={can('organization.update')} />
-      <CallingNumber canTest={can('calls.initiate') || can('agents.test')} />
-      {can('organization.read') ? <AutoAdvance canEdit={can('organization.update')} /> : null}
-    </div>
-  );
-}
-
 const AUTO_ADVANCE_HELP =
-  'When a call meets every requirement you set, the candidate moves forward on their own. Candidates who don’t meet them always wait for you.';
+  'When someone meets every requirement you set, HRVoice shortlists them for you. Everyone else waits for your decision.';
 
 export function AutoAdvance({ canEdit }: { canEdit: boolean }) {
   const queryClient = useQueryClient();
@@ -149,8 +138,8 @@ export function AutoAdvance({ canEdit }: { canEdit: boolean }) {
       queryClient.setQueryData(['organization-settings'], next);
       toast.success(
         next.autoAdvanceMeetsAll
-          ? 'Turned on. Candidates who meet all requirements now move forward on their own.'
-          : 'Turned off. Every candidate waits for your decision.',
+          ? 'Turned on. People who meet every requirement are now shortlisted automatically.'
+          : 'Turned off. Everyone waits for your decision.',
       );
     } catch (e) {
       toast.error(messageText(toUserMessage(e, 'change this setting')));
@@ -187,7 +176,7 @@ export function AutoAdvance({ canEdit }: { canEdit: boolean }) {
       <>
         <div className="flex min-h-11 items-center justify-between gap-4">
           <span id={labelId} className="text-label font-medium text-text">
-            Move forward candidates who meet every requirement
+            Shortlist people who meet every requirement
           </span>
           <button
             type="button"
@@ -215,14 +204,14 @@ export function AutoAdvance({ canEdit }: { canEdit: boolean }) {
           </button>
         </div>
         {!canEdit ? (
-          <p className="m-0 text-meta text-text-3">Only people allowed to edit workspace settings can change this.</p>
+          <p className="m-0 text-meta text-text-3">Only people who may change company settings can change this.</p>
         ) : null}
       </>
     );
   }
 
   return (
-    <SettingsCard title="Move forward automatically" description={AUTO_ADVANCE_HELP}>
+    <SettingsCard title="Shortlist automatically" description={AUTO_ADVANCE_HELP}>
       {body}
     </SettingsCard>
   );
@@ -254,24 +243,24 @@ export function WorkspaceName({ profile, canRename }: { profile: Me; canRename: 
       await updateOrganization({ name });
       await queryClient.invalidateQueries({ queryKey: organizationsQueryKey });
       setDraft(null);
-      toast.success('Workspace renamed', { description: `Everyone now sees ${name}.` });
+      toast.success('Company name saved', { description: `Everyone now sees ${name}.` });
     } catch (e) {
       const field = toUserMessage(e).fieldErrors?.find((f) => f.field === 'name')?.message;
       if (field) setFieldError(field);
-      else setFormError(messageText(toUserMessage(e, 'rename the workspace')));
+      else setFormError(messageText(toUserMessage(e, 'change the company name')));
     } finally {
       setBusy(false);
     }
   }
 
-  const description = 'Your team sees it in the sidebar and on every invite.';
+  const description = 'Your team sees it at the top left and in every invite.';
 
   if (orgs.isError) {
     return (
-      <SettingsCard title="Workspace name" description={description}>
+      <SettingsCard title="Company name" description={description}>
         <Alert
           kind="error"
-          title="Couldn’t load the workspace name"
+          title="Couldn’t load the company name"
           action={
             <Button variant="secondary" size="sm" loading={orgs.isFetching} onClick={() => void orgs.refetch()}>
               <RotateCw aria-hidden strokeWidth={1.5} />
@@ -287,7 +276,7 @@ export function WorkspaceName({ profile, canRename }: { profile: Me; canRename: 
 
   if (!orgs.data) {
     return (
-      <SettingsCard title="Workspace name" description={description}>
+      <SettingsCard title="Company name" description={description}>
         <div aria-busy="true" className="space-y-2">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-11 w-full" />
@@ -299,16 +288,16 @@ export function WorkspaceName({ profile, canRename }: { profile: Me; canRename: 
 
   if (!canRename) {
     return (
-      <SettingsCard title="Workspace name" description={description}>
-        <Fact label="Name">{current || 'Untitled workspace'}</Fact>
-        <p className="m-0 text-meta text-text-3">Only people allowed to edit workspace settings can rename it.</p>
+      <SettingsCard title="Company name" description={description}>
+        <Fact label="Name">{current || 'Your company'}</Fact>
+        <p className="m-0 text-meta text-text-3">Only people who may change company settings can rename it.</p>
       </SettingsCard>
     );
   }
 
   return (
     <SettingsCard
-      title="Workspace name"
+      title="Company name"
       description={description}
       onSubmit={(event) => void save(event)}
       footer={
@@ -334,7 +323,7 @@ export function WorkspaceName({ profile, canRename }: { profile: Me; canRename: 
   );
 }
 
-export function CallingNumber({ canTest }: { canTest: boolean }) {
+export function CallingNumber() {
   const status = useTelephony();
   const data = status.data;
   const people = useUseCase().labels.contact.many.toLowerCase();
@@ -344,7 +333,7 @@ export function CallingNumber({ canTest }: { canTest: boolean }) {
     body = (
       <Alert
         kind="error"
-        title="Couldn’t check your calling number"
+        title="Couldn’t check if real calls are on"
         action={
           <Button variant="secondary" size="sm" loading={status.isFetching} onClick={() => void status.refetch()}>
             <RotateCw aria-hidden strokeWidth={1.5} />
@@ -363,54 +352,21 @@ export function CallingNumber({ canTest }: { canTest: boolean }) {
         <span className="sr-only">Loading</span>
       </div>
     );
+  } else if (!data.outboundPhone || !data.openOutbound) {
+    body = <RealCallsOff />;
   } else {
-    // The three states the API reports. Our own words: its message names screens and voices.
-    const state = !data.outboundPhone
-      ? {
-          badge: (
-            <StatusBadge tone="neutral" icon={Unplug}>
-              Not connected yet
-            </StatusBadge>
-          ),
-          text: `We set up your calling number with you before HRVoice phones real ${people}. Until then, try a test call in your browser.`,
-        }
-      : data.openOutbound
-        ? {
-            badge: (
-              <StatusBadge tone="success" icon={CircleCheck}>
-                Ready to call
-              </StatusBadge>
-            ),
-            text: `HRVoice phones ${people} from your calling number. Use Call now on anyone with a valid mobile number.`,
-          }
-        : {
-            badge: (
-              <StatusBadge tone="warning" icon={Hourglass}>
-                Verification pending
-              </StatusBadge>
-            ),
-            text: 'Your calling number is connected. Until business verification finishes, some calls may be refused. Test calls in your browser still work.',
-          };
     body = (
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 space-y-2">
-          {state.badge}
-          <p className="m-0 text-text-2">{state.text}</p>
-          {canTest && !data.openOutbound ? (
-            <Button asChild variant="secondary" size="sm" className="mt-2">
-              <Link href="/jobs">
-                <PhoneCall aria-hidden strokeWidth={1.5} />
-                Open a job to try a test call
-              </Link>
-            </Button>
-          ) : null}
-        </div>
+      <div className="space-y-2">
+        <StatusBadge tone="success" icon={CircleCheck}>
+          Real calls are on
+        </StatusBadge>
+        <p className="m-0 text-text-2">Use Call now on anyone with a valid mobile number.</p>
       </div>
     );
   }
 
   return (
-    <SettingsCard title="Calling number" description={`The number HRVoice phones ${people} from.`}>
+    <SettingsCard title="Real calls" description={`HRVoice phones ${people} from a shared HRVoice number and says your company name first.`}>
       {body}
     </SettingsCard>
   );
@@ -487,10 +443,10 @@ function YourDetails({ profile, workspaceName }: { profile: Me; workspaceName: s
       </Field>
       <Fact label="Email">
         <span className="break-all">{profile.user.email}</span>
-        <span className="mt-0.5 block text-meta text-text-3">You sign in with it. It can’t be changed here.</span>
+        <span className="mt-0.5 block text-meta text-text-3">You sign in with it. To change it, write to us.</span>
       </Fact>
       {level ? (
-        <Fact label={workspaceName ? `Your access in ${workspaceName}` : 'Your access in this workspace'}>
+        <Fact label={workspaceName ? `What you can do in ${workspaceName}` : 'What you can do here'}>
           <span className="font-medium text-text">{accessName(level)}</span>
           {accessBlurb(level, null, labels) ? (
             <span className="mt-0.5 block text-meta text-text-3">{accessBlurb(level, null, labels)}</span>

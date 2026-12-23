@@ -21,9 +21,9 @@ export function agentStateCopy(
     case 'published':
       return { title: 'Ready to call', line: `It calls ${contacts} for the ${items} that use it.` };
     case 'draft':
-      return { title: 'Not live yet', line: 'Publish it before it can call anyone.' };
+      return { title: 'Not live yet', line: 'Make it live before it can call anyone.' };
     case 'paused':
-      return { title: 'Paused', line: 'It calls no one until you publish it again.' };
+      return { title: 'Paused', line: 'It calls no one until you make it live again.' };
     case 'archived':
       return { title: 'Archived', line: 'Kept for your records. It can’t call anyone.' };
     default:

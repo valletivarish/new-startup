@@ -60,7 +60,7 @@ describe('JobCard', () => {
       </QueryClientProvider>,
     );
     expect(html).toContain('data-next');
-    expect(html).toContain('Hear a test call');
+    expect(html).toContain('Hear a practice call');
     expect(html).toContain(`href="/jobs/${id}/people"`);
     expect(html).toContain('Delete the sample job');
     expect(html).toMatch(/1 sample \w+/);

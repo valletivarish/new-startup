@@ -65,14 +65,14 @@ export const HIRING_USE_CASE: UseCaseDefinition = {
       done: (who) => `Put ${who} on hold`,
     }),
     stage('reviewed', true, {
-      confirmPhrase: 'move forward',
-      nobody: 'No one has moved forward yet',
-      done: (who) => `Moved ${who} forward`,
+      confirmPhrase: 'shortlist',
+      nobody: 'No one is shortlisted yet',
+      done: (who) => `Shortlisted ${who}`,
     }),
     stage('declined', true, {
-      confirmPhrase: 'not moving forward',
-      nobody: 'No one is marked as not moving forward',
-      done: (who) => `Marked ${who} as not moving forward`,
+      confirmPhrase: 'not selected',
+      nobody: 'No one is marked as not selected',
+      done: (who) => `Marked ${who} as not selected. HRVoice does not message them.`,
     }),
   ],
 };

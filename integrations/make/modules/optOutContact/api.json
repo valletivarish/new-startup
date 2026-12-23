@@ -1,0 +1,8 @@
+{
+  "url": "/v1/contacts/{{parameters.contactId}}/opt-out",
+  "method": "POST",
+  "body": {},
+  "response": {
+    "output": "{{body}}"
+  }
+}

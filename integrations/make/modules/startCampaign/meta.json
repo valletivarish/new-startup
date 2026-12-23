@@ -1,0 +1,5 @@
+{
+  "type": "action",
+  "label": "Start a campaign",
+  "description": "Starts calling the people on the campaign's lists. Every person is checked first."
+}

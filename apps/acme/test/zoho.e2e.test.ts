@@ -84,7 +84,7 @@ describe('Zoho Recruit connector on HR Voice', () => {
 
   it('Z1. an admin with a published agent and a test job connects Zoho Recruit (PKCE, one-time state)', async () => {
     const email = `zoho-${randomUUID().slice(0, 8)}@example.test`;
-    const signUp = await http('POST', '/api/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Zoho Admin' } });
+    const signUp = await http('POST', '/api/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Zoho Admin', acceptedTerms: true } });
     expect(signUp.status, JSON.stringify(signUp.body)).toBe(200);
     cookie = signUp.cookie;
     const org = await http('POST', '/organizations', { cookie, body: { name: 'Zoho Co Hiring' } });

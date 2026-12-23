@@ -139,3 +139,80 @@ export function supportReplyEmail(p: { subject: string; ref: string; body: strin
     }),
   };
 }
+
+/** Minutes emails to a company's owners and administrators: running low, run out, about to expire. */
+export type MinutesEmail =
+  | { kind: 'low'; minutesLeft: number; billingUrl: string }
+  | { kind: 'empty'; billingUrl: string }
+  | { kind: 'renew'; plan: string; endsOn: string; days: number; billingUrl: string }
+  | { kind: 'ended'; plan: string; endedOn: string; billingUrl: string }
+  | { kind: 'invoice'; number: string; totalInr: string; invoiceUrl: string }
+  | { kind: 'order'; company: string; description: string; totalInr: string; adminUrl: string };
+
+export function minutesEmail(p: MinutesEmail): Email {
+  const content =
+    p.kind === 'low'
+      ? {
+          subject: 'Your HRVoice minutes are running low',
+          heading: 'Your minutes are running low',
+          paragraphs: [
+            `You have about ${p.minutesLeft} minutes of calls left.`,
+            'When they run out, new calls wait until you add more. A call that is already in progress always finishes.',
+          ],
+          button: { label: 'Add minutes', url: p.billingUrl },
+        }
+      : p.kind === 'empty'
+        ? {
+            subject: 'Your HRVoice minutes have run out',
+            heading: 'Your minutes have run out',
+            paragraphs: [
+              'New calls are waiting and go out as soon as you add minutes.',
+              'Calls that were already in progress finished normally.',
+            ],
+            button: { label: 'Add minutes', url: p.billingUrl },
+          }
+        : p.kind === 'ended'
+          ? {
+              subject: `Your HRVoice ${p.plan} membership has ended`,
+              heading: `Your ${p.plan} membership ended on ${p.endedOn}`,
+              paragraphs: [
+                'The minutes that came with it have ended too, and it didn’t renew on its own.',
+                'New calls wait until you buy a membership or add minutes. Calls you queued stay queued.',
+              ],
+              button: { label: 'Choose a membership', url: p.billingUrl },
+            }
+        : p.kind === 'invoice'
+          ? {
+              subject: `Your HRVoice invoice ${p.number}`,
+              heading: 'Thank you, your payment has arrived',
+              paragraphs: [
+                `Your tax invoice ${p.number} for ₹${p.totalInr} is ready. Open it to print it or save it as a PDF.`,
+              ],
+              button: { label: 'Open the invoice', url: p.invoiceUrl },
+            }
+        : p.kind === 'renew'
+          ? {
+              subject: `Your HRVoice membership ends on ${p.endsOn}`,
+              heading: `Your ${p.plan} membership ends ${p.days <= 1 ? 'tomorrow' : `on ${p.endsOn}`}`,
+              paragraphs: [
+                `Your ${p.plan} membership ends on ${p.endsOn}. It doesn’t renew on its own.`,
+                'Renew before then to keep calling without a gap. Calls you queue after it ends wait until you renew.',
+              ],
+              button: { label: 'Renew membership', url: p.billingUrl },
+            }
+          : {
+              subject: `New order waiting for payment: ${p.company}`,
+              heading: 'An order is waiting for payment',
+              paragraphs: [
+                `${p.company} ordered ${p.description}, ₹${p.totalInr} including GST.`,
+                'Send them payment details. When the money arrives, mark the order paid in the admin page.',
+              ],
+              button: { label: 'Open the admin page', url: p.adminUrl },
+            };
+  const text = `${content.paragraphs.join('\n\n')}\n\n${content.button.label}: ${content.button.url}`;
+  return {
+    subject: content.subject,
+    text,
+    html: page({ preheader: content.paragraphs[0]!, heading: content.heading, paragraphs: content.paragraphs, button: content.button }),
+  };
+}

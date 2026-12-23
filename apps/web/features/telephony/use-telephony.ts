@@ -4,7 +4,7 @@ import { getTelephonyStatus } from '../../lib/api';
 export const telephonyQueryKey = ['telephony-status'] as const;
 
 /**
- * The workspace's calling number status: one cached request for every screen that shows it
+ * The company's calling number status: one cached request for every screen that shows it
  * (Settings, Home, the job board). Pass `enabled: false` for people who may not check it.
  * Whether one JOB can place a real call is `useJobReadiness`, not this.
  */

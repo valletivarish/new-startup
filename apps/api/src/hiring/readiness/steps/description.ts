@@ -57,7 +57,7 @@ export const descriptionStep = (docs: DocCounts): ReadinessStep => ({
             ? {
                 done: false,
                 detail: 'Your file is still being read.',
-                action: { label: 'Finish setting up the call', href: '/jobs/{job}/setup' },
+                action: { label: 'Check the description file', href: '/jobs/{job}/setup' },
               }
             : { done: false },
         ];

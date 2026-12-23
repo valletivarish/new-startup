@@ -310,7 +310,7 @@ describe('only a test call in the browser can reach it', () => {
     const cid = await sampleCandidateId(owner, sample.id);
     const res = await json(api, owner, 'POST', `/jobs/${sample.id}/candidates/${cid}/outbound-call`);
     expect(res.status).toBe(409);
-    expect(res.text).toMatch(/test call in your browser/i);
+    expect(res.text).toMatch(/practice call in your browser/i);
   });
 
   it('refuses a real call from /v1', async () => {
@@ -324,7 +324,7 @@ describe('only a test call in the browser can reach it', () => {
       headers: { authorization: `Bearer ${minted.body.key}` },
     });
     expect(res.statusCode).toBe(409);
-    expect(res.body).toMatch(/test call in your browser/i);
+    expect(res.body).toMatch(/practice call in your browser/i);
     const queued = await sql_<{ n: number }>(sql`select count(*)::int as n from call_requests where job_id = ${sample.id}`);
     expect(queued[0]!.n).toBe(0);
   });
@@ -355,7 +355,8 @@ describe('test calls on the sample are capped at 3 per workspace per day', () =>
 
     // Yesterday's calls do not count.
     await sql_(sql`
-      update voice_sessions set started_at = now() - interval '2 days'
+      update voice_sessions set started_at = now() - interval '2 days',
+        ended_at = case when ended_at is null then null else now() - interval '2 days' end
       where organization_id = ${ownerOrg} and job_id = ${sample.id}`);
     const again = await testCallOnSample(owner, sample, cid);
     expect(again.status, again.text).toBe(201);
@@ -396,6 +397,9 @@ describe('one tap deletes the Sample job', () => {
     const sample = (await sampleOf(owner))!;
     const rows = await sql_<{ id: string }>(sql`select id from voice_sessions where organization_id = ${ownerOrg} and job_id = ${sample.id}`);
     expect(rows.length).toBeGreaterThan(0);
+    await sql_(sql`
+      update voice_sessions set structured_answers = '{"a":"x"}'::jsonb, results = '{"b":"y"}'::jsonb, outcome = 'done'
+      where organization_id = ${ownerOrg} and job_id = ${sample.id}`);
 
     const res = await json(api, owner, 'DELETE', `/jobs/${sample.id}/sample`);
     expect(res.status, res.text).toBe(204);
@@ -410,10 +414,10 @@ describe('one tap deletes the Sample job', () => {
     expect(people[0]!.n).toBe(0);
 
     // The calls are gone from every list and their content is wiped.
-    const leftovers = await sql_<{ transcript: unknown; summary: string | null; job_id: string | null }>(sql`
-      select transcript, summary, job_id from voice_sessions where id = any(${sql`array[${sql.join(rows.map((r) => sql`${r.id}::uuid`), sql`, `)}]`})`);
+    const leftovers = await sql_<{ transcript: unknown; summary: string | null; job_id: string | null; structured_answers: unknown; results: unknown; outcome: string | null }>(sql`
+      select transcript, summary, job_id, structured_answers, results, outcome from voice_sessions where id = any(${sql`array[${sql.join(rows.map((r) => sql`${r.id}::uuid`), sql`, `)}]`})`);
     for (const l of leftovers) {
-      expect(l).toEqual({ transcript: null, summary: null, job_id: null });
+      expect(l).toEqual({ transcript: null, summary: null, job_id: null, structured_answers: null, results: null, outcome: null });
     }
     const list = await json<{ sessions: { id: string }[] }>(api, owner, 'GET', '/voice-sessions');
     for (const r of rows) expect(list.body.sessions.map((s) => s.id)).not.toContain(r.id);

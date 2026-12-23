@@ -35,11 +35,77 @@ def test_speaking_style_sets_the_delivery():
 def test_elevenlabs_voice_and_style():
     import os
     os.environ.setdefault("ELEVENLABS_API_KEY", "test")
-    tts = bot.build_tts({"engine": "own_loop_elevenlabs_voice", "voiceId": "90ipbRoKi4CpHXvKVtl0", "voiceStyle": "upbeat"}, "hi")
-    assert tts._settings.voice == "90ipbRoKi4CpHXvKVtl0"
-    assert tts._settings.stability == 0.35 and tts._settings.speed == 1.05
+    async def build():  # the HTTP voice shares one connection pool, made inside the call's event loop
+        return bot.build_tts({"engine": "own_loop_elevenlabs_voice", "voiceId": "90ipbRoKi4CpHXvKVtl0", "voiceStyle": "upbeat"}, "hi")
+
+    tts = asyncio.run(build())
+    assert tts._settings.voice == "90ipbRoKi4CpHXvKVtl0" and tts._settings.model == "eleven_v4_turbo"
+    assert tts._settings.stability == 0.35 and tts._settings.speed == 1.1
     assert bot.speaker({"engine": "own_loop_elevenlabs_voice", "speaker": "man"}) == "man"
     assert bot.speaker({"engine": "own_loop_elevenlabs_voice"}) is None
+
+
+def test_a_premium_voice_with_no_key_speaks_as_the_backup_instead_of_failing_the_call():
+    import os
+    key = os.environ.pop("ELEVENLABS_API_KEY", None)
+    try:
+        for who, name in (("woman", "Kore"), ("man", "Iapetus")):
+            tts = bot.build_tts({"engine": "own_loop_elevenlabs_voice", "voiceId": "x", "speaker": who}, "hi")
+            assert tts._settings.voice == f"hi-IN-Chirp3-HD-{name}", tts._settings
+    finally:
+        if key is not None:
+            os.environ["ELEVENLABS_API_KEY"] = key
+
+
+def test_a_demo_with_no_elevenlabs_key_never_speaks_in_a_plainer_voice():
+    import os
+    key = os.environ.pop("ELEVENLABS_API_KEY", None)
+    try:
+        try:
+            bot.build_tts({"engine": "own_loop_elevenlabs_voice", "voiceId": "x", "speaker": "woman", "mainVoiceOnly": True}, "en")
+            raise AssertionError("a demo took the backup voice")
+        except RuntimeError:
+            pass
+    finally:
+        if key is not None:
+            os.environ["ELEVENLABS_API_KEY"] = key
+
+
+def test_backup_voice_for_a_google_call_keeps_the_gender():
+    import os
+    os.environ.update(ELEVENLABS_API_KEY="t", ELEVENLABS_DEFAULT_VOICE_ID="woman-id", ELEVENLABS_DEFAULT_VOICE_ID_MAN="man-id")
+    os.environ.pop("SARVAM_API_KEY", None)
+
+    async def build(speaker):
+        return bot.build_backup_tts(plan(speaker=speaker), "ta")
+
+    assert asyncio.run(build("man"))._settings.voice == "man-id"
+    assert asyncio.run(build("woman"))._settings.voice == "woman-id"
+
+
+def test_a_sarvam_call_speaks_its_own_language_and_urdu_never_reaches_it():
+    import os
+    os.environ.setdefault("SARVAM_API_KEY", "test")
+    sarvam = {"engine": "own_loop_sarvam_voice", "voiceId": "shubh", "speaker": "man"}
+    for lang in bot.SARVAM_LANGS:
+        assert bot.build_tts(sarvam, lang)._settings.language == f"{lang}-IN", lang
+    ur = bot.build_tts(sarvam, "ur")  # Bulbul has no Urdu: Chirp 3 HD, the same gender
+    assert isinstance(ur, bot.GoogleVoiceTTS) and ur._settings.voice == "ur-IN-Chirp3-HD-Iapetus", ur
+    assert set(bot.LANGUAGE_NAMES) - bot.SARVAM_LANGS == {"ur"}
+
+
+def test_the_thinking_setting_fits_the_model():
+    flash3 = bot.thinking_for("gemini-3.5-flash")
+    assert flash3.thinking_level == "minimal" and flash3.thinking_budget is None
+    flash25 = bot.thinking_for("gemini-2.5-flash")
+    assert flash25.thinking_budget == 0 and flash25.thinking_level is None
+    import os
+    os.environ["GEMINI_API_KEY"] = "t"
+    os.environ["GEMINI_MODEL"] = "gemini-2.5-flash-lite"
+    try:
+        assert bot.build_llm("p")._settings.thinking.thinking_budget == 0
+    finally:
+        del os.environ["GEMINI_MODEL"]
 
 
 def test_language_rules():
@@ -92,9 +158,15 @@ def test_gemini_failure_falls_back_to_chirp():
     frames = asyncio.run(collect())
     assert used == [("Kore", "gemini-2.5-flash-tts"), ("en-IN-Chirp3-HD-Kore", "")], used
     assert frames == ["audio"]
+    assert tts.fallback_characters == len("Hello")
 
 
 if __name__ == "__main__":
+    test_a_premium_voice_with_no_key_speaks_as_the_backup_instead_of_failing_the_call()
+    test_a_demo_with_no_elevenlabs_key_never_speaks_in_a_plainer_voice()
+    test_backup_voice_for_a_google_call_keeps_the_gender()
+    test_a_sarvam_call_speaks_its_own_language_and_urdu_never_reaches_it()
+    test_the_thinking_setting_fits_the_model()
     test_google_chirp_voice()
     test_gemini_only_where_supported()
     test_speaking_style_sets_the_delivery()

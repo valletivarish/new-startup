@@ -9,14 +9,14 @@ describe('source counts', () => {
 
   it('names each source with the words the rows use, in the order the server sent', () => {
     expect(sourceRows(counts).map((r) => [r.label, r.count])).toEqual([
-      ['CSV', 12],
+      ['Spreadsheet', 12],
       ['Typed in', 3],
     ]);
   });
 
   it('says every count and when the newest person arrived', () => {
     const line = sourceLine(counts);
-    expect(line).toMatch(/^CSV 12 · Typed in 3 · last added /);
+    expect(line).toMatch(/^Spreadsheet 12 · Typed in 3 · last added /);
     expect(line).toContain('22 Oct');
   });
 

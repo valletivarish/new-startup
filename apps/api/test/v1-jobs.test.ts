@@ -107,6 +107,13 @@ describe('/v1 jobs and candidates', () => {
     expect(JSON.parse(patched.body).title).toBe('Head Cashier');
   });
 
+  it('answers 422, not 500, for text the database cannot store', async () => {
+    for (const title of ['a\u0000b', 'a\ud800b', 'a\udc00b']) {
+      const res = await v1(liveKey, 'POST', '/v1/jobs', { title, description: title, mustAskQuestions: [title] });
+      expect([400, 422], res.body).toContain(res.statusCode);
+    }
+  });
+
   it('marks jobs and candidates from a test key as is_test', async () => {
     const res = await v1(testKey, 'POST', '/v1/jobs', { title: 'Sandbox job' });
     expect(res.statusCode, res.body).toBe(201);

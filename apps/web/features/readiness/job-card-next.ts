@@ -11,10 +11,10 @@ const NO_PEOPLE = { total: 0, notCalled: 0, notConnected: 0, toReview: 0 };
  * the job's funnel, as the job page's banner does. null only for a closed job. Anything we can't
  * know falls back to "Open the job", never to a blank cell.
  */
-export function jobCardNext(job: Job, funnel: JobFunnel | undefined): NextAction | null {
+export function jobCardNext(job: Job, funnel: JobFunnel | undefined, testOnly = false): NextAction | null {
   if (job.status === 'closed') return null;
   const id = toPublicId(job.id);
   if (job.setupNext) return nextAction(job.setupNext, NO_PEOPLE, id);
   if (!funnel) return { label: 'Open the job', href: `/jobs/${id}`, tab: 'people' };
-  return nextAction(null, funnel, id);
+  return nextAction(null, funnel, id, testOnly);
 }

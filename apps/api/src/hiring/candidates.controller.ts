@@ -18,10 +18,12 @@ import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import { ApiError } from '../errors.js';
 import { parse } from '../validate.js';
-import { AUDIT_SERVICE } from '../tokens.js';
+import { AUDIT_SERVICE, ENV } from '../tokens.js';
+import type { Env } from '../config.js';
 import { CANDIDATES_SERVICE } from '../tokens.more.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { CandidateRow, CandidatesService } from './candidates.service.js';
+import { pathOnly } from '../observability/log-redact.js';
 import { contentTypeFromFileName, validateUpload } from '../knowledge/formats.js';
 import { extractDocumentText } from '../knowledge/document-text.js';
 
@@ -124,6 +126,7 @@ export class CandidatesController {
   constructor(
     @Inject(CANDIDATES_SERVICE) private readonly candidates: CandidatesService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private async auditPiiAccess(req: RequestWithAuth): Promise<void> {
@@ -135,7 +138,7 @@ export class CandidatesController {
       metadata: {
         permission: 'candidates.read_pii',
         method: req.method,
-        url: req.url,
+        url: pathOnly(req.url),
       },
     });
   }
@@ -217,13 +220,19 @@ export class CandidatesController {
       metadata: {
         permission: 'candidates.export',
         method: req.method,
-        url: req.url,
+        url: pathOnly(req.url),
         candidateId: row.id,
       },
+    });
+    const calls = await this.candidates.exportCalls(actor, row.id, {
+      secret: this.env.BETTER_AUTH_SECRET,
+      apiUrl: this.env.API_URL,
+      allowRecording: requireOrganization(req.authContext!).organization.permissions.has('calls.read_recording'),
     });
     return {
       exportedAt: new Date().toISOString(),
       candidate: row,
+      calls,
     };
   }
 

@@ -23,7 +23,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   isPermission,
   isSensitivePermission,
@@ -42,6 +42,7 @@ import { firstMatchingPermission } from './permission-check.js';
 import type { AuthContext, AuthContextService } from './auth-context.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { AUDIT_SERVICE, AUTH_CONTEXT_SERVICE } from '../tokens.js';
+import { pathOnly } from '../observability/log-redact.js';
 
 export interface RequestWithAuth extends FastifyRequest {
   authContext?: AuthContext;
@@ -52,11 +53,24 @@ function apiKeyMeta(ctx: AuthContext): Record<string, string> {
   return ctx.apiKey ? { apiKeyId: ctx.apiKey.id, apiKeyMode: ctx.apiKey.mode } : {};
 }
 
+/**
+ * Routes that belong to one product. A member whose product list leaves it out is refused here, whatever
+ * their role says (the product picker used to be a screen-only filter). Owners and administrators hold every product.
+ * ponytail: a path table; sales and customer routes add a line each when they exist.
+ */
+const PRODUCT_ROUTES: readonly (readonly [prefix: string, product: string])[] = [['/receptionist', 'receptionvoice']];
+
+function productFor(request: FastifyRequest): string | undefined {
+  const path = (request.url ?? '').split('?')[0] ?? '';
+  return PRODUCT_ROUTES.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1];
+}
+
 function headersFromRequest(req: FastifyRequest): Headers {
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
-    if (typeof value === 'string') headers.set(key, value);
-    else if (Array.isArray(value)) headers.set(key, value.join(', '));
+    const text = typeof value === 'string' ? value : Array.isArray(value) ? value.join(', ') : null;
+    // A value Headers refuses (a NUL byte) is left out: the one route that reads it answers 422 itself.
+    if (text !== null) try { headers.set(key, text); } catch { /* left out */ }
   }
   return headers;
 }
@@ -89,9 +103,25 @@ export class AuthzGuard implements CanActivate {
       throw ApiError.forbidden('Route declares no authorization requirement');
     }
 
-    const ctx = await this.authContext.resolve(headersFromRequest(request));
+    const reply = () => context.switchToHttp().getResponse<FastifyReply>();
+    let ctx;
+    try {
+      ctx = await this.authContext.resolve(headersFromRequest(request));
+    } catch (error) {
+      // A key over its 600 a minute (N9): tell the client when to come back.
+      const retryAfter = error instanceof ApiError && error.code === 'rate_limited' ? error.details?.['retryAfter'] : undefined;
+      if (typeof retryAfter === 'number') {
+        void reply().header('Retry-After', retryAfter).header('X-RateLimit-Limit', error instanceof ApiError ? Number(error.details?.['limit']) : 0)
+          .header('X-RateLimit-Remaining', 0).header('X-RateLimit-Reset', retryAfter);
+      }
+      throw error;
+    }
     if (!ctx) throw ApiError.unauthorized();
     request.authContext = ctx;
+    const rate = ctx.apiKey?.rate;
+    if (rate) {
+      void reply().header('X-RateLimit-Limit', rate.limit).header('X-RateLimit-Remaining', rate.remaining).header('X-RateLimit-Reset', rate.resetSeconds);
+    }
 
     // Keys reach the public client API only, and only through a permission
     // check — never account, org-switching, invitation or admin routes.
@@ -116,6 +146,17 @@ export class AuthzGuard implements CanActivate {
 
     if (!ctx.organization) {
       throw ApiError.forbidden('Create or open your company first.');
+    }
+
+    const product = productFor(request);
+    if (product && !ctx.organization.products.includes(product)) {
+      await this.audit.record({
+        organizationId: ctx.organization.organizationId,
+        actorUserId: ctx.userId,
+        eventType: 'authz.denied',
+        metadata: { product, role: ctx.organization.roleKey, method: request.method, url: pathOnly(request.url) },
+      });
+      throw ApiError.forbidden('Your access does not include this product.');
     }
 
     let granted: Permission | undefined;
@@ -146,7 +187,7 @@ export class AuthzGuard implements CanActivate {
           permission: deniedLabel,
           role: ctx.organization.roleKey,
           method: request.method,
-          url: request.url,
+          url: pathOnly(request.url),
           ...apiKeyMeta(ctx),
         },
       });
@@ -162,7 +203,7 @@ export class AuthzGuard implements CanActivate {
         metadata: {
           permission: granted,
           method: request.method,
-          url: request.url,
+          url: pathOnly(request.url),
           ...apiKeyMeta(ctx),
         },
       });

@@ -83,7 +83,7 @@ export const PRIVACY: LegalDoc = {
       id: 'calls',
       title: 'How the calls work',
       blocks: [
-        'HRVoice calls only between 9 am and 8 pm Indian Standard Time. A call that would fall outside those hours waits until the next window.',
+        'HRVoice calls only in the calling hours each customer sets for its own candidates. These are 9 am to 8 pm Indian Standard Time unless the customer changes them, and a customer may choose any hours of the day. A call that would fall outside those hours waits until they next open.',
         'HRVoice introduces itself as calling on behalf of the customer’s hiring team. It never claims to be a person. If a candidate sincerely asks whether they are talking to a person or a machine, it says it is an automated screening assistant. A candidate can end the call at any time.',
         'Every call is recorded so that the hiring team can review it. The recording is played to the customer’s team only through HRVoice, and each customer chooses which of its people may hear recordings. Customers must tell candidates about the recording before the call, as the careers-page form does.',
         founder('decide whether the call announces recording in its opening line. The opening line today does not say the call is recorded; if you add it, say so here, and if you do not, keep the sentence above that makes the customer responsible.'),

@@ -23,7 +23,11 @@ import type { RequestWithAuth } from '../authz/authz.guard.js';
 import type { Env } from '../config.js';
 import { ApiError } from '../errors.js';
 import { parse, searchText } from '../validate.js';
-import { AUDIT_SERVICE, ENV } from '../tokens.js';
+import { AUDIT_SERVICE, DATABASE, ENV } from '../tokens.js';
+import { withTenantContext, type Database } from '@platform/db';
+import { recordCustomerConsent } from '../contacts/call-targets.js';
+import { pathOnly } from '../observability/log-redact.js';
+import { cancelFollowUps, followUpsFor, notReachedAmong } from '../integrations/follow-ups.js';
 import {
   CANDIDATES_SERVICE,
   JOBS_SERVICE,
@@ -232,6 +236,7 @@ export class JobsController {
     @Inject(ENV) private readonly env: Env,
     @Inject(KNOWLEDGE_SERVICE) private readonly knowledge: KnowledgeService,
     @Inject(READINESS_SERVICE) private readonly readiness: ReadinessService,
+    @Inject(DATABASE) private readonly database: Database,
   ) {}
 
   private async auditTranscriptAccess(req: RequestWithAuth): Promise<void> {
@@ -243,7 +248,7 @@ export class JobsController {
       metadata: {
         permission: 'calls.read_transcript',
         method: req.method,
-        url: req.url,
+        url: pathOnly(req.url),
       },
     });
   }
@@ -257,7 +262,7 @@ export class JobsController {
       metadata: {
         permission: 'candidates.read_pii',
         method: req.method,
-        url: req.url,
+        url: pathOnly(req.url),
       },
     });
   }
@@ -565,6 +570,11 @@ export class JobsController {
       fit: q.fit,
       call: q.call,
     });
+    const ids = page.candidates.map((row) => row.candidateId);
+    const [scheduled, gaveUp] = await Promise.all([
+      followUpsFor(this.database, actorOf(req), ids),
+      notReachedAmong(this.database, actorOf(req), ids),
+    ]);
     return {
       candidates: page.candidates.map((row) => ({
         id: row.id,
@@ -572,6 +582,8 @@ export class JobsController {
         status: row.status,
         callStatus: row.callStatus,
         callReceived: row.callReceived,
+        followUp: scheduled.get(row.candidateId) ?? null,
+        notReached: gaveUp.has(row.candidateId),
         fit: redactFit(row.fit, allowTranscript),
         candidate: {
           id: row.candidateId,
@@ -613,6 +625,8 @@ export class JobsController {
       status: row.status,
       callStatus: row.callStatus,
       callReceived: row.callReceived,
+      followUp: (await followUpsFor(this.database, actorOf(req), [row.candidateId])).get(row.candidateId) ?? null,
+      notReached: (await notReachedAmong(this.database, actorOf(req), [row.candidateId])).has(row.candidateId),
       fit: redactFit(row.fit, canReadTranscript(req)),
       candidate: {
         id: row.candidateId,
@@ -809,6 +823,64 @@ export class JobsController {
    * job, closed in a connected system), or null. The same checks the dial runs. Job-level steps such
    * as the calling number come from GET /jobs/:id/readiness.
    */
+  /** Cancel the call HRVoice has scheduled to this person (a callback they asked for, or another try). Never dials after. */
+  @RequirePermission('calls.initiate')
+  @Delete(':jobId/candidates/:candidateId/follow-up')
+  async cancelFollowUp(
+    @Req() req: RequestWithAuth,
+    @Param('jobId') jobId: string,
+    @Param('candidateId') candidateId: string,
+  ) {
+    const actor = actorOf(req);
+    const job = parse(Uuid, jobId);
+    const candidate = parse(Uuid, candidateId);
+    const cancelled = await cancelFollowUps(this.database, actor, job, candidate);
+    if (cancelled === 0) throw ApiError.notFound('Scheduled call');
+    await this.audit.record({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      eventType: 'call.follow_up_cancelled',
+      resourceType: 'candidate',
+      resourceId: candidate,
+      metadata: { jobId: job },
+    });
+    return { cancelled };
+  }
+
+  /**
+   * The company confirms this person agreed to be called. Without it the Call button answers 422
+   * consent_required (ADR-013). Kept as the person's own consent when they already gave it.
+   */
+  @RequirePermission('candidates.update')
+  @Post(':jobId/candidates/:candidateId/consent')
+  @HttpCode(200)
+  async confirmCandidateConsent(
+    @Req() req: RequestWithAuth,
+    @Param('jobId') jobId: string,
+    @Param('candidateId') candidateId: string,
+  ) {
+    const actor = actorOf(req);
+    const job = parse(Uuid, jobId);
+    const candidate = parse(Uuid, candidateId);
+    const done = await withTenantContext(
+      this.database.db,
+      { organizationId: actor.organizationId, userId: actor.userId },
+      (tx) => recordCustomerConsent(tx, actor, job, candidate),
+    );
+    if (!done) throw ApiError.notFound('Candidate');
+    if (!done.alreadyHad) {
+      await this.audit.record({
+        organizationId: actor.organizationId,
+        actorUserId: actor.userId,
+        eventType: 'candidate.consent_confirmed',
+        resourceType: 'candidate',
+        resourceId: candidate,
+        metadata: { jobId: job, source: done.consentSource },
+      });
+    }
+    return { consentAt: done.consentAt, consentSource: done.consentSource };
+  }
+
   @RequirePermission('calls.initiate')
   @Get(':jobId/candidates/:candidateId/call-check')
   async callCheck(

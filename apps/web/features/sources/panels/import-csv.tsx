@@ -73,7 +73,7 @@ function patched(row: CandidateImportRow, patch: Partial<Pick<CandidateImportRow
   return { ...next, issues, valid: issues.length === 0 };
 }
 
-/** Many candidates from a CSV: check the rows, fix them in place, add the ready ones. */
+/** Many candidates from a spreadsheet: check the rows, fix them in place, add the ready ones. */
 export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, onDone }: PanelProps) {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<CandidateImportRow[] | null>(null);
@@ -197,16 +197,16 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
         <DialogHeader>
           <DialogTitle>Upload a spreadsheet</DialogTitle>
           <DialogDescription>
-            Add many candidates to {jobTitle} at once: one person per row, with their full name, country code and
-            phone. Columns named Name, Mobile or Dial code work too.
+            Add many candidates to {jobTitle} at once. One person per row, with their name and phone number. An email
+            column is optional.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field
-            label="Spreadsheet saved as CSV"
+            label="Your spreadsheet"
             hint={
               <>
-                In Excel or Google Sheets, save or download it as CSV.{' '}
+                Excel or Google Sheets: save it as CSV first. In Excel choose Save as, in Google Sheets choose Download, then pick CSV.{' '}
                 <a
                   href={EXAMPLE_CSV}
                   download="hrvoice-candidates-example.csv"
@@ -221,8 +221,8 @@ export default function ImportCsvPanel({ open, onOpenChange, jobId, jobTitle, on
               accept=".csv,text/csv,text/plain"
               variant="dropzone"
               onFileChange={(file) => void readFile(file)}
-              buttonLabel="Choose CSV"
-              emptyLabel="Drop a CSV here, or choose one"
+              buttonLabel="Choose file"
+              emptyLabel="Drop your file here, or choose one"
             />
           </Field>
           <Field label="Or paste rows" hint="The first row names the columns.">

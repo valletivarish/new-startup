@@ -23,7 +23,8 @@ import { requireOrganization } from '../authz/auth-context.js';
 import type { RequestWithAuth } from '../authz/authz.guard.js';
 import { ApiError } from '../errors.js';
 import { parse } from '../validate.js';
-import { API_KEYS_SERVICE, USAGE_SERVICE, WEBHOOKS_SERVICE } from '../tokens.more.js';
+import { API_KEYS_SERVICE, KEY_USE_SERVICE, USAGE_SERVICE, WEBHOOKS_SERVICE } from '../tokens.more.js';
+import type { KeyUse } from './api-keys.use.js';
 import type { ApiKeysService } from './api-keys.service.js';
 import { API_SCOPES } from './scopes.js';
 import type { UsageService } from './usage.service.js';
@@ -56,6 +57,7 @@ export class ApiKeysController {
     @Inject(API_KEYS_SERVICE) private readonly keys: ApiKeysService,
     @Inject(WEBHOOKS_SERVICE) private readonly webhooks: WebhooksService,
     @Inject(USAGE_SERVICE) private readonly usage: UsageService,
+    @Inject(KEY_USE_SERVICE) private readonly keyUse: KeyUse,
   ) {}
 
   @Get('api-keys')
@@ -69,6 +71,17 @@ export class ApiKeysController {
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
     const actor = dashboardActor(req);
     return this.keys.create(actor, parse(CreateBody, body));
+  }
+
+  /** What one key did in the last 7 days: requests, errors, the middle answer time and the last route (N10). */
+  @Get('api-keys/:id/usage')
+  @RequirePermission('integrations.read')
+  async keyUsage(@Req() req: RequestWithAuth, @Param('id') id: string) {
+    const actor = dashboardActor(req);
+    const keyId = parse(z.string().uuid(), id);
+    // A key of another company is the same 404 as one that does not exist.
+    if (!(await this.keys.list(actor)).some((k) => k.id === keyId)) throw ApiError.notFound('API key');
+    return this.keyUse.usage(actor.organizationId, keyId);
   }
 
   @Delete('api-keys/:id')

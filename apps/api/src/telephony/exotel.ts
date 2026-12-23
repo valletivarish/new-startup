@@ -10,6 +10,7 @@
  */
 
 import type { Env } from '../config.js';
+import type { NumberSource } from './numbers.js';
 import {
   dialFailure,
   parseNumbers,
@@ -25,6 +26,10 @@ export interface ExotelCall {
   durationSeconds: number | null;
   priceInr: number | null;
   recordingUrl: string | null;
+  /** inbound | outbound-api | …, as Exotel reports it. */
+  direction: string;
+  from: string;
+  to: string;
 }
 
 function toCall(raw: unknown): ExotelCall {
@@ -41,6 +46,9 @@ function toCall(raw: unknown): ExotelCall {
     durationSeconds: n(call['Duration']),
     priceInr: n(call['Price']),
     recordingUrl: typeof call['RecordingUrl'] === 'string' && call['RecordingUrl'] ? call['RecordingUrl'] : null,
+    direction: String(call['Direction'] ?? ''),
+    from: String(call['From'] ?? ''),
+    to: String(call['To'] ?? ''),
   };
 }
 
@@ -69,6 +77,8 @@ export class ExotelProvider implements PhoneProvider {
     private readonly env: Env,
     private readonly fetchFn: typeof fetch = fetch,
     private readonly timeoutMs = 15_000,
+    /** Numbers our team added in the database; with none, the environment's. */
+    private readonly book?: NumberSource,
   ) {}
 
   private base(): string {
@@ -88,7 +98,7 @@ export class ExotelProvider implements PhoneProvider {
 
   /** EXOTEL_PHONE_NUMBER may hold several ExoPhones, comma-separated. */
   numbers(): string[] {
-    return parseNumbers(this.env.EXOTEL_PHONE_NUMBER);
+    return this.book?.numbers(this.id) ?? parseNumbers(this.env.EXOTEL_PHONE_NUMBER);
   }
 
   async dial({ to, from, timeLimitSeconds }: DialRequest): Promise<{ callId: string }> {
@@ -128,6 +138,19 @@ export class ExotelProvider implements PhoneProvider {
     });
     if (!res.ok) throw new Error(`Exotel call lookup failed: HTTP ${res.status}`);
     return toCall(await res.json());
+  }
+
+  /** Exotel ends a call when its status is set to completed. A refusal for a call that is already over counts as done. */
+  async hangUp(callId: string): Promise<void> {
+    const res = await this.fetchFn(`${this.base()}/Calls/${encodeURIComponent(callId)}.json`, {
+      method: 'POST',
+      headers: { authorization: this.auth(), 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ Status: 'completed' }).toString(),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (res.ok) return;
+    const call = await this.getCall(callId).catch(() => null);
+    if (!call || !FINAL_STATUSES.includes(call.status)) throw new Error(`Exotel hangup failed: HTTP ${res.status}`);
   }
 
   async getCallOutcome(callId: string): Promise<CallOutcome> {

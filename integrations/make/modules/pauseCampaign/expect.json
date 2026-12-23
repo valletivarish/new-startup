@@ -1,0 +1,9 @@
+[
+  {
+    "name": "campaignId",
+    "type": "select",
+    "label": "Campaign",
+    "options": "rpc://listCampaigns",
+    "required": true
+  }
+]

@@ -13,6 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +46,8 @@ const VENDOR_ADAPTER_DIRS = [
   'apps/api/src/providers/elevenlabs',
   // Phone carriers (Exotel, Plivo) behind the PhoneProvider interface.
   'apps/api/src/telephony',
+  // The receptionist's business tools (Google Calendar and Sheets) behind receptionist/ports.ts.
+  'apps/api/src/receptionist/adapters',
   // The model vendor registry: naming vendors is its job.
   'apps/api/src/llm/registry.ts',
   'apps/api/src/providers/gemini',
@@ -161,6 +164,14 @@ describe('the benchmark package cannot reach production', () => {
         `${relative} depends on the benchmark package`,
       ).not.toContain('@platform/benchmark');
     }
+  });
+
+  it('git keeps every source file: none sits in a folder .gitignore leaves out', () => {
+    // apps/api/src/reports and src/secrets were once ignored by "reports/" and "secrets/": green here, missing on the server.
+    const files = [...PRODUCTION_TREES, 'apps/web/components', 'packages/steps/src'].flatMap((t) => sourceFiles(t)).join('\n');
+    const git = spawnSync('git', ['check-ignore', '--no-index', '--stdin'], { cwd: repoRoot, input: files, encoding: 'utf8' });
+    if (git.error || git.status === 128) return; // not a git checkout (a container image)
+    expect(git.stdout.trim()).toBe('');
   });
 
   it('no provider name appears in production source outside adapter directories', () => {

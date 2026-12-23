@@ -194,13 +194,10 @@ describe('/v1 call requests', () => {
     expect(await requestAndPlace(shared, id)).toMatchObject({ status: 'skipped', reason: 'no_consent' });
   });
 
-  it('skips a DND number', async () => {
+  it('does not ask the do-not-disturb list about a hiring call (only promotional calls need an answer)', async () => {
     clock = todayAtIst(10);
     dndNumbers.add('+919000000999');
-    expect(await requestAndPlace(shared, await candidate(shared, '9000000999'))).toMatchObject({
-      status: 'skipped',
-      reason: 'dnd',
-    });
+    expect(await requestAndPlace(shared, await candidate(shared, '9000000999'))).toMatchObject({ status: 'placed' });
   });
 
   it('fails the row and returns 503 when the call cannot be queued', async () => {

@@ -30,13 +30,21 @@ export function DefaultVoice({ canEdit }: { canEdit: boolean }) {
 
   return (
     <SettingsCard
-      title="Default voice for new jobs"
-      description="The voice candidates hear. Jobs you already made keep theirs, and each job can choose its own in Set up."
+      title="Voice"
+      description="The voice new jobs start with. Each job can choose its own."
     >
       {settings.isError ? (
         <p className="m-0 text-text-2">Couldn’t load the default voice. Reload the page to try again.</p>
       ) : settings.data ? (
-        <VoicePicker value={settings.data.defaultVoice} onChange={(v) => void choose(v)} disabled={!canEdit || busy} />
+        <details>
+          <summary className="cursor-pointer text-body text-text">
+            <span className="font-medium">{VOICE_LABEL[settings.data.defaultVoice]}</span>
+            <span className="text-text-2"> · Choose a voice</span>
+          </summary>
+          <div className="mt-4">
+            <VoicePicker value={settings.data.defaultVoice} onChange={(v) => void choose(v)} disabled={!canEdit || busy} />
+          </div>
+        </details>
       ) : (
         <p className="m-0 text-text-2">Loading…</p>
       )}

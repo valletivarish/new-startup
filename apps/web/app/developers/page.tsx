@@ -13,6 +13,7 @@ import { SITE, publicPage } from '../../lib/seo';
 import {
   ERROR_INFO,
   EVENT_INFO,
+  eventExample,
   SCOPE_INFO,
   API_SCOPES,
   WEBHOOK_EVENTS,
@@ -78,7 +79,8 @@ const CONTENTS = [
   { href: '#idempotency', label: 'Idempotency' },
   { href: '#limits', label: 'Rate limits and call limits' },
   { href: '#webhooks', label: 'Webhooks' },
-  { href: '#test-mode', label: 'Test mode' },
+  { href: '#test-mode', label: 'Practice keys' },
+  { href: '#versions', label: 'Versions' },
   { href: '#sdks', label: 'SDKs' },
   { href: '#mcp', label: 'MCP' },
   { href: '#careers-page', label: 'Careers page form' },
@@ -211,8 +213,26 @@ try {
 // Later, or in your call.completed handler:
 const result = await hv.getResults(job.id, cand.id); // answers, summary, transcript`;
 
+const SDK_JS_CALLS = `// Assistants, people and calls, with a practice key: the call goes to a practice phone line.
+const run = Date.now(); // names must be new each time you run this
+const assistant = await hv.agents.create({ name: \`City Foods order check \${run}\`, startingPoint: 'order_confirmation' });
+await hv.agents.publish(assistant.id);
+
+const person = await hv.contacts.create({
+  phone: '+91 98100 00701', fullName: 'Asha Rao', consent: { purpose: 'service', given: true },
+  fields: { order_number: 'A1042', items: 'two pizzas and a salad', amount: 640, address: '12 MG Road' },
+});
+const call = await hv.calls.create({ agentId: assistant.id, contactId: person.id });
+
+// Many people: put them on a list and start a campaign.
+const list = await hv.lists.create({ name: \`Evening orders \${run}\` });
+await hv.lists.addMembers(list.id, [person.id]);
+const campaign = await hv.campaigns.create({ name: \`Evening order checks \${run}\`, agentId: assistant.id, listIds: [list.id] });
+await hv.campaigns.start(campaign.id);`;
+
 const SDK_PY_INSTALL = `pip install hrvoice`;
 const SDK_PY = `import os
+import time
 from hrvoice import HRVoice, HRVoiceError
 
 hv = HRVoice(api_key=os.environ["HRVOICE_API_KEY"], base_url="${API_BASE}")
@@ -229,7 +249,29 @@ except HRVoiceError as err:
         raise
 
 result = hv.get_results(job["id"], cand["id"])
-# AsyncHRVoice has the same methods, awaited.`;
+# AsyncHRVoice has the same methods, awaited.
+
+# Assistants, people and calls (hv.agents, hv.contacts, hv.lists, hv.campaigns, hv.calls):
+assistant = hv.agents.create({"name": f"City Foods order check {int(time.time())}", "startingPoint": "order_confirmation"})
+hv.agents.publish(assistant["id"])
+person = hv.contacts.create({"phone": "+91 98100 00701", "fullName": "Asha Rao", "consent": {"purpose": "service", "given": True},
+                          "fields": {"order_number": "A1042", "items": "two pizzas and a salad", "amount": 640, "address": "12 MG Road"}})
+call = hv.calls.create({"agentId": assistant["id"], "contactId": person["id"]})`;
+
+/** [status and code, details.reason, what it means] for a refused POST /v1/calls (05 section 4.4). */
+const REFUSED: [string, string, string][] = [
+  ['409 conflict', 'opted_out', 'The person asked not to be called. Only a person in the app can take that back.'],
+  ['409 conflict', 'country_not_allowed', 'We do not call numbers in that country yet.'],
+  ['409 conflict', 'platform_blocked_number', 'That number cannot be called.'],
+  ['409 conflict', 'outside_calling_hours', 'The call cannot wait for calling hours.'],
+  ['409 conflict', 'promotional_not_allowed', 'Sales and marketing calls are not available yet.'],
+  ['422 consent_required', '', 'The person has not agreed to calls for this purpose: send consent, or ask them again.'],
+  ['403 forbidden', 'calls_blocked', 'Calls from this company are stopped. Contact us.'],
+  ['429 call_limit_reached', '', 'The daily or at-once limit is reached. details.resetsAt says when it lifts.'],
+  ['409 conflict', 'out_of_minutes', 'No minutes left. Add minutes and ask again.'],
+  ['409 conflict', 'no_line', 'There is no phone line yet. A practice key can still place calls on the practice line.'],
+  ['409 conflict', 'agent_not_published', 'Publish the assistant first.'],
+];
 
 const MCP_DESKTOP = `{
   "mcpServers": {
@@ -237,7 +279,7 @@ const MCP_DESKTOP = `{
       "command": "npx",
       "args": ["-y", "@hrvoice/mcp"],
       "env": {
-        "HRVOICE_API_KEY": "hrv_test_...",
+        "HRVOICE_API_KEY": "nx_test_...",
         "HRVOICE_API_URL": "${API_BASE}"
       }
     }
@@ -245,7 +287,7 @@ const MCP_DESKTOP = `{
 }`;
 
 const MCP_CODE = `claude mcp add hrvoice \\
-  --env HRVOICE_API_KEY=hrv_test_... \\
+  --env HRVOICE_API_KEY=nx_test_... \\
   --env HRVOICE_API_URL=${API_BASE} \\
   -- npx -y @hrvoice/mcp`;
 
@@ -257,10 +299,15 @@ const MCP_TOOLS: [string, string][] = [
   ['get_call', 'A call’s status, and its result once it ends.'],
   ['get_results', 'The latest answers and summary, with the transcript on request.'],
   ['list_candidates', 'One page of a job’s candidates.'],
-  ['get_usage', 'Calls placed and completed calls for a month.'],
+  ['get_usage', 'Calls placed and minutes used for a month, and minutes left.'],
+  ['list_assistants, create_assistant, publish_assistant', 'List your assistants, make a draft from a starting point, publish it.'],
+  ['add_contacts, list_contacts, opt_out_contact', 'Add people (the assistant must confirm they agreed to be called), list them, stop calling one.'],
+  ['create_contact_list, add_to_contact_list', 'Make a list of people and put people on it.'],
+  ['call_contact, list_calls', 'An assistant calls one person; read calls by time, status, assistant or person.'],
+  ['create_campaign, start_campaign, pause_campaign, resume_campaign, cancel_campaign, get_campaign_results', 'Call everyone on some lists, and see how each person ended up.'],
 ];
 
-const EMBED_SNIPPET = `<script src="${SITE.replace(/\/$/, '')}/embed.js" data-key="hrv_pub_..." async></script>
+const EMBED_SNIPPET = `<script src="${SITE.replace(/\/$/, '')}/embed.js" data-key="nx_pub_..." async></script>
 <div data-hrvoice-apply></div>`;
 
 const NO_CODE: [string, string, string][] = [
@@ -360,20 +407,20 @@ export default async function DevelopersPage() {
           <article className="min-w-0 lg:col-span-9">
             <Section id="quick-start" title="Quick start">
               <P>
-                Five steps from nothing to a finished screen. Use a test key: calls go to a simulated phone line and
-                cost nothing.
+                Five steps from nothing to a finished screen. Use a practice key: calls go to a practice phone line and no
+                one’s phone rings. Your first 10 minutes of practice are free.
               </P>
               <Step n={1} title="Create a key">
                 <P>
                   In{' '}
                   <Link href={KEYS_HREF} className={LINK}>
-                    Settings → Developers
+                    Settings → For your programmer
                   </Link>
                   , choose <b className="font-medium text-site-fg">Create key</b>, pick{' '}
-                  <b className="font-medium text-site-fg">Test</b> and the scopes you need. Copy the key; you see it
+                  <b className="font-medium text-site-fg">Practice</b> and the scopes you need. Copy the key; you see it
                   once.
                 </P>
-                <CodeBlock label="Shell" code={`export HRVOICE_API_KEY=hrv_test_...`} />
+                <CodeBlock label="Shell" code={`export HRVOICE_API_KEY=nx_test_...`} />
               </Step>
               <Step n={2} title="Add a job">
                 <P>Its must-ask questions are asked on every screen for this job.</P>
@@ -389,22 +436,48 @@ export default async function DevelopersPage() {
               </Step>
               <Step n={4} title="Start a call">
                 <P>
-                  The call is queued straight away. Outside calling hours it is <Code>scheduled</Code> for 9:00 IST the
-                  next morning.
+                  The call is queued straight away. Outside your company’s calling hours it is <Code>scheduled</Code> until they
+                  open.
                 </P>
                 <CodeBlock label="curl" code={QS_CALL} />
               </Step>
               <Step n={5} title="Receive call.completed">
                 <P>
-                  Add a webhook endpoint in Settings → Developers, or with <Code>POST /v1/webhook-endpoints</Code>. When
+                  Add a webhook endpoint in Settings → For your programmer, or with <Code>POST /v1/webhook-endpoints</Code>. When
                   the call ends we POST the result to it. You can also poll <Code>GET /v1/calls/{'{id}'}</Code>.
                 </P>
               </Step>
             </Section>
 
+            {reference?.quickstart ? (
+              <Section id="quick-start-people" title="Call a person with an assistant">
+                <P>
+                  The same five minutes, for any call that is not a screening: make an assistant from a starting point,
+                  add a person who agreed to be called, and call them. With a practice key the call goes to a
+                  practice phone line, so no one’s phone rings. Copy it into a terminal, put your key in the first line
+                  and run it.
+                </P>
+                <P>
+                  The key needs the <b className="font-medium text-site-fg">Assistants</b>,{' '}
+                  <b className="font-medium text-site-fg">People</b> and <b className="font-medium text-site-fg">Calls</b>{' '}
+                  scopes. These are not ticked when you open the Create key dialog, so tick them. Making
+                  a campaign, as in the SDK samples further down, also needs{' '}
+                  <b className="font-medium text-site-fg">Campaigns</b>. Each run makes a new assistant, and
+                  your plan limits how many you can have, so run it a few times at most and archive the ones you do not
+                  need in the app.
+                </P>
+                <CodeBlock label="Shell" code={reference.quickstart.replaceAll('{API}', API_BASE)} />
+                <P>
+                  The last line shows the call. <Code>status</Code> moves from <Code>queued</Code> to{' '}
+                  <Code>placed</Code> and then <Code>completed</Code>. A call that is refused says why in{' '}
+                  <Code>details.reason</Code>: see Errors.
+                </P>
+              </Section>
+            ) : null}
+
             <Section id="authentication" title="Authentication">
               <P>
-                Send your key as a Bearer token on every request: <Code>Authorization: Bearer hrv_live_…</Code>. Keys
+                Send your key as a Bearer token on every request: <Code>Authorization: Bearer nx_live_…</Code>. Keys
                 belong to your company, not to one person’s login, and stop working the moment they are revoked.
               </P>
               <P>
@@ -415,7 +488,10 @@ export default async function DevelopersPage() {
                 {API_SCOPES.map((s) => (
                   <div key={s} className="contents">
                     <dt className="font-mono text-[0.875rem] text-site-fg">{s}</dt>
-                    <dd className="m-0 text-site-fg-2">{SCOPE_INFO[s].description}</dd>
+                    <dd className="m-0 text-site-fg-2">
+                      {SCOPE_INFO[s].label.toLowerCase() === s ? '' : `Shown as “${SCOPE_INFO[s].label}” when you create a key. `}
+                      {SCOPE_INFO[s].description}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -438,12 +514,14 @@ export default async function DevelopersPage() {
             <Section id="limits" title="Rate limits and call limits">
               <ul role="list" className="m-0 mt-4 grid list-none gap-3 p-0">
                 <Li>
-                  <b className="font-medium text-site-fg">Requests:</b> 600 a minute per key. Over that you get{' '}
-                  <Code>429 rate_limited</Code>.
+                  <b className="font-medium text-site-fg">Requests:</b> 600 a minute per key, counted across all our
+                  servers. The 601st gets <Code>429 rate_limited</Code> with a <Code>Retry-After</Code> header (seconds).
+                  Every answer carries <Code>X-RateLimit-Limit</Code>, <Code>X-RateLimit-Remaining</Code> and{' '}
+                  <Code>X-RateLimit-Reset</Code>.
                 </Li>
                 <Li>
-                  <b className="font-medium text-site-fg">Calling hours:</b> calls are placed between 9:00 and 20:00
-                  India time (IST). A call requested outside those hours waits until 9:00.
+                  <b className="font-medium text-site-fg">Calling hours:</b> each company sets the hours its calls may be
+                  placed, in Settings. A call requested outside them waits until they open.
                 </Li>
                 <Li>
                   <b className="font-medium text-site-fg">Consent:</b> every candidate needs{' '}
@@ -469,16 +547,24 @@ export default async function DevelopersPage() {
               <P>
                 We POST a JSON event to each of your endpoints that subscribed to it. Answer with any 2xx within 10
                 seconds. If you don’t, we retry with growing gaps for up to 24 hours. Every attempt is in the delivery
-                log in Settings → Developers, where you can send any finished one again. Redirects are not followed.
+                log in Settings → For your programmer, where you can send any finished one again. Redirects are not followed.
               </P>
-              <dl className="m-0 mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
-                {WEBHOOK_EVENTS.map((e) => (
-                  <div key={e} className="contents">
-                    <dt className="font-mono text-[0.875rem] text-site-fg">{e}</dt>
-                    <dd className="m-0 text-site-fg-2">{EVENT_INFO[e]}</dd>
-                  </div>
-                ))}
-              </dl>
+              <H3>Events</H3>
+              <P>
+                An endpoint chooses the events it wants, and can change them later with{' '}
+                <Code>PATCH /v1/webhook-endpoints/{'{id}'}</Code> without making a new one or losing its secret. Every
+                event has the same outer shape, shown with each one below. Events made by a practice key say{' '}
+                <Code>{`"livemode": false`}</Code>.
+              </P>
+              {WEBHOOK_EVENTS.map((e) => (
+                <details key={e} className="mt-3 rounded-xl border border-site-line px-4 py-3">
+                  <summary className="cursor-pointer text-site-fg">
+                    <span className="font-mono text-[0.875rem]">{e}</span>
+                    <span className="ml-3 text-site-fg-2">{EVENT_INFO[e]}</span>
+                  </summary>
+                  <CodeBlock label="Example" code={eventExample(e)} />
+                </details>
+              ))}
               <H3>Payload</H3>
               <P>
                 Headers: <Code>HRVoice-Signature</Code>, <Code>HRVoice-Event</Code> and <Code>HRVoice-Delivery</Code>{' '}
@@ -497,15 +583,30 @@ export default async function DevelopersPage() {
               <CodeBlock label="Without the SDK · Node.js" code={VERIFY_RAW} />
             </Section>
 
-            <Section id="test-mode" title="Test mode">
+            <Section id="test-mode" title="Practice keys">
               <P>
-                Keys that start with <Code>hrv_test_</Code> work exactly like live keys, but every call goes to a
-                simulated phone line: a pretend candidate answers through the real voice agent, so you get real answers,
-                a summary and a transcript. Test calls are free, never count towards your usage, and everything they
-                create is marked as test (<Code>isTest: true</Code> in events). The test line takes up to 100 calls a
-                day, 3 at once.
+                Keys that start with <Code>nx_test_</Code> work exactly like live keys, but every call goes to a
+                practice phone line: a pretend person answers and the assistant holds the whole call, so you get real
+                answers, a summary and a transcript. Your first 10 minutes of practice are free; after that practice calls
+                use your minutes like any other call. They are marked with <Code>isTest: true</Code> in events. The
+                practice line takes up to 100 calls a day, 3 at once.
+              </P>
+              <P>
+                A practice key sees and makes only practice things. The assistants, people, lists and campaigns it
+                creates are practice ones; a live key cannot read them, and it cannot read live ones. Events a practice
+                key triggers say <Code>{`"livemode": false`}</Code>.
               </P>
               <P>Switch to a live key when you are ready. Nothing else in your code changes.</P>
+            </Section>
+
+            <Section id="versions" title="Versions">
+              <P>
+                This is version 1 of the API, at <Code>/v1</Code>. It changes only by adding: new routes, new optional
+                fields and new values in a list. A route, field, status or error that exists today keeps its name and
+                its meaning. If we ever have to remove or change one, that is a new version, <Code>/v2</Code>. We
+                announce it 90 days ahead and keep <Code>/v1</Code> running beside it, so your code keeps working while
+                you move. Write your code to ignore fields it does not know.
+              </P>
             </Section>
 
             <Section id="sdks" title="SDKs">
@@ -517,6 +618,11 @@ export default async function DevelopersPage() {
               <P>Node 20+, Deno, Bun and edge workers. No dependencies.</P>
               <CodeBlock label="Shell" code={SDK_JS_INSTALL} />
               <CodeBlock label="TypeScript" code={SDK_JS} />
+              <P>
+                The same client has <Code>hv.agents</Code>, <Code>hv.contacts</Code>, <Code>hv.lists</Code>,{' '}
+                <Code>hv.campaigns</Code> and <Code>hv.calls</Code> for assistants, people and campaigns.
+              </P>
+              <CodeBlock label="TypeScript" code={SDK_JS_CALLS} />
               <H3>Python</H3>
               <CodeBlock label="Shell" code={SDK_PY_INSTALL} />
               <CodeBlock label="Python" code={SDK_PY} />
@@ -525,7 +631,7 @@ export default async function DevelopersPage() {
             <Section id="mcp" title="MCP">
               <P>
                 Let an AI assistant run screens for you: “add these three people to the Warehouse Supervisor job and
-                call them”. The HRVoice MCP server runs on your computer with your API key. Start with a test key.
+                call them”. The HRVoice MCP server runs on your computer with your API key. Start with a practice key.
               </P>
               <H3>Claude Desktop</H3>
               <P>
@@ -557,7 +663,7 @@ export default async function DevelopersPage() {
               <CodeBlock label="HTML" code={EMBED_SNIPPET} />
               <ul role="list" className="m-0 mt-6 grid list-none gap-3 p-0">
                 <Li>
-                  The <Code>hrv_pub_</Code> key is safe to publish. It belongs to one job and can only add an applicant
+                  The <Code>nx_pub_</Code> key is safe to publish. It belongs to one job and can only add an applicant
                   to that job and ask for their call. It can’t read candidates, results or anything else, and it isn’t
                   an API key.
                 </Li>
@@ -566,8 +672,8 @@ export default async function DevelopersPage() {
                   <Code>https://www.acme.in</Code>). Turning the form off on the job page stops it at once.
                 </Li>
                 <Li>
-                  Calls are placed between 9:00 and 20:00 India time; anyone applying later is told the call comes after
-                  9 am. Your company’s call limits apply, and the Do Not Disturb rule above applies too.
+                  Calls are placed in the calling hours your company sets in Settings; anyone applying outside them is
+                  told when the call will come. Your company’s call limits and the Do Not Disturb rule above apply too.
                 </Li>
                 <Li>The page never shows answers, scores or results. Those stay in your dashboard and webhooks.</Li>
                 <Li>
@@ -577,8 +683,8 @@ export default async function DevelopersPage() {
                   several jobs on one page, give each <Code>div</Code> its own <Code>data-key</Code>.
                 </Li>
                 <Li>
-                  Limits: 5 applications a minute from one visitor and 20 a minute per form. A test job’s form calls the
-                  simulated phone line, like a test key.
+                  Limits: 5 applications a minute from one visitor and 20 a minute per form. A practice job’s form calls the
+                  practice phone line, like a practice key.
                 </Li>
               </ul>
             </Section>
@@ -589,7 +695,7 @@ export default async function DevelopersPage() {
                   Connect HRVoice to the tools your team already uses, without writing code. Each one works through this
                   same API: create a key in{' '}
                   <Link href={KEYS_HREF} className={LINK}>
-                    Settings → Developers
+                    Settings → For your programmer
                   </Link>{' '}
                   with the jobs, candidates, calls, results, webhooks and support scopes, and paste it in when the tool
                   asks.
@@ -600,8 +706,8 @@ export default async function DevelopersPage() {
                     without it.
                   </Li>
                   <Li>
-                    Calls started from these tools are placed between 9:00 and 20:00 India time. Outside those hours
-                    they wait until 9:00.
+                    Calls started from these tools are placed in your company’s calling hours. Outside them
+                    they wait until the hours open.
                   </Li>
                   <Li>The call-ended trigger brings the answers, summary and transcript, never a score.</Li>
                 </ul>
@@ -617,7 +723,8 @@ export default async function DevelopersPage() {
                 </dl>
                 <P>
                   If a tool does not list HRVoice in its app directory yet, ask us through Get help in your dashboard
-                  and we will send an invite link or the connector file. Start with a test key: test calls are free.
+                  and we will send an invite link or the connector file. Start with a practice key: your
+                  first 10 minutes of practice are free.
                 </P>
               </Section>
             ) : null}
@@ -661,6 +768,28 @@ export default async function DevelopersPage() {
                   </tbody>
                 </table>
               </Scroll>
+              <H3>When a call is refused</H3>
+              <P>
+                <Code>POST /v1/calls</Code> and a campaign start use the same check for every person. The answer says
+                why, and no call is placed.
+              </P>
+              <Scroll>
+                <table className="mt-3 w-full min-w-[36rem] border-collapse text-left text-[0.9375rem]">
+                  <tbody>
+                    {REFUSED.map(([status, reason, meaning]) => (
+                      <tr key={`${status} ${reason}`} className="border-b border-site-line align-top">
+                        <td className="py-2.5 pr-4 font-mono text-[0.8125rem] text-site-fg">{status}</td>
+                        <td className="py-2.5 pr-4 font-mono text-[0.8125rem] text-site-fg">{reason}</td>
+                        <td className="py-2.5 text-site-fg-2">{meaning}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Scroll>
+              <P>
+                A call that was accepted can still end as <Code>failed</Code> with the reason <Code>conflict</Code> when
+                the same person is still on another call. Wait for that call to end, then ask again.
+              </P>
             </Section>
 
             <Section id="reference" title="API reference">
@@ -806,6 +935,12 @@ function Operation({ op }: { op: RefOperation }) {
         {op.responses.map((r) => (
           <ShapeView key={r.status} title={`${r.status} · ${r.description}`} shape={r.shape} />
         ))}
+        {op.samples?.request.map((json, i) => (
+          <CodeBlock key={`req-${i}`} label="Sample request" code={json} />
+        ))}
+        {op.samples?.response.map((r, i) => (
+          <CodeBlock key={`res-${i}`} label={`Sample answer · ${r.status}`} code={r.json} />
+        ))}
       </div>
     </details>
   );
@@ -818,7 +953,7 @@ function ShapeView({ title, shape }: { title: string; shape?: RefShape }) {
       <>
         <h4 className="m-0 mt-5 text-[0.875rem] font-medium text-site-fg">{title}: one of</h4>
         {shape.variants.map((v, i) => (
-          <ShapeView key={v.name ?? i} title={v.name ?? v.type} shape={v} />
+          <ShapeView key={`${v.name ?? ""}-${i}`} title={v.name ?? v.type} shape={v} />
         ))}
       </>
     );
@@ -843,8 +978,8 @@ function Fields({ title, fields }: { title: string; fields: RefField[] }) {
       <Scroll>
         <table className="mt-2 w-full min-w-[32rem] border-collapse text-left text-[0.875rem]">
           <tbody>
-            {fields.map((f) => (
-              <tr key={f.name} className="border-t border-site-line align-top">
+            {fields.map((f, i) => (
+              <tr key={`${f.name}-${i}`} className="border-t border-site-line align-top">
                 <th scope="row" className="py-2 pr-4 font-mono text-[0.8125rem] font-normal text-site-fg">
                   {f.name}
                   {f.required ? <span className="ml-1.5 font-sans text-[0.75rem] text-site-fg-3">required</span> : null}

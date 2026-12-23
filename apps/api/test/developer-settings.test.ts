@@ -101,7 +101,7 @@ describe('dashboard usage', () => {
     expect(JSON.parse(now.body)).toMatchObject({
       month: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7),
       callsPlaced: 0,
-      completedScreens: 0,
+      minutesUsed: 0,
     });
     const past = await asOwner('GET', '/organization/usage?month=2026-01');
     expect(JSON.parse(past.body)).toMatchObject({ month: '2026-01', callsPlaced: 0 });

@@ -5,8 +5,9 @@ const api: SourceManifest = {
   order: 70,
   group: 'connect',
   label: 'Connect your other software',
-  description: 'Your IT team can send candidates to HRVoice automatically.',
-  tag: 'API',
+  description: 'Your programmer can send candidates to HRVoice automatically.',
+  more: true,
+  tag: 'Another app',
   permission: 'integrations.read',
   available: () => 'enabled',
 };

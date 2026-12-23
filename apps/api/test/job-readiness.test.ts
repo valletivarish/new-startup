@@ -95,7 +95,11 @@ async function addPerson(o: Org, fullName = 'Asha Verma'): Promise<string> {
     payload: { jobId: o.jobId, fullName, countryCode: '+91', phone: `98765${String(++phone).padStart(5, '0')}` },
   });
   expect(res.statusCode, res.body).toBe(201);
-  return (JSON.parse(res.body) as { id: string }).id;
+  const id = (JSON.parse(res.body) as { id: string }).id;
+  // The company confirms the person agreed to be called (ADR-013): without it no call goes out.
+  const agreed = await o.api.request({ method: 'POST', url: `/jobs/${o.jobId}/candidates/${id}/consent`, cookie: o.owner.cookie, payload: {} });
+  expect(agreed.statusCode, agreed.body).toBe(200);
+  return id;
 }
 
 const outbound = (o: Org, candidateId: string, who: TestActor = o.owner) =>

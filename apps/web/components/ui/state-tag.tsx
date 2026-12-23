@@ -201,8 +201,8 @@ export interface StatusTagProps
  * <StatusTag domain="call" value={row.callStatus} stage={row.status} failureReason={row.failureReason} />
  * Stages: use StageTag, which follows the use case's words.
  */
-export function StatusTag({ domain, value, stage, hasResults, failureReason, ...rest }: StatusTagProps) {
-  const key = domain === 'call' ? callStateKey({ callStatus: value, stage, hasResults, failureReason }) : value;
+export function StatusTag({ domain, value, stage, hasResults, failureReason, followUpPlanned, ...rest }: StatusTagProps) {
+  const key = domain === 'call' ? callStateKey({ callStatus: value, stage, hasResults, failureReason, followUpPlanned }) : value;
   const meta = getStateMeta(domain, key);
   return (
     <StatusBadge {...stateBadge(meta)} {...rest}>

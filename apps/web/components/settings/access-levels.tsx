@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Settings › Access levels (spec 8, ADR-009). The built-in levels are viewable and read-only.
+ * Settings › What each person can do (spec 8, ADR-009). The built-in levels are viewable and read-only.
  * Creating, editing and deleting custom levels is not offered: the API has no /roles writes.
  */
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Lock, Minus, PenLine, RotateCw } from 'lucide-react';
+import { Check, Minus, RotateCw } from 'lucide-react';
 import { listPermissions, listRoles, members as fetchMembers, type Role } from '@/lib/api';
 import { toUserMessage } from '@/lib/errors';
 import { useUseCase } from '@/lib/use-cases';
@@ -26,7 +26,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton, SkeletonRows, useHeldLoading } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/ui/state-tag';
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
 import {
   accessBlurb,
@@ -61,7 +60,7 @@ export function AccessLevels() {
 
   let list;
   if (roles.isError) {
-    const m = toUserMessage(roles.error, 'load access levels');
+    const m = toUserMessage(roles.error, 'load what each person can do');
     list = (
       <ErrorState
         headingLevel={3}
@@ -78,12 +77,11 @@ export function AccessLevels() {
     list = (
       <ListRows
         aria-labelledby="access-levels"
-        columns="minmax(0,1fr) auto auto"
+        columns="minmax(0,1fr) auto"
         header={
           <>
-            <span>Access level</span>
-            <span>Type</span>
-            <span>Members</span>
+            <span>Role</span>
+            <span>People</span>
           </>
         }
       >
@@ -99,17 +97,6 @@ export function AccessLevels() {
                 wrapMeta
                 onOpen={() => show(level)}
               />
-              <ListCell kind="tag">
-                {level.isSystem ? (
-                  <StatusBadge tone="neutral" icon={Lock}>
-                    Built in
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge tone="info" icon={PenLine}>
-                    Custom
-                  </StatusBadge>
-                )}
-              </ListCell>
               {/* Unknown on older backends: left out, never 0. */}
               <ListCell className="text-meta tabular-nums">
                 {count != null ? peopleCount(count) : ''}
@@ -125,9 +112,8 @@ export function AccessLevels() {
     <section aria-labelledby="access-levels">
       <SectionHead
         id="access-levels"
-        title="Access levels"
-        count={roles.data?.roles.length}
-        description="Everyone in the workspace has one. It decides what they can see and do here."
+        title="What each person can do"
+        description="You pick one for each person when you invite them. There is nothing to set here."
       />
       {list}
 
@@ -148,7 +134,7 @@ function CatalogueState({ query }: { query: ReturnType<typeof useCatalogue> }) {
     return (
       <Alert
         kind="error"
-        title="Couldn’t load what levels can include"
+        title="Couldn’t load what each role can include"
         action={
           <Button variant="secondary" size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>
             <RotateCw aria-hidden strokeWidth={1.5} />
@@ -180,15 +166,15 @@ function LevelView({ level }: { level: Role }) {
       <SheetHeader>
         <SheetTitle>{accessName(level.key, level.name)}</SheetTitle>
         <SheetDescription>
-          {accessBlurb(level.key, level.description, labels) || 'A level made for this workspace.'}
+          {accessBlurb(level.key, level.description, labels) || 'Made for your company.'}
         </SheetDescription>
       </SheetHeader>
       <SheetBody className="space-y-6">
-        {level.isSystem ? <p className="m-0 text-meta text-text-3">Built-in levels can’t be changed.</p> : null}
+        {level.isSystem ? <p className="m-0 text-meta text-text-3">These can’t be changed.</p> : null}
         {!catalogue.data ? (
           <CatalogueState query={catalogue} />
         ) : !level.permissions ? (
-          <p className="m-0 text-text-2">What this level includes isn’t available here yet.</p>
+          <p className="m-0 text-text-2">What this includes isn’t available here yet.</p>
         ) : (
           groupPermissions(catalogue.data.permissions, labels).map((group) => (
             <section key={group.name}>

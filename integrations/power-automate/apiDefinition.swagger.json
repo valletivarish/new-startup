@@ -85,7 +85,7 @@
             }
           },
           "422": {
-            "description": "validation_failed, or consent_required when a candidate is created without \"consent\": true.",
+            "description": "validation_failed, or consent_required: a candidate was added without \"consent\": true, or their agreement to be called ran out (details.reason consent_expired; request the call again with \"consent\": true if they still agree).",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -206,7 +206,7 @@
       "post": {
         "operationId": "StartCall",
         "summary": "Start screening call",
-        "description": "Queues a screening call. Calls are placed between 9:00 and 20:00 India time; outside those hours the call waits until 9:00.",
+        "description": "Queues a screening call. Calls are placed in your company’s calling hours; outside them the call waits until they open.",
         "x-ms-visibility": "important",
         "parameters": [
           {
@@ -230,6 +230,14 @@
             "type": "string",
             "format": "uuid",
             "x-ms-summary": "Candidate ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CallCreate"
+            }
           }
         ],
         "responses": {
@@ -264,7 +272,7 @@
             }
           },
           "422": {
-            "description": "validation_failed, or consent_required when a candidate is created without \"consent\": true.",
+            "description": "validation_failed, or consent_required: a candidate was added without \"consent\": true, or their agreement to be called ran out (details.reason consent_expired; request the call again with \"consent\": true if they still agree).",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -283,6 +291,520 @@
           },
           "503": {
             "description": "service_unavailable: the call could not be queued. Retry shortly.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/contacts": {
+      "post": {
+        "operationId": "AddContact",
+        "summary": "Add or update contact",
+        "description": "Adds a person. A number already in HRVoice updates that person and never makes a second. The person must have agreed to be called.",
+        "x-ms-visibility": "important",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ContactCreate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The number was already here: that person is updated",
+            "schema": {
+              "$ref": "#/definitions/ContactCreated"
+            }
+          },
+          "201": {
+            "description": "Created (a new person, or a batch)",
+            "schema": {
+              "$ref": "#/definitions/ContactCreated"
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "409": {
+            "description": "conflict: details.reason says why (opted_out, country_not_allowed, platform_blocked_number, outside_calling_hours, promotional_not_allowed, out_of_minutes, no_line, agent_not_published, no_draft, external_id_in_use, stale_revision, count_changed), or idempotency_in_progress.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/calls": {
+      "post": {
+        "operationId": "CallContact",
+        "summary": "Call contact",
+        "description": "An assistant calls one person. The call is queued and checked like every call: consent, opt-out, calling hours and minutes.",
+        "x-ms-visibility": "important",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CallToContact"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted: `queued`, or `scheduled` when it has to wait",
+            "schema": {
+              "$ref": "#/definitions/Call"
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "not_found: no such object in your workspace. An id from another workspace, or from the other kind of key (practice or live), gets the same answer.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "409": {
+            "description": "conflict: details.reason says why (opted_out, country_not_allowed, platform_blocked_number, outside_calling_hours, promotional_not_allowed, out_of_minutes, no_line, agent_not_published, no_draft, external_id_in_use, stale_revision, count_changed), or idempotency_in_progress.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "429": {
+            "description": "rate_limited: this key made more than 600 requests in a minute (Retry-After and X-RateLimit-* headers say when to come back), or call_limit_reached (details.resetsAt is an ISO time).",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "service_unavailable: the call could not be queued. Retry shortly.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/contacts/{id}/opt-out": {
+      "post": {
+        "operationId": "OptOutContact",
+        "summary": "Opt contact out",
+        "description": "The person asked not to be called: queued calls to them are cancelled. Nothing here can undo it.",
+        "x-ms-visibility": "advanced",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid",
+            "x-ms-summary": "Contact ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OptOut"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/OptedOut"
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "not_found: no such object in your workspace. An id from another workspace, or from the other kind of key (practice or live), gets the same answer.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns/{id}/start": {
+      "post": {
+        "operationId": "StartCampaign",
+        "summary": "Start campaign",
+        "description": "Starts calling the people on the campaign's lists. Every person is checked first.",
+        "x-ms-visibility": "important",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid",
+            "x-ms-summary": "Campaign",
+            "x-ms-dynamic-values": {
+              "operationId": "ListCampaigns",
+              "value-collection": "campaigns",
+              "value-path": "id",
+              "value-title": "name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Campaign"
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "not_found: no such object in your workspace. An id from another workspace, or from the other kind of key (practice or live), gets the same answer.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "409": {
+            "description": "conflict: details.reason says why (opted_out, country_not_allowed, platform_blocked_number, outside_calling_hours, promotional_not_allowed, out_of_minutes, no_line, agent_not_published, no_draft, external_id_in_use, stale_revision, count_changed), or idempotency_in_progress.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns/{id}/pause": {
+      "post": {
+        "operationId": "PauseCampaign",
+        "summary": "Pause campaign",
+        "description": "Stops dialling new people. Calls already on the line finish.",
+        "x-ms-visibility": "advanced",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid",
+            "x-ms-summary": "Campaign",
+            "x-ms-dynamic-values": {
+              "operationId": "ListCampaigns",
+              "value-collection": "campaigns",
+              "value-path": "id",
+              "value-title": "name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Campaign"
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "not_found: no such object in your workspace. An id from another workspace, or from the other kind of key (practice or live), gets the same answer.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "409": {
+            "description": "conflict: details.reason says why (opted_out, country_not_allowed, platform_blocked_number, outside_calling_hours, promotional_not_allowed, out_of_minutes, no_line, agent_not_published, no_draft, external_id_in_use, stale_revision, count_changed), or idempotency_in_progress.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents": {
+      "get": {
+        "operationId": "ListAgents",
+        "summary": "List assistants",
+        "description": "Lists the company's assistants.",
+        "x-ms-visibility": "internal",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "paused",
+              "archived"
+            ],
+            "x-ms-summary": "status"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "x-ms-summary": "limit"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/Agent"
+                  }
+                },
+                "nextCursor": {
+                  "type": "string",
+                  "x-nullable": true
+                }
+              },
+              "required": [
+                "agents",
+                "nextCursor"
+              ]
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns": {
+      "get": {
+        "operationId": "ListCampaigns",
+        "summary": "List campaigns",
+        "description": "Lists the company's campaigns.",
+        "x-ms-visibility": "internal",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "running",
+              "paused",
+              "finished",
+              "cancelled"
+            ],
+            "x-ms-summary": "status"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "x-ms-summary": "limit"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "campaigns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/Campaign"
+                  }
+                },
+                "nextCursor": {
+                  "type": "string",
+                  "x-nullable": true
+                }
+              },
+              "required": [
+                "campaigns",
+                "nextCursor"
+              ]
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, wrong or revoked API key.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "forbidden: the key lacks the scope or permission for this route. A call from a workspace our team stopped is 403 with details.reason calls_blocked.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "validation_failed (errors[] names each field), or consent_required: the person has not agreed to calls for this purpose.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "internal.",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -332,7 +854,7 @@
             }
           },
           "422": {
-            "description": "validation_failed, or consent_required when a candidate is created without \"consent\": true.",
+            "description": "validation_failed, or consent_required: a candidate was added without \"consent\": true, or their agreement to be called ran out (details.reason consent_expired; request the call again with \"consent\": true if they still agree).",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -388,7 +910,7 @@
             }
           },
           "422": {
-            "description": "validation_failed, or consent_required when a candidate is created without \"consent\": true.",
+            "description": "validation_failed, or consent_required: a candidate was added without \"consent\": true, or their agreement to be called ran out (details.reason consent_expired; request the call again with \"consent\": true if they still agree).",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -635,7 +1157,7 @@
             }
           },
           "422": {
-            "description": "validation_failed, or consent_required when a candidate is created without \"consent\": true.",
+            "description": "validation_failed, or consent_required: a candidate was added without \"consent\": true, or their agreement to be called ran out (details.reason consent_expired; request the call again with \"consent\": true if they still agree).",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -722,6 +1244,86 @@
     }
   },
   "definitions": {
+    "Agent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published",
+            "paused",
+            "archived"
+          ]
+        },
+        "startingPoint": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "hi",
+            "bn",
+            "mr",
+            "te",
+            "ta",
+            "gu",
+            "ur",
+            "kn",
+            "ml",
+            "pa"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "service",
+            "promotional"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outbound",
+            "inbound",
+            "both"
+          ]
+        },
+        "publishedVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "x-nullable": true
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "startingPoint",
+        "language",
+        "purpose",
+        "direction",
+        "publishedVersionId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
     "Call": {
       "type": "object",
       "properties": {
@@ -730,7 +1332,8 @@
           "format": "uuid"
         },
         "status": {
-          "type": "string"
+          "type": "string",
+          "description": "`queued`, `scheduled`, `placing`, `placed`, `skipped`, `failed` or `cancelled` (a call HRVoice planned to make again, cancelled by the company)."
         },
         "reason": {
           "type": "string",
@@ -742,11 +1345,15 @@
         },
         "candidateId": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Null for a call that has no job.",
+          "x-nullable": true
         },
         "jobId": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Null for a call that has no job.",
+          "x-nullable": true
         },
         "result": {
           "type": "object",
@@ -810,6 +1417,7 @@
               "type": "string"
             },
             "failureReason": {
+              "description": "`call_failed`, or `callback_requested` when the person asked to be called later.",
               "type": "string"
             }
           },
@@ -823,6 +1431,44 @@
           ],
           "additionalProperties": false,
           "x-nullable": true
+        },
+        "agentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contactId": {
+          "type": "string",
+          "format": "uuid",
+          "x-nullable": true
+        },
+        "campaignId": {
+          "type": "string",
+          "format": "uuid",
+          "x-nullable": true
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outbound",
+            "inbound"
+          ]
+        },
+        "outcome": {
+          "description": "One of the assistant's outcomes, or null until the call ends.",
+          "type": "string",
+          "x-nullable": true
+        },
+        "results": {
+          "description": "The answers saved from the call, by field key; null for an answer not given.",
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "metadata": {
+          "description": "What you sent as metadata, unchanged.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -833,6 +1479,225 @@
         "candidateId",
         "jobId",
         "result"
+      ],
+      "additionalProperties": false
+    },
+    "CallCreate": {
+      "type": "object",
+      "properties": {
+        "consent": {
+          "description": "The person agreed to this call. Needed when the call is refused with consent_required because their earlier agreement ran out.",
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CallToContact": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "format": "uuid",
+          "x-ms-summary": "Assistant",
+          "x-ms-dynamic-values": {
+            "operationId": "ListAgents",
+            "value-collection": "agents",
+            "value-path": "id",
+            "value-title": "name"
+          }
+        },
+        "contactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "to": {
+          "description": "A phone number, instead of contactId. Needs countryCode and consent.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "countryCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "fullName": {
+          "description": "Used with `to` when the number is new.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "consent": {
+          "type": "object",
+          "properties": {
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "service",
+                "promotional"
+              ]
+            },
+            "given": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "wording": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "purpose",
+            "given"
+          ]
+        },
+        "variables": {
+          "description": "Up to 20 pairs spoken or used by the assistant on this call.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "metadata": {
+          "description": "Up to 10 pairs, returned unchanged.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "notBefore": {
+          "description": "Up to 30 days ahead.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "required": [
+        "agentId"
+      ]
+    },
+    "Campaign": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string",
+          "format": "uuid",
+          "x-nullable": true
+        },
+        "agentVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Fixed when the campaign starts.",
+          "x-nullable": true
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "scheduled",
+            "running",
+            "paused",
+            "finished",
+            "cancelled"
+          ]
+        },
+        "listIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "leaveOutListIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "waiting": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "callingNow": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "willRetry": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "done": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "didntConnect": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "waiting",
+            "callingNow",
+            "willRetry",
+            "done",
+            "didntConnect",
+            "skipped"
+          ],
+          "additionalProperties": false,
+          "description": "Always add up to the number of people."
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "finishedAt": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "agentId",
+        "agentVersionId",
+        "status",
+        "listIds",
+        "leaveOutListIds",
+        "counts",
+        "createdAt",
+        "startedAt",
+        "finishedAt"
       ],
       "additionalProperties": false
     },
@@ -987,6 +1852,218 @@
         "countryCode",
         "email",
         "status",
+        "createdAt",
+        "updatedAt",
+        "created"
+      ],
+      "additionalProperties": false
+    },
+    "ContactCreate": {
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "countryCode": {
+          "default": "+91",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email"
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "hi",
+            "bn",
+            "mr",
+            "te",
+            "ta",
+            "gu",
+            "ur",
+            "kn",
+            "ml",
+            "pa"
+          ]
+        },
+        "timeZone": {
+          "description": "An IANA name. Default Asia/Kolkata for a new contact.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "tags": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "externalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "consent": {
+          "type": "object",
+          "properties": {
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "service",
+                "promotional"
+              ]
+            },
+            "given": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "wording": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "purpose",
+            "given"
+          ]
+        }
+      },
+      "required": [
+        "phone",
+        "fullName"
+      ]
+    },
+    "ContactCreated": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "externalId": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "phone": {
+          "description": "Null without a key that may read contact details (candidates.read_pii).",
+          "type": "string",
+          "x-nullable": true
+        },
+        "email": {
+          "description": "Null without a key that may read contact details (candidates.read_pii).",
+          "type": "string",
+          "x-nullable": true
+        },
+        "countryCode": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "language": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "timeZone": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "optedOut": {
+          "type": "boolean"
+        },
+        "consents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "enum": [
+                  "service",
+                  "promotional"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "given",
+                  "withdrawn"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "purpose",
+              "status",
+              "source",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "created": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "externalId",
+        "fullName",
+        "phone",
+        "email",
+        "countryCode",
+        "language",
+        "timeZone",
+        "fields",
+        "tags",
+        "optedOut",
+        "consents",
         "createdAt",
         "updatedAt",
         "created"
@@ -1167,6 +2244,39 @@
         "title"
       ]
     },
+    "OptOut": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "OptedOut": {
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "optedOut": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contactId",
+        "optedOut",
+        "at"
+      ],
+      "additionalProperties": false
+    },
     "Result": {
       "type": "object",
       "properties": {
@@ -1229,6 +2339,7 @@
           "type": "string"
         },
         "failureReason": {
+          "description": "`call_failed`, or `callback_requested` when the person asked to be called later.",
           "type": "string"
         }
       },
@@ -1420,6 +2531,10 @@
         "createdAt": {
           "type": "string"
         },
+        "livemode": {
+          "description": "On the events of an assistant's calls: false when a practice key made the call.",
+          "type": "boolean"
+        },
         "data": {
           "type": "object",
           "properties": {
@@ -1503,6 +2618,7 @@
                   "type": "string"
                 },
                 "failureReason": {
+                  "description": "`call_failed`, or `callback_requested` when the person asked to be called later.",
                   "type": "string"
                 }
               },
@@ -1534,7 +2650,8 @@
         "createdAt",
         "data"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A recruitment screen's call.completed or call.failed event. The events of an assistant's calls are AssistantCallEvent; campaign.finished, minutes.low, action.completed, action.failed and ticket.updated are OtherWebhookEvent; the events of people are ContactEvent. `livemode` is sent only on an assistant's call events and on contact events, never on this one or on the others."
     }
   },
   "securityDefinitions": {

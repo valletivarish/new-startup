@@ -6,6 +6,7 @@
  * own surface, and every route carries exactly one authorization marker.
  */
 
+import { phoneDigits } from './organizations/company-phone.js';
 import {
   Body,
   Controller,
@@ -26,7 +27,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { sql, withTenantContext, withoutTenantContext, type Database } from '@platform/db';
 
 import { Authenticated, Public, RequirePermission } from './authz/decorators.js';
-import { requireOrganization, type AuthContext } from './authz/auth-context.js';
+import { PRODUCT_IDS, requireOrganization, type AuthContext } from './authz/auth-context.js';
 import type { RequestWithAuth } from './authz/authz.guard.js';
 import { ApiError } from './errors.js';
 import { parse } from './validate.js';
@@ -48,9 +49,12 @@ import type { AuditService } from './audit/audit.service.js';
 import { createKeyRateLimiter } from './integrations/api-keys.service.js';
 import type { BetterAuthInstance } from './auth/better-auth.js';
 import type { SessionService } from './auth/session.service.js';
+import { TERMS_REQUIRED_MESSAGE } from './auth/terms.js';
 import { COST_SERVICE, SESSION_SERVICE } from './tokens.more.js';
 import type { CostService } from './costs/costs.service.js';
+import { readSweepStatus } from './credits/sweep-status.js';
 import { VOICE_PERSONAS } from './hiring/jobs.service.js';
+import { csvCell } from './privacy/export.js';
 
 /** Recruiter-facing audit event labels for CSV (and UI-adjacent exports). */
 function auditEventLabel(eventType: string): string {
@@ -84,8 +88,8 @@ function pipelineStageLabel(raw: string): string {
   const labels: Record<string, string> = {
     new: 'Waiting to screen',
     screening: 'On hold',
-    reviewed: 'Moved forward',
-    declined: 'Not moving forward',
+    reviewed: 'Shortlisted',
+    declined: 'Not selected',
   };
   return labels[raw] ?? raw;
 }
@@ -106,6 +110,8 @@ function actorOf(req: RequestWithAuth) {
 }
 
 const UuidParam = z.string().uuid();
+/** Product ids a member may be given; at least one. */
+const Products = z.array(z.enum(PRODUCT_IDS as [string, ...string[]])).min(1).max(PRODUCT_IDS.length).transform((p) => [...new Set(p)]);
 const TokenParam = z.string().min(20).max(200);
 /** Three confirmation emails per person per ten minutes. ponytail: in-process, like the API-key limiter. */
 const verificationLimiter = createKeyRateLimiter({ limit: 3, windowMs: 600_000 });
@@ -122,7 +128,7 @@ export class HealthController {
 
   @Public()
   @Get('health')
-  async health() {
+  async health(@Res({ passthrough: true }) reply: FastifyReply) {
     const outboundConfigured = Boolean(
       this.env.ELEVENLABS_ENABLED && this.env.ELEVENLABS_PHONE_NUMBER_ID,
     );
@@ -144,9 +150,18 @@ export class HealthController {
       }
     }
 
+    // The billing sweep runs inside the API process: 'stale' means it stopped (older than 3 hours), 'never' that it has not run yet.
+    const sweep = this.env.JOBS_ENABLED ? await readSweepStatus(this.database).catch(() => null) : null;
+    const billingSweep = !this.env.JOBS_ENABLED ? 'off' : !sweep ? 'never' : sweep.stale ? 'stale' : sweep.ok ? 'ok' : 'failing';
+
+    // A stopped sweep leaves calls unbilled: answer 503 so the uptime check pages. The body keeps its shape.
+    const unhealthy = billingSweep === 'stale';
+    if (unhealthy) void reply.status(503);
+
     return {
-      status: 'ok',
+      status: unhealthy ? 'unhealthy' : 'ok',
       readiness: {
+        billingSweep,
         email: this.env.NOTIFICATION_TRANSPORT,
         storage: this.env.STORAGE_BACKEND,
         voiceEnabled: this.env.ELEVENLABS_ENABLED,
@@ -201,6 +216,7 @@ export class AuthController {
             id: ctx.organization.organizationId,
             role: ctx.organization.roleKey,
             permissions: [...ctx.organization.permissions].sort(),
+            products: ctx.organization.products,
           }
         : null,
       // Only asked when there is no workspace: where access was lost, if it was.
@@ -355,7 +371,39 @@ export class OrganizationController {
   async putSettings(@Req() req: RequestWithAuth, @Body() body: unknown) {
     const actor = actorOf(req);
     const input = parse(
-      z.object({ autoAdvanceMeetsAll: z.boolean().optional(), defaultVoice: z.enum(VOICE_PERSONAS).optional() }).strict(),
+      z
+        .object({
+          autoAdvanceMeetsAll: z.boolean().optional(),
+          defaultVoice: z.enum(VOICE_PERSONAS).optional(),
+          // Whole hours, India time; 0 to 24 is any hour of the day.
+          callingHours: z
+            .object({ startHour: z.number().int().min(0).max(23), endHour: z.number().int().min(1).max(24) })
+            .strict()
+            .refine((h) => h.startHour < h.endHour, 'Calling must start before it ends.')
+            .optional(),
+          // How many more times HRVoice rings a person who did not pick up; 0 turns it off.
+          callAgainTimes: z.number().int().min(0).max(3).optional(),
+          // Days to keep call audio and transcripts; null keeps them until someone deletes them.
+          recordingsKeptDays: z.number().int().min(1).max(3650).nullable().optional(),
+          // The number the company already gives out; empty or null clears it.
+          companyNumber: z
+            .string()
+            .trim()
+            .max(32)
+            .nullable()
+            .optional()
+            .transform((v, ctx) => {
+              if (v === undefined) return undefined;
+              if (v === null || v === '') return null;
+              const digits = phoneDigits(v);
+              if (!digits) {
+                ctx.addIssue({ code: 'custom', message: 'Enter the number with its area code, like 080 4123 4567 or 98765 43210.' });
+                return z.NEVER;
+              }
+              return digits;
+            }),
+        })
+        .strict(),
       body,
     );
     return this.orgs.updateSettings({
@@ -363,6 +411,10 @@ export class OrganizationController {
       actorUserId: actor.userId,
       ...(input.autoAdvanceMeetsAll !== undefined ? { autoAdvanceMeetsAll: input.autoAdvanceMeetsAll } : {}),
       ...(input.defaultVoice ? { defaultVoice: input.defaultVoice } : {}),
+      ...(input.callingHours ? { callingHours: input.callingHours } : {}),
+      ...(input.callAgainTimes !== undefined ? { callAgainTimes: input.callAgainTimes } : {}),
+      ...(input.companyNumber !== undefined ? { companyNumber: input.companyNumber } : {}),
+      ...(input.recordingsKeptDays !== undefined ? { recordingsKeptDays: input.recordingsKeptDays } : {}),
     });
   }
 
@@ -414,6 +466,15 @@ export class MembersController {
     const membershipId = parse(UuidParam, id);
     const input = parse(z.object({ roleKey: z.string() }), body);
     await this.members.changeRole(actorOf(req), membershipId, input.roleKey);
+    return { updated: true };
+  }
+
+  @RequirePermission('roles.assign')
+  @Patch(':id/products')
+  async setProducts(@Req() req: RequestWithAuth, @Param('id') id: string, @Body() body: unknown) {
+    const membershipId = parse(UuidParam, id);
+    const input = parse(z.object({ products: Products }), body);
+    await this.members.setProducts(actorOf(req), membershipId, input.products);
     return { updated: true };
   }
 
@@ -487,7 +548,7 @@ export class InvitationsController {
   @Post('organization/invitations')
   async create(@Req() req: RequestWithAuth, @Body() body: unknown) {
     const input = parse(
-      z.object({ email: z.string().email(), roleKey: z.string() }),
+      z.object({ email: z.string().email(), roleKey: z.string(), products: Products.optional() }),
       body,
     );
     return this.invitations.create(actorOf(req), input);
@@ -526,6 +587,8 @@ export class InvitationsController {
         name: z.string().trim().min(1).max(100),
         password: z.string().min(8).max(128),
         email: z.string().email().optional(),
+        // The same yes to the Terms and Privacy Policy as on the sign-up page.
+        acceptedTerms: z.literal(true, { error: TERMS_REQUIRED_MESSAGE }),
       }),
       body,
     );
@@ -579,10 +642,16 @@ export class CatalogueController {
       this.database.db,
       { organizationId: actor.organizationId, userId: actor.userId },
       async (tx) =>
-        tx.execute<{ id: string; key: string; name: string; description: string }>(
-          sql`select id, key, name, description from roles
-              where organization_id is null or organization_id = ${actor.organizationId}
-              order by key`,
+        tx.execute<{ id: string; key: string; name: string; description: string; permissions: string[] }>(
+          // Each level lists what it can do, so the screen can show included and not-included items.
+          sql`select r.id, r.key, r.name, r.description,
+                     coalesce(array_agg(p.key order by p.key) filter (where p.key is not null), '{}') as permissions
+              from roles r
+              left join role_permissions rp on rp.role_id = r.id
+              left join permissions p on p.id = rp.permission_id
+              where r.organization_id is null or r.organization_id = ${actor.organizationId}
+              group by r.id
+              order by r.key`,
         ),
     );
     return { roles: rows };
@@ -801,8 +870,8 @@ export class CatalogueController {
         : 'created_at,event,actor,resource_type,resource_id,metadata\n',
     );
 
-    const csvEscape = (value: string) =>
-      /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    // Names and reasons are typed by people: a cell that starts with = + - or @ must not run as a formula.
+    const csvEscape = (value: string) => csvCell(value);
 
     const parseMeta = (
       metadata: unknown,

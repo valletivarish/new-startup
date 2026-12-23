@@ -62,7 +62,7 @@ export async function mountForm(el: HTMLElement, opts: MountOptions): Promise<vo
   let job = opts.preview ?? null;
   if (!job) {
     if (!opts.key || !opts.api) {
-      console.error('HRVoice: add data-key="hrv_pub_…" to the script tag.');
+      console.error('HRVoice: add data-key="nx_pub_…" to the script tag.');
       return message(root, 'This form isn’t set up yet.');
     }
     message(root, 'Loading…');
@@ -105,7 +105,7 @@ function renderForm(root: ShadowRoot, job: { companyName: string; jobTitle: stri
       </div>
       <p class="alert" role="alert" hidden></p>
       <button type="submit">Request my call</button>
-      <p class="note">Calls are made between 9 am and 8 pm India time.</p>
+      <p class="note">Outside the hiring team’s calling hours, your call comes when they next open.</p>
     </form>`;
 
   const form = root.querySelector('form')!;

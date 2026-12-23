@@ -8,7 +8,7 @@ import { PEAKS } from './peaks';
 
 const N = 46;
 const SEG = 110;
-const CALL_LEN = 83.09;
+const CALL_LEN = 88.54;
 const VIOLET = [150, 118, 255];
 
 export interface Ribbon {
@@ -43,6 +43,8 @@ export interface RibbonState {
   band: [number, number];
   reach: number;
   whip: number;
+  /** 0 paper threads with a violet end (the hero), 1 all violet: the live demo while HRVoice speaks. */
+  tint: number;
 }
 
 const peakAt = (t: number) => {
@@ -63,8 +65,10 @@ export function createRibbon(opts: {
   /** Each frame, after the ribbon moves: the level for the meter bars. */
   onFrame?: (S: RibbonState, dt: number) => void;
   finePointer: boolean;
+  /** The ribbon has a box of its own with no text over it: it fills that box at any width. */
+  band?: boolean;
 }): Ribbon {
-  const { canvas: cv, hero, stage, audioLevel, onFrame, finePointer } = opts;
+  const { canvas: cv, hero, stage, audioLevel, onFrame, finePointer, band = false } = opts;
   const S: RibbonState = {
     w: 0,
     h: 0,
@@ -85,6 +89,7 @@ export function createRibbon(opts: {
     band: [0, 0],
     reach: 1,
     whip: 0,
+    tint: 0,
   };
 
   let gl: WebGLRenderingContext | null = null;
@@ -100,16 +105,17 @@ export function createRibbon(opts: {
     cv.width = Math.round(S.w * S.dpr);
     cv.height = Math.round(S.h * S.dpr);
     // the ribbon never runs under text: it starts 48px below the buttons and stops 12px above the stage's foot
-    S.band = [st.top - r.top + 48, st.bottom - r.top - 12];
+    S.band = band ? [8, S.h - 8] : [st.top - r.top + 48, st.bottom - r.top - 12];
     S.flatY = window.innerHeight / 2 - r.top;
     if (gl) gl.viewport(0, 0, cv.width, cv.height);
   }
 
+  const wide = () => !band && S.w > 860;
   const hwMax = () =>
-    S.w > 860 ? Math.min(84, S.h * 0.09) : Math.max(14, Math.min(66, (S.band[1] - S.band[0]) * 0.3));
+    wide() ? Math.min(84, S.h * 0.09) : Math.max(14, Math.min(66, (S.band[1] - S.band[0]) * 0.3));
   // resting centreline: low on the left, rising behind the text group, settling high on the right
   function centreY(u: number, t: number) {
-    if (S.w > 860) {
+    if (wide()) {
       const H = S.h;
       const k = [
         [0, 0.88],
@@ -129,6 +135,7 @@ export function createRibbon(opts: {
     const lo = a + m;
     const hi = b - m;
     const H = Math.max(1, hi - lo);
+    if (band) return lo + H * (0.5 + 0.34 * Math.cos(u * Math.PI * 1.15 + 0.15) + 0.1 * Math.sin(u * 5.2 + t * 0.35));
     const n =
       0.55 +
       0.3 * Math.sin(u * Math.PI * 1.6 + 0.9) -
@@ -192,9 +199,9 @@ export function createRibbon(opts: {
       Math.exp(-Math.pow((u - g) / 0.07, 2)) * 0.7 + Math.exp(-Math.pow((u - g2) / 0.05, 2)) * 0.55 * (0.6 + S.pulse);
     const edge = Math.max(0, Math.min(1, u / 0.14, (1 - u) / 0.14, (S.reach * 1.3 - u) / 0.3));
     let a = (0.07 + 0.2 * core) * (0.4 + 0.6 * (z * 0.5 + 0.5)) * (0.5 + 1.15 * spec + glint) * edge;
-    a *= 1.3 + 0.4 * S.pulse;
+    a *= (1.3 + 0.4 * S.pulse) * (1 + 1.6 * S.tint); // violet light is dimmer than paper
     if (S.fan < 1) a *= 0.15 + 0.85 * S.fan + (1 - S.fan) * (k === N >> 1 ? 2.5 : 0);
-    const tint = Math.max(0, (u - 0.8) / 0.2) * 0.55;
+    const tint = Math.max(S.tint, Math.max(0, (u - 0.8) / 0.2) * 0.55);
     out[0] = (244 + (VIOLET[0]! - 244) * tint) / 255;
     out[1] = (239 + (VIOLET[1]! - 239) * tint) / 255;
     out[2] = (230 + (VIOLET[2]! - 230) * tint) / 255;
@@ -334,6 +341,7 @@ export function createRibbon(opts: {
   }
 
   let last = performance.now();
+  let raf = 0;
   function frame(now: number) {
     if (!S.running) return;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
@@ -342,7 +350,7 @@ export function createRibbon(opts: {
     const live = audioLevel();
     if (live !== null) {
       S.level += (live - S.level) * 0.35;
-      S.amp += (4 + S.level * 34 - S.amp) * 0.25;
+      S.amp += (4 + S.level * (band ? 56 : 34) - S.amp) * 0.25;
     } else {
       const p = peakAt(S.t);
       S.level += (p * 0.35 - S.level) * 0.08;
@@ -356,16 +364,17 @@ export function createRibbon(opts: {
     if (S.fan >= 1 && S.morph >= 1) S.part += ((finePointer && S.px > -999 ? 1 : 0) - S.part) * 0.08;
     onFrame?.(S, dt);
     draw();
-    requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
   }
   function start() {
     if (S.frozen || S.running || !S.visible || document.hidden) return;
     S.running = true;
     last = performance.now();
-    requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
   }
   function stop() {
     S.running = false;
+    cancelAnimationFrame(raf); // a hidden tab keeps the queued frame: without this every return adds a loop
   }
 
   const seen = new IntersectionObserver((es) => {

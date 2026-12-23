@@ -89,7 +89,7 @@ export async function isSampleJob(database: Database, actor: Actor, jobId: strin
 /** Real calls (phone, /v1, careers form, links) never go to the Sample job: its person is not real. */
 export async function assertNotSampleForRealCall(database: Database, actor: Actor, jobId: string): Promise<void> {
   if (await isSampleJob(database, actor, jobId)) {
-    throw ApiError.conflict('The sample job can only be tried with a test call in your browser. It never phones anyone.');
+    throw ApiError.conflict('The sample job can only be tried with a practice call in your browser. It never phones anyone.');
   }
 }
 
@@ -111,7 +111,7 @@ export async function deleteSampleJob(database: Database, actor: Actor, jobId: s
       if (found.length === 0) throw ApiError.notFound('Job');
       await tx.execute(sql`
         update voice_sessions
-        set transcript = null, summary = null, structured_answers = null, fit = null,
+        set transcript = null, summary = null, structured_answers = null, fit = null, results = null, outcome = null,
             job_id = null, candidate_id = null,
             provision_snapshot = coalesce(provision_snapshot, '{}'::jsonb) || '{"deletedSample": true}'::jsonb
         where job_id = ${jobId} and organization_id = ${actor.organizationId}`);

@@ -9,6 +9,7 @@
  */
 
 import { loginPathForReturn } from './auth-redirect';
+import type { ReportCounts, ReportDay } from './report';
 import { ApiClientError, NotAvailableError, type ApiFailure } from './errors';
 import type { TtsModel, VoiceEngine } from '@/app/admin/costs-api';
 import { VOICE_IDS, voiceLabel, type VoicePersona, type VoiceStyle } from './voices';
@@ -79,6 +80,8 @@ function redirectToLogin(path: string) {
   } catch {
     // Storage blocked: the sign-in page just won't explain why.
   }
+  // Nothing more is drawn on the way out: no half-loaded page, no "couldn't load" box (globals.css).
+  if (typeof document !== 'undefined') document.documentElement.dataset.leaving = '';
   window.location.assign(loginPathForReturn());
 }
 
@@ -146,7 +149,8 @@ export async function call<T>(path: string, init?: RequestInit, options?: CallOp
 }
 
 // Better Auth surface
-export const signUp = (input: { email: string; password: string; name: string }) =>
+/** `acceptedTerms` is the ticked Terms and Privacy box; the API makes no account without it. */
+export const signUp = (input: { email: string; password: string; name: string; acceptedTerms: boolean }) =>
   call('/api/auth/sign-up/email', { method: 'POST', body: JSON.stringify(input) });
 export const signIn = (input: { email: string; password: string }) =>
   call('/api/auth/sign-in/email', { method: 'POST', body: JSON.stringify(input) });
@@ -187,7 +191,7 @@ export interface LostAccess {
 // Platform surface
 export interface Me {
   user: { id: string; name: string; email: string; emailVerified: boolean };
-  activeOrganization: { id: string; role: string; permissions: string[] } | null;
+  activeOrganization: { id: string; role: string; permissions: string[]; /** Product ids this person sees. */ products?: string[] } | null;
   /** Platform owner (PLATFORM_ADMIN_EMAILS): sees the cross-company cost dashboard. */
   isPlatformAdmin?: boolean;
   /** Only with no workspace open: the one they lost access to, if any. */
@@ -248,7 +252,7 @@ export const ensureOrganization = (name: string) =>
   });
 
 // Team routes follow apps/api-java/MIGRATION_STATUS.md "Frontend contract additions", which
-// supersedes spec §8: the workspace comes from the session (`/organization/...`, `/roles`), and
+// supersedes spec §8: the company comes from the session (`/organization/...`, `/roles`), and
 // members are addressed by membershipId. Fields marked "newer backends" may be absent.
 
 export interface Member {
@@ -263,6 +267,8 @@ export interface Member {
   roleName?: string;
   roleIsSystem?: boolean;
   joinedAt?: string;
+  /** Product ids this member sees. */
+  products?: string[];
 }
 export const members = () =>
   call<{ members: Member[] }>('/backend/organization/members');
@@ -325,10 +331,24 @@ export interface InviteResult {
   emailDelivery?: 'sent' | 'not_configured';
 }
 /** `roleKey` may be a custom role key (`custom_<slug>`). */
-export const invite = (email: string, roleKey: string) =>
+export const invite = (email: string, roleKey: string, products?: string[]) =>
   call<InviteResult>('/backend/organization/invitations', {
     method: 'POST',
-    body: JSON.stringify({ email, roleKey }),
+    body: JSON.stringify({ email, roleKey, products }),
+  });
+
+/** Which products a member sees (owners and administrators always see all). */
+/** POST /jobs/:id/browser-calls → a test call on our own engine that the browser speaks on (lib/browser-call.ts). */
+export const startJobBrowserCall = (jobId: string, candidateId: string) =>
+  call<{ voiceSessionId: string; callId: string; streamUrl: string }>(`/backend/jobs/${jobId}/browser-calls`, {
+    method: 'POST',
+    body: JSON.stringify({ candidateId }),
+  });
+
+export const setMemberProducts = (membershipId: string, products: string[]) =>
+  call<{ updated: true }>(`/backend/organization/members/${membershipId}/products`, {
+    method: 'PATCH',
+    body: JSON.stringify({ products }),
   });
 
 /**
@@ -370,11 +390,11 @@ export const previewInvitation = (token: string) =>
   call<InvitationPreview>(`/backend/invitations/${encodeURIComponent(token)}`, undefined, OPTIONAL);
 
 /**
- * Public. POST /invitations/accept-new `{ token, name, password }` → `{ organizationId, userId }`
+ * Public. POST /invitations/accept-new `{ token, name, password, acceptedTerms }` → `{ organizationId, userId }`
  * and signs the person in. 422 field errors (name, password), 409 when the account already
  * exists (sign in instead), 410 expired or revoked. Optional: NotAvailableError on older backends.
  */
-export const acceptInvitationAsNewUser = (input: { token: string; name: string; password: string }) =>
+export const acceptInvitationAsNewUser = (input: { token: string; name: string; password: string; acceptedTerms: boolean }) =>
   call<{ organizationId: string; userId: string }>(
     '/backend/invitations/accept-new',
     { method: 'POST', body: JSON.stringify(input) },
@@ -417,7 +437,7 @@ export interface Role {
   memberCount?: number;
 }
 
-/** GET /roles → system and this workspace's custom roles. */
+/** GET /roles → system and this company's custom roles. */
 export const listRoles = async () => {
   const { roles } = await call<{ roles: (Omit<Role, 'isSystem'> & { isSystem?: boolean })[] }>(
     '/backend/roles',
@@ -497,7 +517,8 @@ export interface PackDefinition {
   suggestedMustAskQuestions?: string[];
 }
 
-export const listAgents = () => call<{ agents: Agent[] }>('/backend/agents');
+/** The staff page's list: the company's assistants and the hiring setup, which customers never see listed. */
+export const listAgents = () => call<{ agents: Agent[] }>('/backend/agents?engine=1');
 export const listPacks = () => call<{ packs: PackDefinition[] }>('/backend/agents/packs');
 export const getAgent = (id: string) => call<Agent>(`/backend/agents/${id}`);
 export const createAgent = (input: {
@@ -726,6 +747,77 @@ export const getTelephonyStatus = () =>
     message: string;
   }>('/backend/telephony/status');
 
+/** The API refuses a call until the company says the person agreed to be called (422 consent_required). */
+export const isConsentRequired = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.code === 'consent_required';
+
+/** What to ask before calling someone the API held back: never agreed, or agreed too long ago. */
+export const consentQuestion = (e: ApiClientError, name: string): { title: string; body: string } =>
+  e.reason === 'consent_expired'
+    ? {
+        title: `Does ${name} still agree to be called?`,
+        body: `${name} agreed more than a few days ago, so check they still do. If they applied again, or told you a call is fine, choose Yes. We keep a note that you confirmed it.`,
+      }
+    : {
+        title: `Has ${name} agreed to be called?`,
+        body: `HRVoice only calls people who agreed to it. If ${name} gave you their number to be screened, or told you a call is fine, choose Yes. We keep a note that you confirmed it.`,
+      };
+
+/** POST /jobs/:jobId/candidates/:candidateId/consent: the team confirms this person agreed to be called. */
+export const confirmCandidateConsent = (jobId: string, candidateId: string) =>
+  call<{ consentAt: string; consentSource: string }>(`/backend/jobs/${jobId}/candidates/${candidateId}/consent`, {
+    method: 'POST',
+    body: '{}',
+  });
+
+/** DELETE /candidates/:id (candidates.delete): removes the person and everything kept about them. */
+export const deleteCandidate = (candidateId: string) =>
+  call<{ deleted: true }>(`/backend/candidates/${candidateId}`, { method: 'DELETE' });
+
+/** One number HRVoice will never call, and where it came from. */
+export interface Suppression {
+  id: string;
+  phone: string;
+  source: 'asked_on_call' | 'added_by_team' | 'import' | 'api';
+  note: string | null;
+  createdAt: string;
+}
+
+/** GET /suppressions: newest first; `q` searches by digits. */
+export const listSuppressions = (opts?: { q?: string; cursor?: string; limit?: number }) => {
+  const params = new URLSearchParams();
+  if (opts?.q?.trim()) params.set('q', opts.q.trim());
+  if (opts?.cursor) params.set('cursor', opts.cursor);
+  if (opts?.limit != null) params.set('limit', String(opts.limit));
+  const qs = params.toString();
+  return call<{ suppressions: Suppression[]; nextCursor: string | null }>(`/backend/suppressions${qs ? `?${qs}` : ''}`);
+};
+export const addSuppression = (input: { phone: string; note?: string | null }) =>
+  call<{ suppression: Suppression; cancelledCalls: number }>('/backend/suppressions', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+/** DELETE /suppressions/:id: the number can be called again; the reason is kept in the activity log. */
+export const removeSuppression = (id: string, reason: string) =>
+  call<{ removed: true }>(`/backend/suppressions/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
+
+/** Proving the company's number is its own: HRVoice rings it and reads out a code. */
+export interface PhoneCheck {
+  /** The company's number, or null. */
+  number: string | null;
+  verified: boolean;
+  /** A call went out and its code can still be typed. */
+  pending: { number: string; expiresAt: string; triesLeft: number } | null;
+  /** False while no phone line can read out a code. */
+  canCall: boolean;
+}
+const PHONE_CHECK = '/backend/organization/phone-verification';
+export const getPhoneCheck = () => call<PhoneCheck>(PHONE_CHECK);
+/** Rings the number and reads out a 6 digit code. */
+export const startPhoneCheck = (phone: string) =>
+  call<{ number: string; expiresAt: string }>(PHONE_CHECK, { method: 'POST', body: JSON.stringify({ phone }) });
+export const confirmPhoneCheck = (code: string) =>
+  call<{ number: string; verified: true }>(`${PHONE_CHECK}/confirm`, { method: 'POST', body: JSON.stringify({ code }) });
+
 export const startOutboundCall = (jobId: string, candidateId: string) =>
   call<{
     voiceSessionId: string;
@@ -823,19 +915,67 @@ export const draftJobRequirements = (jobId: string) =>
     body: '{}',
   });
 
+/** Whole hours, India time: calls go out from startHour up to endHour. 0 to 24 is any hour. */
+export interface CallingHours {
+  startHour: number;
+  endHour: number;
+}
+
 export interface OrganizationSettings {
   autoAdvanceMeetsAll: boolean;
   /** The voice new jobs start with. */
   defaultVoice: VoicePersona;
+  /** When HRVoice may phone this company's candidates. */
+  callingHours: CallingHours;
+  /** How many more times HRVoice calls a person who didn't pick up, 0 to 3. */
+  callAgainTimes: number;
+  /** Days recordings and transcripts are kept; null keeps them until someone deletes them. */
+  recordingsKeptDays: number | null;
+  /** Where the company's number forwards to (+digits): assigned by HRVoice, null until then. */
+  incomingNumber: string | null;
+  /** The number the company already gives out and forwards to HRVoice (+digits), or null. */
+  companyNumber: string | null;
 }
 
 export const getOrganizationSettings = () => call<OrganizationSettings>('/backend/organization/settings');
 
-export const updateOrganizationSettings = (input: Partial<OrganizationSettings>) =>
+export const updateOrganizationSettings = (input: Partial<Omit<OrganizationSettings, 'incomingNumber'>>) =>
   call<OrganizationSettings>('/backend/organization/settings', {
     method: 'PUT',
     body: JSON.stringify(input),
   });
+
+/** Settings → Receptionist: HRVoice answers your business calls (bookings, messages). */
+export interface Receptionist {
+  enabled: boolean;
+  /** What callers should be told: holidays, fees, what to bring. */
+  notes: string;
+  /** Whole hours, India time. */
+  openHour: number;
+  closeHour: number;
+  /** ISO days, 1 = Monday. */
+  workDays: number[];
+  slotMinutes: number;
+  notifyEmail: string | null;
+  account: { email: string; label: string } | null;
+  /** What can be connected, as the owner knows it; null when connecting isn't set up yet. */
+  connectLabel: string | null;
+  /** The company's Reception assistant (its greeting, voice and wording live there); null until one is made. */
+  assistantId?: string | null;
+}
+
+export type ReceptionistUpdate = Partial<Omit<Receptionist, 'account' | 'connectLabel' | 'assistantId'>>;
+
+export const getReceptionist = () => call<Receptionist>('/backend/receptionist');
+
+export const updateReceptionist = (input: ReceptionistUpdate) =>
+  call<Receptionist>('/backend/receptionist', { method: 'PUT', body: JSON.stringify(input) });
+
+export const startReceptionistConnect = () =>
+  call<{ url: string }>('/backend/receptionist/connect', { method: 'POST' });
+
+export const disconnectReceptionistAccount = () =>
+  call<void>('/backend/receptionist/account', { method: 'DELETE' });
 
 export interface KnowledgeWarning {
   /** Document name; "the job description" when that is the part that is too long. */
@@ -852,7 +992,7 @@ export interface JobKnowledgeSource {
   failedDocs: number;
 }
 
-/** Candidate stage on a job. `declined` = "Not moving forward" (newer backends). */
+/** Candidate stage on a job. `declined` = "Not selected" (newer backends). */
 export type CandidateStage = 'new' | 'screening' | 'reviewed' | 'declined';
 
 export interface Candidate {
@@ -869,6 +1009,18 @@ export interface Candidate {
   resumeText?: string | null;
 }
 
+/** A call HRVoice has planned: a callback the person asked for, or another try after no answer. */
+export interface FollowUp {
+  id: string;
+  /** ISO time HRVoice will ring. */
+  at: string;
+  reason: 'callback_requested' | 'no_answer' | 'busy' | 'voicemail' | 'network' | 'engine_error';
+}
+
+/** DELETE /jobs/:jobId/candidates/:candidateId/follow-up: the planned call is not made. */
+export const cancelFollowUp = (jobId: string, candidateId: string) =>
+  call<{ cancelled: number }>(`/backend/jobs/${jobId}/candidates/${candidateId}/follow-up`, { method: 'DELETE' });
+
 export interface JobCandidateAssignment {
   id: string;
   candidateId: string;
@@ -878,6 +1030,10 @@ export interface JobCandidateAssignment {
   /** Why that call didn't connect, when the backend says (see VoiceSession.failureReason). */
   failureReason?: string | null;
   callReceived?: boolean;
+  /** The call HRVoice has planned to this person, or null. Older backends don't send it. */
+  followUp?: FollowUp | null;
+  /** HRVoice's calls didn't connect and it has stopped trying. Older backends don't send it. */
+  notReached?: boolean;
   /** The latest call checked against the job's requirements; null when not scored. */
   fit?: CallFit | null;
   candidate: {
@@ -906,6 +1062,10 @@ export interface CandidateScreeningResults {
   /** Why the call didn't connect, when the backend says (see VoiceSession.failureReason). */
   failureReason?: string | null;
   fit?: CallFit | null;
+  /** The candidate rang in: the number they dialled. Null or absent for calls HRVoice placed. */
+  incomingTo?: string | null;
+  /** A practice call (you played the candidate), not a call to them. */
+  isPractice?: boolean;
 }
 
 export const listJobs = () => call<{ jobs: Job[] }>('/backend/jobs');
@@ -962,7 +1122,7 @@ export const updateJob = (
     status?: 'draft' | 'open' | 'closed';
     mustAskQuestions?: string[];
     screeningLanguage?: ScreeningLanguage;
-    /** null = follow the workspace's default voice. */
+    /** null = follow the company's default voice. */
     voicePersona?: VoicePersona | null;
     voiceStyle?: VoiceStyle | null;
   },
@@ -1103,6 +1263,10 @@ export interface PersonListRow {
   callStatus: NonNullable<JobCandidateAssignment['callStatus']>;
   /** Why the latest call didn't connect, when known. */
   failureReason: string | null;
+  /** The call HRVoice has planned to this person, or null. Older backends don't send it. */
+  followUp?: FollowUp | null;
+  /** HRVoice's calls didn't connect and it has stopped trying. Older backends don't send it. */
+  notReached?: boolean;
   source: string;
   phone?: string | null;
 }
@@ -1359,6 +1523,23 @@ export const listAuditEvents = (opts?: {
 };
 
 
+/** GET /jobs/:id/results.csv (candidates.export): the job's results as a spreadsheet file, named by the server. */
+export async function downloadJobResults(jobId: string): Promise<{ blob: Blob; name: string }> {
+  const path = `/backend/jobs/${encodeURIComponent(jobId)}/results.csv`;
+  const res = await send(path);
+  if (!res.ok) throw await failureOf(res, path);
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'results.csv';
+  return { blob: await res.blob(), name };
+}
+
+/** GET /candidates/:id/export (candidates.export): the person and every call's transcript, answers, summary and fit, as JSON. */
+export async function downloadCandidateExport(candidateId: string): Promise<Blob> {
+  const path = `/backend/candidates/${encodeURIComponent(candidateId)}/export`;
+  const res = await send(path);
+  if (!res.ok) throw await failureOf(res, path);
+  return new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' });
+}
+
 /** POST body for server-streamed CSV download (up to ~100k rows). */
 export async function downloadAuditExportCsv(opts: {
   kind: 'all' | 'stage';
@@ -1429,6 +1610,24 @@ export const updateCandidate = (
 
 
 
+/** GET /hiring/reports?month=YYYY-MM (analytics.read): one month's calls counted in the database, by day and by job (apps/api hiring/reports.ts). */
+export interface HiringReport {
+  month: string;
+  total: ReportCounts;
+  byDay: ReportDay[];
+  jobs: {
+    jobId: string;
+    title: string;
+    status: string;
+    calls: ReportCounts;
+    /** Only the days that had calls. */
+    byDay: ReportDay[];
+    /** null without candidates.read. */
+    stages: { all: number; new: number; screening: number; reviewed: number; declined: number } | null;
+  }[];
+}
+export const getHiringReport = (month: string) => call<HiringReport>(`/backend/hiring/reports?month=${encodeURIComponent(month)}`);
+
 /** GET /hiring/activity: the home dashboard (apps/api hiring/activity.ts). */
 export interface HiringActivity {
   today: { callsPlaced: number; awaitingReview: number; meetsAll: number; scheduled: number };
@@ -1451,3 +1650,92 @@ export interface HiringActivity {
   } | null;
 }
 export const getHiringActivity = () => call<HiringActivity>('/backend/hiring/activity');
+
+/** Settings → Billing: membership, minutes, prices, the last 20 calls and invoices (credits/credits.service.ts). */
+export interface BillingMembership {
+  id: string;
+  planId: string;
+  plan: string;
+  termMonths: number;
+  minutesPerCycle: number;
+  startsAt: string;
+  /** The moment it stops working (midnight India time); the last day is the day before. */
+  endsAt: string;
+  cycle: number;
+  cycles: number;
+  cycleEndsAt: string;
+  cycleMinutesLeft: number;
+  pauseDaysAllowed: number;
+  pauseDaysLeft: number;
+  pause: { startsAt: string; endsAt: string; active: boolean } | null;
+  cancelled: boolean;
+  nextPlan: string | null;
+  renewal: { plan: string; termMonths: number } | null;
+  upgrades: { planId: string; plan: string; cycles: number; taxableInr: number; gstInr: number; totalInr: number }[];
+}
+export interface Billing {
+  minutesLeft: number;
+  heldMinutes: number;
+  paused: boolean;
+  membership: BillingMembership | null;
+  sources: { source: 'trial' | 'goodwill' | 'cycle' | 'extra'; minutes: number; validUntil: string | null }[];
+  offer: {
+    catalogVersion: string;
+    plans: { id: string; label: string; minutesPerCycle: number; monthlyInr: number }[];
+    terms: { months: number; discountPercent: number; pauseDays: number }[];
+    prices: { planId: string; months: number; taxableInr: number; gstInr: number; totalInr: number; perMinuteInr: number }[];
+    extra: { perMinuteInr: number; minInr: number; needsMembership: boolean } | null;
+    /** States a buyer can pick; the state decides CGST and SGST or IGST. */
+    states: string[];
+    gstPercent: number;
+    cycleDays: number;
+  };
+  orders: { id: string; description: string; totalInr: number; createdAt: string }[];
+  /** Whether memberships are on sale; closed, Billing shows how to ask us to start one. */
+  selling: { open: boolean; contactEmail: string };
+  freeTestMinutesLeft: number;
+  maxCallMinutes: number;
+  calls: { voiceSessionId: string; at: string; job: string | null; kind: 'screening' | 'reception' | 'other'; seconds: number; minutesUsed: number; free: string | null }[];
+  invoices: BillingInvoice[];
+}
+/** A GST tax invoice (the printable page shows all of it). */
+export interface BillingInvoice {
+  id: string;
+  number: string;
+  issuedAt: string;
+  description: string;
+  minutes: number | null;
+  taxableInr: number;
+  gstInr: number;
+  totalInr: number;
+  gstRatePercent: number;
+  split: 'cgst_sgst' | 'igst';
+  cgstInr: number;
+  sgstInr: number;
+  igstInr: number;
+  sellerName: string;
+  sellerGstin: string | null;
+  sellerState: string;
+  buyerName: string;
+  buyerGstin: string | null;
+  buyerState: string | null;
+  placeOfSupply: string | null;
+  sac: string;
+  paymentRef: string;
+}
+export type CheckoutInput = { acceptTerms: true; buyerName?: string; buyerGstin?: string; buyerState?: string } & (
+  | { kind: 'membership'; planId: string; months: number }
+  | { kind: 'upgrade'; planId: string }
+  | { kind: 'extra'; minutes: number }
+);
+export const getBilling = () => call<Billing>('/backend/billing');
+const billingPost = <T = void>(path: string, body: object = {}) =>
+  call<T>(`/backend/billing/${path}`, { method: 'POST', body: JSON.stringify(body) });
+export const checkout = (input: CheckoutInput) =>
+  billingPost<{ orderId: string; description: string; totalInr: number; redirectUrl: string | null }>('checkout', input);
+export const getBillingInvoice = (id: string) => call<BillingInvoice>(`/backend/billing/invoices/${id}`);
+export const cancelBillingOrder = (orderId: string) => billingPost(`orders/${orderId}/cancel`);
+export const pauseMembership = (lastDay: string) => billingPost('pause', { lastDay });
+export const resumeMembership = () => billingPost('resume');
+export const cancelMembership = () => billingPost('cancel');
+export const undoCancelMembership = () => billingPost('undo-cancel');

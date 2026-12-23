@@ -26,6 +26,7 @@ describe('callGate', () => {
     expect(callGate(true, undefined, false)).toBe('checking');
     expect(callGate(true, { outboundPhone: false }, false)).toBe('no-line');
     expect(callGate(true, { outboundPhone: true }, false)).toBe('ready');
+    expect(callGate(true, { outboundPhone: true, openOutbound: false }, false)).toBe('no-line');
     expect(callGate(true, undefined, true)).toBe('ready');
   });
 });

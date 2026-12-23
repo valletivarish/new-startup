@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import Link from 'next/link';
 import * as Menu from '@radix-ui/react-dropdown-menu';
@@ -27,18 +28,23 @@ import { firstNameOf } from '@/components/home/copy';
 import { LiveCallCard } from '@/components/shared/live-call-card';
 import { UserInitials } from '@/components/shared/user-initials';
 import { PhoneField } from '@/components/PhoneField';
-import { VoiceTestPanel } from '@/src/integrations/elevenlabs/VoiceTestPanel';
+import { BrowserCallPanel } from '@/components/candidates/browser-call-panel';
 import type { CandidateStage, CandidateStageHistoryEvent, Job, JobCandidateAssignment } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { jobReadinessQueryKey } from '@/features/readiness/use-job-readiness';
+import { RealCallsOff } from '@/components/calling/real-calls-off';
 import { callBlock } from '@/features/readiness/call-block';
 import { sourceTag } from '@/features/sources';
 import { getCallCheck, getJobReadiness } from '@/lib/api';
 import { formatPhone, formatPhoneMasked, formatWhen } from '@/lib/format';
+import { messageText, toUserMessage } from '@/lib/errors';
 import { toPublicId } from '@/lib/public-id';
 import { useUseCase } from '@/lib/use-cases';
 import { MENU } from '@/components/layout/app-shell/parts';
 import { decisionLabel, noConnectReason } from './decisions';
+import { FollowUpNotice } from './FollowUpNotice';
+import { ExportPerson } from './export-person';
+import { NOT_REACHED_SENTENCE } from '@/lib/follow-up';
 import { ReviewPanel } from './ReviewPanel';
 import { autoAdvanceNote } from './fit';
 
@@ -79,6 +85,13 @@ export type CandidateDetailSheetProps = {
   callingCandidateId: string | null;
   liveOutbound: CandidateLiveOutbound | undefined;
   onOutbound: (candidateId: string) => void | Promise<void>;
+  /** The person whose call the API held back for want of consent, and what to ask; or null. */
+  consentAsk: { id: string; title: string; body: string } | null;
+  onConsentAnswer: (candidateId: string, agreed: boolean) => void | Promise<void>;
+  /** Deletes the person and everything kept about them. */
+  onDeletePerson: (candidateId: string) => Promise<void>;
+  /** Cancel the call HRVoice has planned to this person. */
+  onCancelFollowUp: (candidateId: string) => void | Promise<void>;
   outboundPhone: boolean;
   screenCandidate: { id: string; fullName: string } | null;
   setScreenCandidate: (value: { id: string; fullName: string } | null) => void;
@@ -121,6 +134,10 @@ export function CandidateDetailSheet({
   callingCandidateId,
   liveOutbound,
   onOutbound,
+  consentAsk,
+  onConsentAnswer,
+  onDeletePerson,
+  onCancelFollowUp,
   outboundPhone,
   screenCandidate,
   setScreenCandidate,
@@ -128,6 +145,9 @@ export function CandidateDetailSheet({
 }: CandidateDetailSheetProps) {
   const { stages } = useUseCase();
   const [confirmCall, setConfirmCall] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const callHeading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
@@ -140,7 +160,7 @@ export function CandidateDetailSheet({
   const onCall = liveOutbound?.status === 'pending' || liveOutbound?.status === 'active';
   const testing = screenCandidate?.id === row.candidateId;
   // A test call lives in this sheet and a dial is in flight: neither survives a close.
-  const busyReason = dialing ? 'Placing the call. One moment.' : testing ? 'End the test call before closing.' : undefined;
+  const busyReason = dialing ? 'Placing the call. One moment.' : testing ? 'End the practice call before closing.' : undefined;
   const questions = job.screeningQuestions?.length ?? 0;
 
   const draft = phoneDrafts[row.candidateId];
@@ -168,14 +188,14 @@ export function CandidateDetailSheet({
     <>
       {first} has no mobile number yet.{' '}
       <Button type="button" variant="link" className={INLINE} onClick={() => setSheetTab('overview')}>
-        Add it in Details
+        Add it in their details
       </Button>
     </>
   ) : phoneDirty ? (
     <>
       Save the new mobile number first.{' '}
       <Button type="button" variant="link" className={INLINE} onClick={() => setSheetTab('overview')}>
-        Go to Details
+        Go to their details
       </Button>
     </>
   ) : serverBlock ? (
@@ -194,6 +214,8 @@ export function CandidateDetailSheet({
     'A call to this person is already in progress.'
   ) : null;
   const mayCall = mayAsk && !blocker;
+  // Real calls are off for the company, or for this job's line: say so once and offer no call button.
+  const realCallsOff = !outboundPhone || Boolean(readiness.data?.steps.some((s) => s.id === 'calling-number' && !s.done));
 
   // The latest call never connected: nothing to judge, so the footer offers another try instead.
   const missed = noConnectReason(row.callStatus, row.failureReason);
@@ -206,7 +228,7 @@ export function CandidateDetailSheet({
     ) : !outboundPhone && canScreen && job.agentId ? (
       <Button type="button" size="sm" onClick={() => setSheetTab('screen')}>
         <MonitorSmartphone aria-hidden strokeWidth={1.5} />
-        Try a test call
+        Try a practice call
       </Button>
     ) : null;
 
@@ -275,13 +297,14 @@ export function CandidateDetailSheet({
                 value={row.callStatus ?? 'not_called'}
                 stage={row.status}
                 failureReason={row.failureReason}
+                followUpPlanned={Boolean(row.followUp)}
               />
               {row.status !== 'new' ? <StageTag value={row.status} /> : null}
             </div>
             <TabsList ref={tabs} aria-label={`${first}’s sections`} className="-mx-3 mt-2 shadow-none">
-              <TabsTrigger value="results">Results</TabsTrigger>
-              <TabsTrigger value="screen">Call</TabsTrigger>
-              <TabsTrigger value="overview">Details</TabsTrigger>
+              <TabsTrigger value="results">What they said</TabsTrigger>
+              <TabsTrigger value="screen">Call them</TabsTrigger>
+              <TabsTrigger value="overview">Their details</TabsTrigger>
             </TabsList>
           </SheetHeader>
 
@@ -307,6 +330,7 @@ export function CandidateDetailSheet({
                 canReadTranscript={can('calls.read_transcript')}
                 canCallAgain={mayCall && !onCall}
                 calling={dialing}
+                followUpPlanned={Boolean(row.followUp)}
                 onCallAgain={askToCall}
                 onGoToCall={() => setSheetTab('screen')}
               />
@@ -331,8 +355,17 @@ export function CandidateDetailSheet({
                 />
               ) : null}
 
+              {row.notReached && !row.followUp ? <Alert kind="info">{NOT_REACHED_SENTENCE}</Alert> : null}
+
+              {row.followUp ? (
+                <FollowUpNotice
+                  followUp={row.followUp}
+                  onCancel={can('calls.initiate') ? () => onCancelFollowUp(row.candidateId) : undefined}
+                />
+              ) : null}
+
               {can('calls.initiate') ? (
-                // Before the calling number is connected the free test call is the one that works, so it comes first.
+                // Before the calling number is connected the practice call is the one that works, so it comes first.
                 <section
                   className={`flex gap-4 rounded-card border border-border bg-canvas p-5${!outboundPhone && canScreen && job.agentId ? ' order-last' : ''}`}
                 >
@@ -350,44 +383,48 @@ export function CandidateDetailSheet({
                         ? `the ${questions === 1 ? 'question' : `${questions} questions`} you set for this job.`
                         : 'about this job.'}
                     </p>
-                    {blocker ? <p className="mb-0 mt-3 text-body text-text">{blocker}</p> : null}
-                    <Button
-                      type="button"
-                      className="mt-4"
-                      disabled={!mayCall || onCall}
-                      loading={dialing}
-                      onClick={askToCall}
-                    >
-                      <PhoneOutgoing aria-hidden strokeWidth={1.5} />
-                      Call {first} now
-                    </Button>
+                    {realCallsOff ? (
+                      // No grey "Call now": what does work is the practice call beside this card.
+                      <RealCallsOff className="mt-3 text-body" />
+                    ) : (
+                      <>
+                        {blocker ? <p className="mb-0 mt-3 text-body text-text">{blocker}</p> : null}
+                        <Button
+                          type="button"
+                          className="mt-4"
+                          disabled={!mayCall || onCall}
+                          loading={dialing}
+                          onClick={askToCall}
+                        >
+                          <PhoneOutgoing aria-hidden strokeWidth={1.5} />
+                          Call {first} now
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </section>
               ) : null}
 
-              {/* One card: what a test call is, Start (which asks first), then the call and its results. */}
+              {/* One test-call card, on our own engine. */}
               {canScreen && job.agentId ? (
-                <VoiceTestPanel
-                  agentId={job.agentId}
-                  canTest={canScreen}
-                  agentPublished
+                <BrowserCallPanel
                   jobId={jobId}
+                  agentId={job.agentId}
                   candidateId={row.candidateId}
                   candidateName={name}
                   questions={job.screeningQuestions ?? []}
-                  headingLevel={3}
                   // Holds the sheet on this candidate while the call runs.
                   onActiveChange={(on) => setScreenCandidate(on ? { id: row.candidateId, fullName: name } : null)}
                 />
               ) : canScreen && !can('calls.initiate') ? (
                 <p className="m-0 text-body text-text-2">
-                  This job isn’t ready for test calls yet. Reload the page and try again.
+                  This job isn’t ready for practice calls yet. Reload the page and try again.
                 </p>
               ) : null}
 
               {!can('calls.initiate') && !canScreen ? (
                 <p className="m-0 text-body text-text-2">
-                  Calls are placed by the people allowed to call candidates. Ask a workspace admin if you need to.
+                  Calls are placed by the people allowed to call candidates. Ask an admin of your company if you need to.
                 </p>
               ) : null}
             </TabsContent>
@@ -447,11 +484,29 @@ export function CandidateDetailSheet({
                   ) : (
                     <StageTag value={row.status} />
                   )}
+                  <p className="m-0 mt-1 text-meta text-text-3">Your decision is only recorded here. HRVoice does not message the person.</p>
+                  {row.status === 'declined' ? (
+                    <Button
+                      type="button"
+                      variant="tertiary"
+                      size="sm"
+                      className="mt-1"
+                      onClick={() => {
+                        const text = `Hello ${first}, thank you for your time and for speaking with us about the ${job.title} role. We have decided not to take your application further this time. We wish you all the best.`;
+                        void navigator.clipboard.writeText(text).then(
+                          () => toast.success('Copied. Paste it into an email or message.'),
+                          () => toast.error('Could not copy the message. Your browser blocked it.'),
+                        );
+                      }}
+                    >
+                      Copy a polite message to send them
+                    </Button>
+                  ) : null}
                 </div>
                 {can('jobs.update') ? (
                   <Field
-                    label="Reason for your next decision (optional)"
-                    hint="Kept with the decision in the activity log."
+                    label="Note for your team (optional)"
+                    hint="Saved with your next decision."
                   >
                     <Input
                       value={sheetStageReason}
@@ -499,6 +554,24 @@ export function CandidateDetailSheet({
                 <p className="m-0 text-body text-text-2">{sourceTag(row.candidate.source)}</p>
               </section>
 
+              {can('candidates.delete') || can('candidates.export') ? (
+                <section className="grid gap-2">
+                  <h3 className="m-0 text-label font-semibold text-text">This person’s data</h3>
+                  <p className="m-0 text-body text-text-2">
+                    Export saves {name}’s details, calls, answers and transcripts as a file.
+                    {can('candidates.delete') ? ` Delete removes ${name} and everything kept about them, recordings included.` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {can('candidates.export') ? <ExportPerson candidateId={row.candidateId} name={name} /> : null}
+                    {can('candidates.delete') ? (
+                      <Button type="button" variant="destructive-secondary" size="sm" onClick={() => setConfirmDelete(true)}>
+                        Delete this person
+                      </Button>
+                    ) : null}
+                  </div>
+                </section>
+              ) : null}
+
             </TabsContent>
           </SheetBody>
 
@@ -531,7 +604,7 @@ export function CandidateDetailSheet({
                           disabled={row.status === 'declined'}
                           onSelect={() => void onAssignmentStatusChange(row.candidateId, 'declined')}
                         >
-                          Not moving forward
+                          Not selected
                         </Menu.Item>
                       </Menu.Content>
                     </Menu.Portal>
@@ -545,7 +618,7 @@ export function CandidateDetailSheet({
               <p className="m-0 hidden items-center gap-1.5 text-meta text-text-3 lg:flex [@media(pointer:coarse)]:hidden">
                 <Kbd>J</Kbd>
                 <Kbd>K</Kbd>
-                next and previous
+                next and previous candidate
               </p>
               <div className="ml-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
                 <Button
@@ -555,7 +628,7 @@ export function CandidateDetailSheet({
                   disabled={row.status === 'declined'}
                   onClick={() => void onAssignmentStatusChange(row.candidateId, 'declined')}
                 >
-                  Not moving forward
+                  Not selected
                 </Button>
                 <Button
                   type="button"
@@ -573,7 +646,7 @@ export function CandidateDetailSheet({
                   disabled={row.status === 'reviewed'}
                   onClick={() => void onAssignmentStatusChange(row.candidateId, 'reviewed')}
                 >
-                  Move forward
+                  Shortlist
                 </Button>
               </div>
             </SheetFooter>
@@ -602,6 +675,43 @@ export function CandidateDetailSheet({
             callHeading.current?.focus();
           }}
         />
+        <ConfirmDialog
+          open={consentAsk?.id === row.candidateId}
+          onOpenChange={(next) => {
+            if (!next && consentAsk?.id === row.candidateId) void onConsentAnswer(row.candidateId, false);
+          }}
+          title={consentAsk?.title ?? ''}
+          body={consentAsk?.body ?? ''}
+          confirmLabel="Yes, call now"
+          cancelLabel="Not sure"
+          tone="real-world"
+          busy={dialing}
+          onConfirm={() => void onConsentAnswer(row.candidateId, true)}
+        />
+
+        {can('candidates.delete') ? (
+          <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={setConfirmDelete}
+            title={`Delete ${name}?`}
+            body={`This removes ${name}, their calls, recordings, transcripts and answers from HRVoice. It can’t be undone.`}
+            confirmLabel="Delete this person"
+            tone="danger"
+            busy={deleting}
+            error={deleteError}
+            onConfirm={() => {
+              setDeleting(true);
+              setDeleteError(null);
+              onDeletePerson(row.candidateId)
+                .then(() => {
+                  setConfirmDelete(false);
+                  closeCandidate();
+                })
+                .catch((e: unknown) => setDeleteError(messageText(toUserMessage(e, 'delete this person'))))
+                .finally(() => setDeleting(false));
+            }}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );

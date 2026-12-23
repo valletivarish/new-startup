@@ -5,7 +5,7 @@
  *   `<token>.<base64 HMAC-SHA256(secret, token)>`, so we verify the signature locally
  *   with the auth secret: no DB hit, and a forged/garbled cookie fails here and falls
  *   back to the IP bucket (it cannot mint fresh buckets).
- * - `Authorization: Bearer hrv_…` -> that key ("k:<hash>") ONLY once the auth guard has
+ * - `Authorization: Bearer nx_…` -> that key ("k:<hash>") ONLY once the auth guard has
  *   validated it (see markKeyValidated, short sliding TTL). Unvalidated or forged keys use
  *   the IP bucket, so rotating fake keys neither dodges the limit nor grows the limiter.
  *   A real key's first request after the TTL lapses is counted against its IP bucket.
@@ -16,7 +16,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('base64url').slice(0, 22);
-const BEARER_KEY_RE = /^Bearer (hrv_(?:live|test)_[A-Za-z0-9]{32})$/;
+const BEARER_KEY_RE = /^Bearer ((?:nx|hrv)_(?:live|test)_[A-Za-z0-9]{32})$/;
 const SESSION_COOKIE_RE = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/;
 
 const VALIDATED_TTL_MS = 5 * 60_000;

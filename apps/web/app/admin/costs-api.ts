@@ -32,8 +32,21 @@ export interface CostServiceRow {
   name: string;
   vendor: string;
   usedFor: string;
-  billing: 'per_minute' | 'per_1k_chars' | 'per_1m_tokens_in' | 'per_1m_tokens_out' | 'per_credit' | 'monthly_fixed';
+  billing:
+    | 'per_minute'
+    | 'per_1k_chars'
+    | 'per_1m_tokens_in'
+    | 'per_1m_tokens_out'
+    | 'per_1m_tokens_cached'
+    | 'per_credit'
+    | 'monthly_fixed'
+    | 'exchange_rate'
+    | 'setting';
+  /** What one unit costs in rupees (a dollar price already converted by the rupee rate). */
   rateInr: number;
+  /** USD when the supplier sells in dollars; then supplierRate is its dollar price and is what you edit. */
+  currency: 'INR' | 'USD';
+  supplierRate: number | null;
   status: 'in_use' | 'testing' | 'off';
   notes: string | null;
   updatedAt: string;
@@ -53,6 +66,11 @@ export interface CostArm {
 }
 export interface CostSummary {
   monthStart: string;
+  /** The one rupee rate every dollar price uses. */
+  usdInr: number;
+  /** Model input tokens this month, and how many came from the cache. */
+  llmInputTokens: number;
+  llmCachedInputTokens: number;
   services: { key: string; name: string; vendor: string; status: string; billing: string; spendInr: number }[];
   usageTotalInr: number;
   fixedTotalInr: number;
@@ -82,7 +100,7 @@ export const getCostSummary = (month?: string) =>
 export const listCostServices = () => call<{ services: CostServiceRow[] }>('/backend/admin/costs/services');
 export const updateCostService = (
   key: string,
-  patch: { rateInr?: number; status?: CostServiceRow['status']; notes?: string | null },
+  patch: { rateInr?: number; supplierRate?: number; status?: CostServiceRow['status']; notes?: string | null },
 ) =>
   call<{ service: CostServiceRow }>(`/backend/admin/costs/services/${encodeURIComponent(key)}`, {
     method: 'PATCH',
@@ -105,14 +123,14 @@ export const rateCostCall = (voiceSessionId: string, rating: number, note: strin
     body: JSON.stringify({ rating, note }),
   });
 
-/** Per-company call limits and the price we charge per completed screen (platform admin only). */
+/** Per-company call limits and the longest call (platform admin only). */
 export interface OrgLimits {
   callsPerDay: number;
   maxConcurrent: number;
   /** Completed screens a month; null is no cap. */
   monthlyCap: number | null;
-  /** Rupees per completed screen; null is not priced (a free trial). */
-  pricePerScreenInr: number | null;
+  /** Longest hiring call in minutes; null is the 8-minute default. */
+  maxCallMinutes: number | null;
 }
 export const getOrgLimits = (organizationId: string) =>
   call<{ limits: OrgLimits }>(`/backend/admin/costs/orgs/${organizationId}/limits`);
@@ -121,5 +139,54 @@ export const setOrgLimits = (organizationId: string, limits: OrgLimits) =>
     method: 'PUT',
     body: JSON.stringify(limits),
   });
-/** One row per company for a month: completed screens times its price. Opened as a download. */
+/** One row per company for a month: calls and minutes used, minutes left. Opened as a download. */
 export const invoiceCsvUrl = (month: string) => `/backend/admin/costs/invoice.csv?month=${encodeURIComponent(month)}`;
+
+/** A company's orders waiting for payment (platform admin only). */
+export const getOrgBilling = (organizationId: string) =>
+  call<{ orders: { id: string; description: string; totalInr: number; createdAt: string }[] }>(
+    `/backend/admin/credits/orgs/${organizationId}`,
+  );
+/** A payment arrived outside the app (bank transfer, UPI): the order is fulfilled and its GST invoice issued. The amount is checked against the order. */
+export const markOrderPaid = (input: { organizationId: string; orderId: string; paymentRef: string; paidInr?: number }) =>
+  call<{ invoice: { number: string; totalInr: number } }>(`/backend/admin/credits/orders/${input.orderId}/paid`, {
+    method: 'POST',
+    body: JSON.stringify({ organizationId: input.organizationId, paymentRef: input.paymentRef, ...(input.paidInr ? { paidInr: input.paidInr } : {}) }),
+  });
+export const cancelOrgOrder = (input: { organizationId: string; orderId: string }) =>
+  call<void>(`/backend/admin/credits/orders/${input.orderId}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ organizationId: input.organizationId }),
+  });
+/** A company's latest ledger rows, newest first. Minutes are negative when taken. */
+export interface LedgerRow {
+  id: string;
+  at: string;
+  kind: 'grant' | 'debit' | 'adjustment';
+  minutes: number;
+  source: string | null;
+  product: string | null;
+  seconds: number | null;
+  voiceSessionId: string | null;
+  note: string | null;
+}
+export const getOrgLedger = (organizationId: string) =>
+  call<{ rows: LedgerRow[] }>(`/backend/admin/credits/orgs/${organizationId}/ledger?limit=20`);
+/** A signed correction: plus adds minutes, minus takes them back. Needs a reason; it is audited. */
+export const correctMinutes = (input: { organizationId: string; minutes: number; reason: string }) =>
+  call<void>('/backend/admin/credits/correction', { method: 'POST', body: JSON.stringify(input) });
+export const settleCallAgain = (input: { organizationId: string; voiceSessionId: string }) =>
+  call<{ changed: boolean }>('/backend/admin/credits/settle', { method: 'POST', body: JSON.stringify(input) });
+/** When the billing sweep (renewals, unbilled calls, expired orders) last ran. */
+export interface SweepStatus {
+  lastRunAt: string;
+  ok: boolean;
+  callsBilled: number;
+  ordersExpired: number;
+  error: string | null;
+  stale: boolean;
+}
+export const getSweepStatus = () => call<{ sweep: SweepStatus | null }>('/backend/admin/credits/sweep');
+/** Minutes for a billing error or a service failure: the only form a refund takes. */
+export const giveMinutes = (input: { organizationId: string; minutes: number; reason: string }) =>
+  call<void>('/backend/admin/credits/goodwill', { method: 'POST', body: JSON.stringify(input) });

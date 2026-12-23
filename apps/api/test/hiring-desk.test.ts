@@ -1532,6 +1532,23 @@ describe('candidate screening results', () => {
     });
     expect([200, 201]).toContain(link.statusCode);
 
+    const refused = await voiceApi.request({
+      method: 'POST',
+      url: `/jobs/${jobId}/candidates/${phoneCandidateId}/outbound-call`,
+      cookie,
+      payload: {},
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(JSON.parse(refused.body)).toMatchObject({ code: 'consent_required' });
+    // The Call button needs the company to confirm the person agreed (ADR-013).
+    const agreed = await voiceApi.request({
+      method: 'POST',
+      url: `/jobs/${jobId}/candidates/${phoneCandidateId}/consent`,
+      cookie,
+      payload: {},
+    });
+    expect(agreed.statusCode, agreed.body).toBe(200);
+
     const call = await voiceApi.request({
       method: 'POST',
       url: `/jobs/${jobId}/candidates/${phoneCandidateId}/outbound-call`,
@@ -1581,6 +1598,14 @@ describe('candidate screening results', () => {
     });
     expect(phoneCand.statusCode).toBe(201);
     const phoneCandidateId = (JSON.parse(phoneCand.body) as { id: string }).id;
+    // The Call button needs the company to confirm the person agreed (ADR-013).
+    const agreed = await voiceApi.request({
+      method: 'POST',
+      url: `/jobs/${jobId}/candidates/${phoneCandidateId}/consent`,
+      cookie,
+      payload: {},
+    });
+    expect(agreed.statusCode, agreed.body).toBe(200);
 
     await voiceApi.request({
       method: 'PATCH',

@@ -1,0 +1,3 @@
+# Website audio
+
+`sample-call.mp3` is the website's sample screening call (components/landing/call-demo.tsx). It was generated for this website on 2026-12-14 as one two-speaker recording with ElevenLabs text to dialogue (`eleven_v3`): HRVoice is the Anika voice and the candidate, Varun Singh, is the Aakash voice, both Indian-accent voices from HRVoice's own voice list. No real person's voice or call is used. The words are the script in components/site/sample-data.ts (editable copy: docs/sample-call-script.md); each turn's start time comes from the recording's character timestamps, and an ElevenLabs speech-to-text pass confirmed the recording says exactly the script. Encoded mono, 64 kbps, with lame. The previous recording is kept in docs/sample-call-backup-2026-12-14/.

@@ -75,6 +75,19 @@ export const PERMISSIONS = [
   'candidates.delete',
   'candidates.export',
 
+  // Contacts: one row per person per company (suppressions, lists). Same holders as candidates.*.
+  'contacts.read',
+  'contacts.create',
+  'contacts.update',
+  'contacts.delete',
+  'contacts.export',
+
+  // Campaigns: calling a whole list. `run` is start, schedule, pause, resume, cancel and retry (holders of calls.initiate).
+  'campaigns.read',
+  'campaigns.create',
+  'campaigns.update',
+  'campaigns.run',
+
   // Calls — `read` is metadata only. Transcripts and recordings are personal
   // data and are gated separately.
   'calls.read',
@@ -128,6 +141,7 @@ export function isPermission(value: string): value is Permission {
 export const SENSITIVE_PERMISSIONS = [
   'candidates.read_pii',
   'candidates.export',
+  'contacts.export',
   'calls.read_transcript',
   'calls.read_recording',
   // Session events contain what was actually said in a conversation. Reading

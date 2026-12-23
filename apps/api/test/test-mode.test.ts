@@ -18,7 +18,7 @@ import {
   type TestActor,
 } from './setup/api-harness.js';
 import { createStubVoiceSessionAdapter } from '../src/providers/elevenlabs/adapter.js';
-import { createVoiceSessionService } from '../src/providers/elevenlabs/voice-session.service.js';
+import { createVoiceSessionService, ELEVENLABS_VOICE_IDS } from '../src/providers/elevenlabs/voice-session.service.js';
 import { createOwnLoopService } from '../src/providers/own-loop/own-loop.service.js';
 import { createCallRequestsService } from '../src/integrations/call-requests.service.js';
 import { createUsageService } from '../src/integrations/usage.service.js';
@@ -207,7 +207,7 @@ describe('test mode', () => {
       select is_test, provider, engine, external_conversation_id
       from voice_sessions where id = ${cr.voice_session_id}
     `);
-    expect(vs).toMatchObject({ is_test: true, provider: 'own_loop', engine: 'own_loop_google_voice' });
+    expect(vs).toMatchObject({ is_test: true, provider: 'own_loop', engine: 'own_loop_elevenlabs_voice' });
     expect(vs!.external_conversation_id).toMatch(/^test-[0-9a-f-]{36}$/);
     const callId = vs!.external_conversation_id;
 
@@ -220,7 +220,7 @@ describe('test mode', () => {
     // The fake line can fetch the plan, then posts a long, spoken result.
     const plan = await line.ownLoop.getCallPlan(callId);
     expect(plan.voiceSessionId).toBe(cr.voice_session_id);
-    expect(plan).toMatchObject({ engine: 'own_loop_google_voice', voiceId: 'hi-IN-Chirp3-HD-Kore', ttsModel: 'gemini_flash' });
+    expect(plan).toMatchObject({ engine: 'own_loop_elevenlabs_voice', voiceId: ELEVENLABS_VOICE_IDS['anika'] });
     await line.ownLoop.saveCallResult(callId, {
       transcript: [
         { role: 'agent', message: 'What is your notice period?' },
@@ -239,7 +239,7 @@ describe('test mode', () => {
 
     const month = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
     const usage = await createUsageService(api.built.database).month(org.orgId, month);
-    expect(usage).toMatchObject({ callsPlaced: 0, completedScreens: 0 });
+    expect(usage).toMatchObject({ callsPlaced: 0, minutesUsed: 0 });
   });
 
   it("speaks the job's language with its persona and model; keeps a job's own-loop engine", async () => {

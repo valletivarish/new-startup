@@ -5,9 +5,9 @@ import { StructuredData } from '../components/site/structured-data';
 import { WORDMARK } from '../components/site/kit';
 import { publicPage } from '../lib/seo';
 
-const TITLE = `${WORDMARK} | AI screening calls to your job applicants`;
+const TITLE = `${WORDMARK} | Automate your business phone calls`;
 const DESCRIPTION =
-  'HRVoice phones your job applicants, asks your must-ask questions and sends you each recording, the transcript and who meets your requirements.';
+  'HRVoice makes the calls your team repeats every day, for hiring, appointments, orders, enquiries and feedback. It gets the answers and hands them to your team.';
 
 export const metadata: Metadata = publicPage({
   path: '/',

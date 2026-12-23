@@ -15,6 +15,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, Input } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 import { HomeLogo, PUBLIC } from '@/components/site/public-shell';
+import { CONTACT } from '@/components/site/contact';
+import { POLICY_READY } from '@/components/site/legal/ready';
+import { candidateConsentLabel } from './consent';
 
 /** Night ground and cream ink as on the home page; the form sits on a raised card. */
 function Shell({ children }: { children: React.ReactNode }) {
@@ -86,7 +89,7 @@ export default function CandidateLinkPage() {
         <h1 className={H1}>You’re all set</h1>
         <p role="status" className="mb-0 mt-3 text-body text-text-2">
           {done.scheduledFor
-            ? `${companyName} will call you on ${new Date(done.scheduledFor).toLocaleString()} about the ${jobTitle} role. Calls only happen between 9 am and 8 pm India time.`
+            ? `${companyName} will call you on ${new Date(done.scheduledFor).toLocaleString()} about the ${jobTitle} role. If that falls outside ${companyName}’s calling hours, the call comes when they next open.`
             : `${companyName} will call you shortly about the ${jobTitle} role. Please keep your phone nearby.`}
         </p>
       </Shell>
@@ -100,7 +103,7 @@ export default function CandidateLinkPage() {
     if (!fullName) next.name = 'Enter your name.';
     if (!phone.trim()) next.phone = 'Enter your phone number.';
     if (mode === 'later' && (!at || new Date(at).getTime() <= Date.now())) next.at = 'Pick a time in the future.';
-    if (!consent) next.consent = `Tick the box to agree to a call from ${companyName}.`;
+    if (!consent) next.consent = `Tick the box to agree to a recorded call from ${companyName}.`;
     setErrors(next);
     if (Object.keys(next).length) return;
     setBusy(true);
@@ -175,7 +178,7 @@ export default function CandidateLinkPage() {
           ))}
         </fieldset>
         {mode === 'later' ? (
-          <Field label="Date and time" hint="Calls are placed between 9 am and 8 pm India time." error={errors.at}>
+          <Field label="Date and time" hint={`If this falls outside ${companyName}’s calling hours, the call comes when they next open.`} error={errors.at}>
             <Input
               type="datetime-local"
               min={minLocal()}
@@ -186,7 +189,7 @@ export default function CandidateLinkPage() {
           </Field>
         ) : (
           <p className="m-0 text-meta text-text-3">
-            Calls are placed between 9 am and 8 pm India time. Outside those hours we call at 9 am.
+            Calls are placed in {companyName}’s calling hours. Outside those hours we call when they next open.
           </p>
         )}
 
@@ -194,12 +197,21 @@ export default function CandidateLinkPage() {
           <Checkbox
             checked={consent}
             onChange={(event) => setConsent(event.target.checked)}
-            label={`I agree to receive a screening call from ${companyName} about this job`}
+            label={candidateConsentLabel(companyName)}
             aria-invalid={errors.consent ? true : undefined}
           />
           {errors.consent ? (
             <p role="alert" className="m-0 mt-1 text-meta text-status-danger-text">
               {errors.consent}
+            </p>
+          ) : null}
+          {POLICY_READY && CONTACT.privacy ? (
+            <p className="m-0 text-meta text-text-3">
+              How your details are used is in the{' '}
+              <a href={CONTACT.privacy} className="underline underline-offset-2" target="_blank" rel="noreferrer">
+                privacy policy
+              </a>
+              .
             </p>
           ) : null}
         </div>

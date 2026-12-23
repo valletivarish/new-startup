@@ -1,6 +1,7 @@
 import type { HiringQueueItem } from '../../lib/api';
 import type { HomeSnapshot } from '../../lib/hiring-people';
 import { toPublicId } from '../../lib/public-id';
+import { REAL_CALLS_OFF } from '../../components/calling/real-calls-off';
 import type { callGate } from '../../components/home/copy';
 
 export type Task = {
@@ -25,7 +26,7 @@ function jobsByCount(items: readonly HiringQueueItem[]): { jobId: string; n: num
  * didn't connect, people not called. The summary lists only the first rows of each queue, so the
  * job is known only from those rows: when they are fewer than the total, a single job in view is
  * not proof that every answer is on it (ponytail: the summary would need per-job counts to be exact).
- * The calling-number note comes last, once, only when the number isn't connected.
+ * The real-calls note comes last, once, only while real calls are off.
  */
 export function needsYouTasks(snapshot: HomeSnapshot, gate: ReturnType<typeof callGate> = 'ready'): Task[] {
   const q = snapshot.queues;
@@ -55,7 +56,8 @@ export function needsYouTasks(snapshot: HomeSnapshot, gate: ReturnType<typeof ca
     });
   }
 
-  if (q.notCalled.total > 0) {
+  // While real calls are off nobody can be called, so "not called yet" is not something that needs them.
+  if (q.notCalled.total > 0 && gate !== 'no-line') {
     const top = jobsByCount(q.notCalled.items)[0];
     lines.push({
       kind: 'not-called',
@@ -70,9 +72,7 @@ export function needsYouTasks(snapshot: HomeSnapshot, gate: ReturnType<typeof ca
   if (gate === 'no-line') {
     tasks.push({
       kind: 'note',
-      text: 'Phone calls start once your calling number is set up.',
-      action: 'See your calling number',
-      href: '/settings/calling',
+      text: REAL_CALLS_OFF,
     });
   }
   return tasks;

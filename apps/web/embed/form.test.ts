@@ -36,6 +36,8 @@ describe('careers-page form wording', () => {
       'Thanks, Priya. You’ll get a call from our hiring team’s screening assistant shortly.',
     );
     expect(confirmation('Priya', '2026-10-21T03:30:00.000Z')).toContain('after 9 am India time');
+    // a company that starts calling at noon
+    expect(confirmation('Priya', '2026-10-21T06:30:00.000Z')).toContain('after noon India time');
   });
 
   it('turns server errors into field or form messages', () => {

@@ -8,6 +8,7 @@
  * Older backends without the preview keep the old flow: accept on open, or sign in first.
  */
 
+import { AgreeBox } from '@/components/site/legal/agree-box';
 import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -32,7 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, PasswordInput } from '@/components/ui/input';
 import { Alert } from '@/components/ui/notice';
 
-// A full load into the workspace, so nothing cached from before the join carries over.
+// A full load into the company, so nothing cached from before the join carries over.
 const enterWorkspace = () => window.location.assign('/jobs');
 
 /** Title and lead of every state, in the auth pages' geometry. */
@@ -114,7 +115,7 @@ function AcceptInner() {
 
   const invite = preview.data;
   const inviter = invite.inviterName?.trim() || 'Someone';
-  const workspace = invite.organizationName?.trim() || 'their workspace';
+  const workspace = invite.organizationName?.trim() || 'their company';
 
   if (invite.status !== 'pending') return <Closed invite={invite} token={token} />;
 
@@ -150,7 +151,7 @@ function AcceptInner() {
 /** Expired, revoked or already used: say which, and who can help. */
 function Closed({ invite, token }: { invite: InvitationPreview; token: string }) {
   const inviter = invite.inviterName?.trim() || 'the person who invited you';
-  const workspace = invite.organizationName?.trim() || 'the workspace';
+  const workspace = invite.organizationName?.trim() || 'the company';
   if (invite.status === 'accepted') {
     return (
       <>
@@ -265,7 +266,8 @@ function NewAccount({
 }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; password?: string; form?: string }>({});
+  const [agreed, setAgreed] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; password?: string; agreed?: string; form?: string }>({});
   const [exists, setExists] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -274,12 +276,13 @@ function NewAccount({
     const next: typeof errors = {};
     if (!name.trim()) next.name = 'Enter your name.';
     if (password.length < 8) next.password = 'Use at least 8 characters.';
+    if (!agreed) next.agreed = 'Tick the box to create your account.';
     setErrors(next);
-    if (next.name || next.password) return;
+    if (next.name || next.password || next.agreed) return;
     setBusy(true);
     try {
       // Creates the account, joins and signs in, in one step.
-      await acceptInvitationAsNewUser({ token, name: name.trim(), password });
+      await acceptInvitationAsNewUser({ token, name: name.trim(), password, acceptedTerms: agreed });
       enterWorkspace();
     } catch (e) {
       setBusy(false);
@@ -334,6 +337,14 @@ function NewAccount({
             required
           />
         </Field>
+        <AgreeBox
+          checked={agreed}
+          onChange={(next) => {
+            setAgreed(next);
+            setErrors((prev) => ({ ...prev, agreed: undefined }));
+          }}
+          error={errors.agreed}
+        />
         {errors.form ? <Alert kind="error">{errors.form}</Alert> : null}
         <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
           Join {workspace}

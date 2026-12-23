@@ -12,6 +12,9 @@
  *                   fails over to the next provider when a dial is refused.
  */
 
+import { ApiError } from '../errors.js';
+import type { CallHangUp } from '../contacts/types.js';
+
 export type PhoneProviderId = 'exotel' | 'plivo';
 
 export type CallFailureReason = 'no_answer' | 'busy' | 'network';
@@ -48,6 +51,10 @@ export interface PhoneProvider {
   dial(request: DialRequest): Promise<{ callId: string }>;
   /** Authoritative status, length and price, read from the carrier's API. */
   getCallOutcome(callId: string): Promise<CallOutcome>;
+  /** Ends the call. Resolves when the carrier accepted it or the call had already ended; throws when it could not be ended. */
+  hangUp(callId: string): Promise<void>;
+  /** True when a dial can read a code to whoever answers (the phone check). Carriers that cannot leave it out. */
+  readonly canSpeakCode?: boolean;
 }
 
 /** A dial the carrier certainly did not accept and may accept if asked again: rate limited, or never reached. */
@@ -113,7 +120,7 @@ export function parseNumbers(list: string): string[] {
     .filter(Boolean);
 }
 
-export class Telephony {
+export class Telephony implements CallHangUp {
   private readonly pools = new Map<PhoneProviderId, NumberPool>();
 
   /**
@@ -138,12 +145,19 @@ export class Telephony {
   }
 
   /** Dial through the first provider that accepts; the error of the last one if none does. */
-  async placeCall(to: string, timeLimitSeconds: number, reference: string): Promise<PlacedCall> {
-    const candidates = this.active();
+  async placeCall(
+    to: string,
+    timeLimitSeconds: number,
+    reference: string,
+    only?: (p: PhoneProvider) => boolean,
+    /** A number of the company's own (a campaign's calling line): dialled from it, through its own carrier only. */
+    preferred?: { from: string; provider: PhoneProviderId },
+  ): Promise<PlacedCall> {
+    const candidates = preferred ? this.active().filter((p) => p.id === preferred.provider) : only ? this.active().filter(only) : this.active();
     if (candidates.length === 0) throw new Error('No phone line is set up on this deployment.');
     let lastError: unknown;
     for (const provider of candidates) {
-      const from = this.pools.get(provider.id)!.take();
+      const from = preferred?.from ?? this.pools.get(provider.id)!.take();
       for (let attempt = 0; attempt <= this.retries; attempt++) {
         try {
           const { callId } = await provider.dial({ to, from, timeLimitSeconds, reference });
@@ -157,7 +171,39 @@ export class Telephony {
         }
       }
     }
+    // Rate limited or never sent: nothing rang, so the caller may ask again later. Anything unclear was thrown above.
+    if (isTransient(lastError)) {
+      throw new ApiError('phone_line_unavailable', 'The phone line is busy right now. HRVoice will try this call again shortly.');
+    }
     throw lastError instanceof Error ? lastError : new Error('The phone call could not be placed.');
+  }
+
+  /** At least one connected carrier can read a code to whoever answers. */
+  canSpeakCode(): boolean {
+    return this.active().some((p) => p.canSpeakCode === true);
+  }
+
+  /** The phone check: ring `to` and read the check's code out twice. The code is not in the answer URL (see checkCode); `code` is for carriers that need it. Only a carrier that can speak is asked. */
+  async placeCodeCall(to: string, _code: string, reference: string): Promise<PlacedCall> {
+    if (!this.canSpeakCode()) {
+      throw new ApiError('service_unavailable', 'The phone line connected here can’t read out a code yet, so we can’t check your number by a call.');
+    }
+    return this.placeCall(to, 90, `pv-${reference}`, (p) => p.canSpeakCode === true);
+  }
+
+  /** Ends a call at the carrier that placed it; with no carrier named, each connected one is asked in turn. */
+  async hangUp(callId: string, provider?: string | null): Promise<void> {
+    const owner = this.providers.find((p) => p.id === provider && p.isConfigured());
+    if (owner) return owner.hangUp(callId);
+    let lastError: unknown = new Error('No phone line is set up on this deployment.');
+    for (const p of this.active()) {
+      try {
+        return await p.hangUp(callId);
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError;
   }
 
   /** The carrier view of a call. `provider` is the one that placed it; unknown ids try each in turn. */

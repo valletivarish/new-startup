@@ -24,7 +24,10 @@ describe('Power Automate connector', () => {
 
   it('covers the same operations as the Zapier and n8n connectors', () => {
     expect(ops.map((o) => o['operationId']).sort()).toEqual(
-      ['AddCandidate', 'CreateJob', 'DeleteWebhook', 'FindCandidates', 'GetCall', 'GetResults', 'ListJobs', 'RaiseTicket', 'StartCall', 'WhenCallEnds'],
+      [
+        'AddCandidate', 'AddContact', 'CallContact', 'CreateJob', 'DeleteWebhook', 'FindCandidates', 'GetCall', 'GetResults', 'ListAgents',
+        'ListCampaigns', 'ListJobs', 'OptOutContact', 'PauseCampaign', 'RaiseTicket', 'StartCall', 'StartCampaign', 'WhenCallEnds',
+      ],
     );
     expect(OPERATIONS).toHaveLength(ops.length);
   });
@@ -63,5 +66,15 @@ describe('Power Automate connector', () => {
   it('apiProperties asks for the key as a secure string', () => {
     const props = JSON.parse(readFileSync(join(root, 'apiProperties.json'), 'utf8')) as Json;
     expect(props['properties']['connectionParameters']['api_key']['type']).toBe('securestring');
+  });
+
+  it('adds people, calls and campaigns: assistant and campaign are picked from lists, and a contact needs the person\'s agreement', () => {
+    const call = committed['definitions']['CallToContact'];
+    expect(call['properties']['agentId']['x-ms-dynamic-values']['operationId']).toBe('ListAgents');
+    const start = byId('StartCampaign')['parameters'].find((p: Json) => p['name'] === 'id');
+    expect(start['x-ms-dynamic-values']['operationId']).toBe('ListCampaigns');
+    expect(committed['definitions']['ContactCreate']['properties']['consent']).toBeDefined();
+    expect(committed['paths']['/v1/calls']['post']['operationId']).toBe('CallContact');
+    expect(committed['paths']['/v1/contacts/{id}/opt-out']['post']['operationId']).toBe('OptOutContact');
   });
 });

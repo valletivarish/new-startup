@@ -170,7 +170,7 @@ describe('documents in the call prompt', () => {
     expect(await warnings()).toEqual([]);
   });
 
-  it('reports a company document that is too long, still being read, or failed', async () => {
+  it('reports a company document still being read or failed; a long one is searched during the call, so it is not reported', async () => {
     const company = await addSource('Long handbook');
     const long = Array.from({ length: 400 }, (_, i) => `Policy ${i}: ${'staff follow the written procedure '.repeat(3)}`).join('\n\n');
     await addDocument(company, 'Big policy.txt', long);
@@ -182,11 +182,28 @@ describe('documents in the call prompt', () => {
     const found = await warnings();
     expect(found).toEqual(
       expect.arrayContaining([
-        { document: 'Big policy.txt', reason: 'too_long', scope: 'company' },
         { document: 'Slow file.txt', reason: 'processing', scope: 'company' },
         { document: 'Broken file.txt', reason: 'failed', scope: 'company' },
       ]),
     );
+    // I6: past about 350 words a document is looked up during the call, never cut off.
+    expect(found.some((w) => w.document === 'Big policy.txt')).toBe(false);
+  });
+
+  it('past about 350 words the documents are looked up during the call, never pasted; the job description stays whole', async () => {
+    const company = await addSource('Staff handbook');
+    const long = Array.from({ length: 60 }, (_, i) => `Rule ${i}: BIGMARK${i} staff follow the written procedure and sign the register.`).join('\n\n');
+    await addDocument(company, 'Staff handbook.txt', long);
+    await superSql(sql`update voice_sessions set status = 'ended', ended_at = now() where job_id = ${jobId} and status in ('pending', 'active')`);
+    const prompt = await promptOfNextCall();
+    expect(prompt).not.toContain('BIGMARK');
+    expect(count(prompt, 'SAVEDJD')).toBe(1); // the role description is carried whole, once
+    expect(prompt).toContain('call look_up');
+    const [vs] = await superSql<{ tools: string[] | null; ids: string[] }>(sql`
+      select provision_snapshot->'tools' as tools, provision_snapshot->'knowledgeSourceIds' as ids
+      from voice_sessions where job_id = ${jobId} order by created_at desc limit 1`);
+    expect(vs!.tools).toEqual(['look_up']);
+    expect(vs!.ids.length).toBeGreaterThan(0); // the sources the call searches
   });
 
   it('accepts a pasted job description up to 20,000 characters, as /v1 does', async () => {

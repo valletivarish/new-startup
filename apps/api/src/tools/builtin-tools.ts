@@ -28,6 +28,13 @@ export interface ToolExecutionContext {
   readonly sessionId: string;
   /** Stable across retries of the same logical call (§19 idempotency). */
   readonly idempotencyKey: string;
+  /** Aborted when the call timed out: the caller has already been told it failed, so nothing more may be written. */
+  readonly signal?: AbortSignal;
+}
+
+/** Call right before a write: a tool that timed out must not change anything after the caller was told it failed. */
+export function assertLive(context: ToolExecutionContext): void {
+  if (context.signal?.aborted) throw new ToolBusinessError('The tool took too long to respond.');
 }
 
 /** Raised by a handler for an expected business failure. Message is user-safe. */
@@ -263,6 +270,7 @@ const deterministicBusinessAction = defineTool({
     .strict(),
   requiredPermission: 'workflows.run',
   async execute({ actionType, reference }, context) {
+    assertLive(context);
     return {
       recorded: true as const,
       actionType,

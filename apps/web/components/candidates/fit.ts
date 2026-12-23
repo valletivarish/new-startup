@@ -129,7 +129,7 @@ export function overallSentence(fit: CallFit): string {
   const met = fit.items.filter((i) => i.verdict === "met").length;
   const notMet = fit.items.filter((i) => i.verdict === "not_met").length;
   const of = `${n} requirement${n === 1 ? "" : "s"}`;
-  if (fit.overall === "meets_all") return `Meets all ${of} you set.`;
+  if (fit.overall === "meets_all") return `Meets all ${of} for this job.`;
   if (fit.overall === "doesnt_meet")
     return `${notMet} of ${of} not met. Waiting for you to decide.`;
   const unclear = n - met - notMet;
@@ -157,11 +157,13 @@ export function autoAdvanceNote(
   const latest = events[0];
   if (!latest?.automatic) return null;
   const reason = latest.reason?.trim();
-  if (reason?.startsWith("Moved forward automatically")) return reason;
+  // Older decisions were saved with the old wording.
+  if (reason?.startsWith("Moved forward automatically")) return reason.replace("Moved forward automatically", "Shortlisted automatically");
+  if (reason?.startsWith("Shortlisted automatically")) return reason;
   const n = fit?.items.length ?? 0;
   return n > 0
-    ? `Moved forward automatically: met all ${n} requirement${n === 1 ? "" : "s"}`
-    : "Moved forward automatically";
+    ? `Shortlisted automatically: met all ${n} requirement${n === 1 ? "" : "s"}`
+    : "Shortlisted automatically";
 }
 
 /** Meets-all first, otherwise the order given (stable). */

@@ -36,7 +36,7 @@ import { useMe } from '@/lib/use-me';
 import { useOnline } from '@/lib/use-online';
 
 // A call in progress shows under All only: it lasts minutes, too short to filter by. Decisions
-// split as on the job's board: moved forward, not moving forward.
+// split as on the job's board: shortlisted, not selected.
 type Filter = 'all' | Exclude<PersonState, 'calling' | 'decided'> | 'reviewed' | 'declined';
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -45,8 +45,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'retry', label: 'Didn’t connect' },
   { value: 'new', label: 'Not called yet' },
   { value: 'hold', label: 'On hold' },
-  { value: 'reviewed', label: 'Moved forward' },
-  { value: 'declined', label: 'Not moving forward' },
+  { value: 'reviewed', label: 'Shortlisted' },
+  { value: 'declined', label: 'Not selected' },
 ];
 
 /** The filter a person shows under: their one state, a decision by its own name. */
@@ -125,9 +125,9 @@ export function PeopleView() {
     <AppShell profile={profile}>
       <PageMain>
         <PageHeader
-          title="People"
+          title="Candidates"
           accent="across your jobs"
-          description="Everyone on your open jobs. Open someone to call them, read what they said, or decide."
+          description="Everyone you added to your open jobs. Open one to hear a practice call, read what they said, or decide."
           actions={
             // In an empty workspace the empty state holds the one main action instead.
             canRead && addHref && openJobs.length > 0 && !(people.data?.people.length === 0 && !query) ? (
@@ -148,7 +148,7 @@ export function PeopleView() {
           <EmptyState
             icon={<Lock />}
             title="Candidates aren’t shared with you"
-            description="Ask a workspace admin to add you to the people who can see candidates."
+            description="Ask an admin of your company to let you see candidates."
           />
         ) : loadingPeople || !people.data ? (
           people.isError ? (
@@ -283,7 +283,7 @@ function People({
   const shown = filter === 'all' ? byJob : byJob.filter((row) => filterOf(row) === filter);
   const oneJob = jobFilter !== 'all';
 
-  // A workspace with nobody yet: no filters to show, only the way to add people.
+  // A company with nobody yet: no filters to show, only the way to add people.
   if (people.length === 0 && !query && !queryDraft && !oneJob) {
     return jobs.length === 0 ? (
       <EmptyState
@@ -302,7 +302,7 @@ function People({
       <EmptyState
         icon={<UsersRound />}
         title="No candidates yet"
-        description="Add people to a job one at a time, from a spreadsheet or from resumes. Everyone shows up here."
+        description="Add candidates to a job from a spreadsheet, one at a time, or from resumes. Everyone shows up here."
         action={
           addHref ? (
             <Button asChild>
@@ -447,7 +447,7 @@ function People({
                 </ListCell>
               )}
               <ListCell kind="tag">
-                <PersonStateTag stage={row.status} callStatus={row.callStatus} failureReason={row.failureReason} />
+                <PersonStateTag stage={row.status} callStatus={row.callStatus} failureReason={row.failureReason} followUp={row.followUp} notReached={row.notReached} />
               </ListCell>
             </ListRow>
           ))}

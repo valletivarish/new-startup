@@ -25,4 +25,10 @@ export default defineConfig({
     },
     permissions: ['microphone'],
   },
+  projects: [
+    // Every spec but the phone one, at desktop width.
+    { name: 'desktop', testIgnore: /12-phone/ },
+    // The main paths at 390 wide, as a phone: one spec with its own account.
+    { name: 'phone', testMatch: /12-phone/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  ],
 });

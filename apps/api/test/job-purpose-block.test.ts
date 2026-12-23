@@ -45,7 +45,11 @@ const createJob = async (title: string, description: string) => {
     payload: { jobId, fullName: 'Asha Rao', phone: '+919876543210', countryCode: '+91' },
   });
   expect(cand.statusCode).toBe(201);
-  return { jobId, candidateId: (JSON.parse(cand.body) as { id: string }).id };
+  const candidateId = (JSON.parse(cand.body) as { id: string }).id;
+  // The company confirms the person agreed to be called (ADR-013).
+  const agreed = await api.request({ method: 'POST', url: `/jobs/${jobId}/candidates/${candidateId}/consent`, cookie: owner.cookie, payload: {} });
+  expect(agreed.statusCode, agreed.body).toBe(200);
+  return { jobId, candidateId };
 };
 
 const call = (jobId: string, candidateId: string) =>

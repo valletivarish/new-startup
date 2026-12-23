@@ -6,13 +6,14 @@ describe('publicOutboundDialMessage', () => {
     expect(publicOutboundDialMessage({ success: true })).toBe('Call started.');
   });
 
-  it('maps Exotel Connect 403 dump to business-verification copy without vendor names', () => {
+  it('maps a carrier 403 dump to plain copy that points to us, without vendor names', () => {
     const msg = publicOutboundDialMessage({
       success: false,
       rawMessage:
         "424: {'type': 'failed_dependency', 'code': 'upstream_service_error', 'message': 'Exotel Connect API returned HTTP 403', 'status': 'exotel_connect_failed'}",
     });
-    expect(msg).toMatch(/business verification/i);
+    expect(msg).toMatch(/ask us/i);
+    expect(msg.toLowerCase()).not.toMatch(/verification|own number|buy a number/);
     expect(msg.toLowerCase()).not.toMatch(/verified number|verified mobile|whitelist/);
     expect(msg.toLowerCase()).not.toContain('exotel');
     expect(msg.toLowerCase()).not.toContain('elevenlabs');
@@ -25,7 +26,7 @@ describe('publicOutboundDialMessage', () => {
       success: false,
       rawMessage: 'document_not_found for phone number phnum_dead',
     });
-    expect(msg).toMatch(/phone line on this workspace is not valid anymore/i);
+    expect(msg).toMatch(/phone line for your company is not working/i);
     expect(msg.toLowerCase()).not.toMatch(/verified|whitelist|candidate/);
   });
 

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Menu } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { SIGN_IN_HREF, SIGNUP_HREF } from './kit';
 import { IconButton } from '../ui/icon-button';
 import { cn } from '../ui/cn';
@@ -49,11 +49,15 @@ export function SiteMenu({ links, className }: SiteMenuProps) {
         <IconButton
           label="Menu"
           className={cn(
-            'rounded-full border-white/15 bg-white/[0.06] text-[#f4efe6] hover:bg-white/[0.12]',
+            'group/menu rounded-full border-white/15 bg-white/[0.06] text-[#f4efe6] hover:bg-white/[0.12]',
             className,
           )}
         >
-          <Menu aria-hidden strokeWidth={1.5} />
+          {/* two lines that turn into a cross while the menu is open */}
+          <span aria-hidden className="relative block h-3 w-[18px]">
+            <span className="absolute inset-x-0 top-0 h-[1.5px] rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-data-[state=open]/menu:translate-y-[5.25px] group-data-[state=open]/menu:rotate-45" />
+            <span className="absolute inset-x-0 bottom-0 h-[1.5px] rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-data-[state=open]/menu:-translate-y-[5.25px] group-data-[state=open]/menu:-rotate-45" />
+          </span>
         </IconButton>
       </SheetTrigger>
       <SheetContent
@@ -68,22 +72,28 @@ export function SiteMenu({ links, className }: SiteMenuProps) {
         <SheetBody className="pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <nav aria-label="Main">
             <ul role="list" className="m-0 grid list-none p-0">
-              {links.map(({ href, label }) => (
-                <li key={href}>
+              {links.map(({ href, label }, i) => (
+                <li key={href} className="site-menu-in" style={{ animationDelay: `${60 + i * 45}ms` }}>
                   <a
                     href={href}
                     onClick={() => {
                       jumpedTo.current = href.startsWith('#') ? href.slice(1) : null;
                       setOpen(false);
                     }}
-                    className="flex min-h-14 items-center border-b border-white/10 text-[1.625rem] font-semibold tracking-[-0.03em] text-[#f4efe6] no-underline transition-opacity duration-150 hover:opacity-70"
+                    className="group/link flex min-h-16 items-center justify-between gap-4 border-b border-white/10 text-[1.625rem] font-semibold tracking-[-0.03em] text-[#f4efe6] no-underline transition-opacity duration-150 active:opacity-60"
                   >
                     {label}
+                    <ArrowUpRight
+                      aria-hidden
+                      strokeWidth={1.75}
+                      className="size-5 shrink-0 text-[#f4efe6]/45 transition-transform duration-200 group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5"
+                    />
                   </a>
                 </li>
               ))}
             </ul>
           </nav>
+          <div className="site-menu-in" style={{ animationDelay: `${60 + links.length * 45}ms` }}>
           <Link
             href={SIGNUP_HREF}
             onClick={() => setOpen(false)}
@@ -98,6 +108,7 @@ export function SiteMenu({ links, className }: SiteMenuProps) {
           >
             Sign in
           </Link>
+          </div>
         </SheetBody>
       </SheetContent>
     </Sheet>

@@ -1,3 +1,27 @@
+# Nexstopp requirements and decisions
+
+## Start here (22 December 2026)
+
+The product is one platform for phone assistants that any business can set up. Recruitment is one ready-made starting point on it.
+
+1. **`14_PLATFORM/00_PLATFORM_BRD.md`**: the main BRD. What we build, for whom, the rules that always hold, the releases R0 to R6, and the founder's decisions D-1 to D-8.
+2. One BRD per area, each requirement with a release and a test that proves it:
+   - `01_AGENTS.md`: agent studio, starting points, public website
+   - `02_STEPS.md`: workflow builder
+   - `03_CONTACTS_AND_CAMPAIGNS.md`
+   - `04_CALLS_AND_REPORTS.md`: conversation, phone line, calls, reports
+   - `05_KNOWLEDGE_ACTIONS_API.md`: company information, actions, connections, developer API
+   - `06_BILLING.md`
+   - `07_ADMIN_SECURITY_OPERATIONS.md`
+3. Decisions behind it: ADR-011 (general objects beside recruitment), ADR-012 (agent settings and steps), ADR-013 (one call gate).
+4. Evidence: `../docs/platform/` (competitors, phone rules, suppliers, what exists today, architecture, costs, journeys, roadmap, risks). Open launch items: `../docs/launch-gaps.md`.
+
+Requirement numbers (C1, G11, H6 and so on) are the same in the BRDs and in the inventory `docs/platform/04a` and `04b`.
+
+Files 00 to 13 below are the August 2026 baseline. They still hold for technology, sign-in, data separation, permissions and hosting. Where they describe the product, the main BRD above wins.
+
+---
+
 # Claude Context Pack — AI Agent Platform
 
 Use these documents as the project context when implementation begins.

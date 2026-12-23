@@ -97,10 +97,8 @@ export function labelForAnswerKey(
     (q) => q.label.trim().toLowerCase() === normalized,
   );
   if (byLabel?.label.trim()) return byLabel.label.trim();
-  return key
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .trim();
+  const plain = key.replace(/_/g, ' ').trim().toLowerCase();
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
 export function scorecardRows(

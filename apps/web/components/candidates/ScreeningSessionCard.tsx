@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { PhoneOutgoing } from 'lucide-react';
+import { PhoneIncoming, PhoneOutgoing } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { agentStateFor } from '@/components/shared/agent-state';
@@ -33,6 +33,7 @@ export function ScreeningSessionCard({
   canPlayRecording,
   canCallAgain,
   calling,
+  followUpPlanned = false,
   onCallAgain,
 }: {
   session: CandidateScreeningResults;
@@ -44,6 +45,8 @@ export function ScreeningSessionCard({
   canPlayRecording: boolean;
   canCallAgain: boolean;
   calling: boolean;
+  /** A call is still planned: only then does "asked to be called later" still hold. */
+  followUpPlanned?: boolean;
   /** Asks to place another real call (the caller confirms first). */
   onCallAgain?: () => void;
 }) {
@@ -57,7 +60,7 @@ export function ScreeningSessionCard({
   const hasResults = sessionHasResults(session);
   const live = session.status === 'pending' || session.status === 'active';
   const failed = session.status === 'failed';
-  const shown = callStateKey({ callStatus: session.status, stage, hasResults, failureReason: session.failureReason });
+  const shown = callStateKey({ callStatus: session.status, stage, hasResults, failureReason: session.failureReason, followUpPlanned });
   // Live: who spoke last. After the call: what became of it.
   const face = live ? (turns.at(-1)?.speaker === 'agent' ? 'speaking' : 'listening') : agentStateFor(shown);
   const maybeRecording =
@@ -100,6 +103,12 @@ export function ScreeningSessionCard({
 
   return (
     <div className="grid gap-5">
+      {session.incomingTo ? (
+        <p className="m-0 flex items-center gap-2 text-meta text-text-2">
+          <PhoneIncoming aria-hidden strokeWidth={1.5} className="size-4" />
+          {first} called {session.incomingTo}. HRVoice answered.
+        </p>
+      ) : null}
       {session.fit && session.fit.items.length > 0 ? (
         <FitBlock
           fit={session.fit}
@@ -126,12 +135,12 @@ export function ScreeningSessionCard({
 
       <TranscriptCard
         title="HRVoice"
-        subtitle={recording && !noRecording ? 'Transcript and recording' : turns.length > 0 ? 'Transcript' : undefined}
+        subtitle={recording && !noRecording ? 'What was said, and the recording' : turns.length > 0 ? 'What was said' : undefined}
         agentState={face}
         turns={turns}
         currentTime={time}
         onPlayFrom={recording && !noRecording ? (at) => player.current?.seek(at) : undefined}
-        label={`Transcript of the call with ${candidateName}`}
+        label={`What was said in the call with ${candidateName}`}
         contactLabel={first}
         // Full height, in the drawer's (or page's) own scroll: no scroll box inside a scroll box.
         transcriptClassName="overflow-visible"

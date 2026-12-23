@@ -17,7 +17,7 @@
 import type { Chunker, TextChunk } from '@platform/providers';
 
 /** Rough token estimate. Good enough for budgeting, not for billing. */
-function estimateTokens(text: string): number {
+export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
@@ -49,6 +49,39 @@ function toBlocks(text: string): Block[] {
   return blocks;
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** Ends a sentence in English and in the Indian scripts (the danda, ।, and the Urdu full stop, ۔). */
+const SENTENCE_END = /[.!?\u0964\u0965\u06d4\n]\s*$/;
+
+/**
+ * Pieces of at most `size` characters, cut after a sentence when one ends in the last third of the piece, else after
+ * a space, else (a run with no spaces) between two whole characters as the reader sees them: never through a word,
+ * and never between a letter and its vowel sign.
+ */
+export function splitAtWordEnds(text: string, size: number): string[] {
+  const pieces: string[] = [];
+  let rest = text.trim();
+  while (rest.length > size) {
+    const window = rest.slice(0, size + 1);
+    let cut = -1;
+    for (let i = size; i >= Math.floor(size * 0.66); i--) {
+      if (SENTENCE_END.test(window.slice(0, i))) {
+        cut = i;
+        break;
+      }
+    }
+    if (cut < 0) cut = window.lastIndexOf(' ', size);
+    if (cut < size * 0.3) {
+      cut = 0;
+      for (const g of graphemes.segment(rest.slice(0, size))) cut = g.index + g.segment.length;
+    }
+    pieces.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces.filter(Boolean);
+}
+
 export function createChunker(): Chunker {
   return {
     name: 'structural-v1',
@@ -78,15 +111,14 @@ export function createChunker(): Chunker {
       };
 
       for (const block of blocks) {
-        // A single oversized block is hard-split rather than emitted whole.
+        // A single oversized block is split at sentence or word ends, never inside a word.
         if (block.text.length > targetChars) {
           flush();
           bufferSection = block.section;
-          for (let i = 0; i < block.text.length; i += targetChars) {
-            const slice = block.text.slice(i, i + targetChars);
+          for (const slice of splitAtWordEnds(block.text, targetChars)) {
             chunks.push({
               index: chunks.length,
-              content: slice.trim(),
+              content: slice,
               section: block.section,
               tokenEstimate: estimateTokens(slice),
             });

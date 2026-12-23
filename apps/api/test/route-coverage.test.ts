@@ -45,6 +45,7 @@ import {
 import { JobsController } from '../src/hiring/jobs.controller.js';
 import { ReadinessController } from '../src/hiring/readiness/readiness.controller.js';
 import { CandidatesController } from '../src/hiring/candidates.controller.js';
+import { PrivacyController } from '../src/privacy/privacy.controller.js';
 import { HiringSummaryController } from '../src/hiring/summary.controller.js';
 import { ApiKeysController } from '../src/integrations/api-keys.controller.js';
 import { OpenApiController } from '../src/integrations/openapi.controller.js';
@@ -68,6 +69,20 @@ import {
   V1TicketsController,
 } from '../src/support/support.controller.js';
 import { StatusController } from '../src/support/status.controller.js';
+import { SuppressionsController } from '../src/contacts/suppressions.controller.js';
+import { PlatformCallControlsController } from '../src/contacts/platform-controls.controller.js';
+import { CallsListController } from '../src/calls/calls-list.controller.js';
+import { ReportsController } from '../src/reports/reports.controller.js';
+import { PracticeController } from '../src/calls/practice.controller.js';
+import { CallLimitsController } from '../src/credits/limits.controller.js';
+import { PlatformNumbersController } from '../src/telephony/numbers.controller.js';
+import { ContactsController } from '../src/contacts/contacts.controller.js';
+import { ContactConfigController } from '../src/contacts/contact-config.controller.js';
+import { CampaignsController } from '../src/campaigns/campaigns.controller.js';
+import { ContactImportsController } from '../src/contacts/contact-imports.controller.js';
+import { ExportsController } from '../src/exports/exports.controller.js';
+import { PracticeSwitchesController } from '../src/campaigns/practice-controls.controller.js';
+import { ConnectionsController, EmailTemplatesController } from '../src/connections/connections.controller.js';
 
 // The complete controller list. app.module.ts must register exactly these;
 // the companion assertion below keeps the two lists from drifting.
@@ -94,6 +109,7 @@ const CONTROLLERS = [
   JobsController,
   ReadinessController,
   CandidatesController,
+  PrivacyController,
   HiringSummaryController,
   ApiKeysController,
   V1PingController,
@@ -111,6 +127,21 @@ const CONTROLLERS = [
   PublicSupportController,
   InboundEmailController,
   StatusController,
+  SuppressionsController,
+  PlatformCallControlsController,
+  CallsListController,
+  ReportsController,
+  PracticeController,
+  CallLimitsController,
+  PlatformNumbersController,
+  ContactsController,
+  ContactConfigController,
+  CampaignsController,
+  ContactImportsController,
+  ExportsController,
+  PracticeSwitchesController,
+  ConnectionsController,
+  EmailTemplatesController,
 ];
 
 interface RouteInfo {
@@ -205,6 +236,9 @@ describe('every route declares its authorization requirement', () => {
       'InvitationsController.acceptNew',
       'InvitationsController.preview',
       'OpenApiController.get',
+      'PrivacyController.clientError',
+      // Signed link (HMAC + expiry) in the query: one recording for a few minutes.
+      'PrivacyController.sharedRecording',
       'PublicCandidateLinksController.get',
       'PublicCandidateLinksController.submit',
       // Careers-page form: publishable key + exact allowed origin, per-key and per-IP limits,

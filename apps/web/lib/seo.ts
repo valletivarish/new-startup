@@ -19,8 +19,13 @@ export const OG_ALT = 'HRVoice: every candidate gets a conversation, not a quest
 /** Where the app lives. Nothing under these should be indexed or followed. */
 export const PRIVATE_PATHS = [
   '/jobs',
+  '/assistants',
+  '/campaigns',
   '/people',
+  '/contacts',
+  '/calls',
   '/reports',
+  '/products',
   '/settings',
   '/admin',
   '/c/',

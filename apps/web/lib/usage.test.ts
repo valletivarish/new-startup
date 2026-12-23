@@ -101,6 +101,8 @@ describe('monthPeriod', () => {
   it('steps back across the year', () => {
     expect(monthPeriod(-1, new Date('2026-01-10T00:00:00Z')).label).toBe('December 2025');
     expect(monthPeriod(0, new Date('2026-10-02T00:00:00Z')).label).toBe('October 2026');
+    // 02:00 IST on 1 January is still 31 December in UTC.
+    expect(monthPeriod(0, new Date('2025-12-31T20:30:00Z')).label).toBe('January 2026');
   });
 });
 

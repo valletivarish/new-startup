@@ -5,7 +5,7 @@
   through every section drawn by the scroll, paper sections open from a rounded card to full bleed and
   close back, the candidate rows light up as the line passes, and the closing headline grows while a
   ribbon of threads returns behind it. Headings rise word by word and blocks pop with a spring as they
-  enter; ₹20 counts up. Scrolling stays native. Nothing is hidden without script.
+  enter; ₹4 counts up. Scrolling stays native. Nothing is hidden without script.
 */
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -28,6 +28,47 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
   const grounds = $$('[data-ground]');
   let lastY = window.scrollY;
   let hidden = false;
+  // the header's section links, each with the section it points at
+  const marks = [...root.querySelectorAll<HTMLAnchorElement>('.nav ul a[href^="#"]')].flatMap((link) => {
+    const sec = document.getElementById(link.getAttribute('href')!.slice(1));
+    return sec ? [{ link, sec }] : [];
+  });
+  // the marker sits under the link the pointer or keyboard is on, else under the section being read
+  const navList = $('.nav ul');
+  const glide = $('[data-nav-glide]');
+  let pointed: HTMLElement | null = null;
+  const placeGlide = () => {
+    if (!navList || !glide) return;
+    const to = pointed ?? navList.querySelector<HTMLElement>('a[aria-current]');
+    const item = to?.parentElement;
+    if (!item) {
+      glide.style.opacity = '0';
+      return;
+    }
+    glide.style.width = `${item.offsetWidth}px`;
+    glide.style.transform = `translateX(${item.offsetLeft}px)`;
+    glide.style.opacity = '1';
+  };
+  if (navList) {
+    const point = (e: Event) => {
+      pointed = (e.target as HTMLElement).closest<HTMLElement>('a');
+      placeGlide();
+    };
+    const unpoint = () => {
+      pointed = null;
+      placeGlide();
+    };
+    navList.addEventListener('pointerover', point);
+    navList.addEventListener('focusin', point);
+    navList.addEventListener('pointerleave', unpoint);
+    navList.addEventListener('focusout', unpoint);
+    cleanups.push(() => {
+      navList.removeEventListener('pointerover', point);
+      navList.removeEventListener('focusin', point);
+      navList.removeEventListener('pointerleave', unpoint);
+      navList.removeEventListener('focusout', unpoint);
+    });
+  }
   const headUpdate = () => {
     const y = window.scrollY;
     nav?.classList.toggle('is-scrolled', y > 40);
@@ -36,6 +77,11 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
     else if (y > lastY + 4) hidden = !document.querySelector('[role="dialog"]');
     nav?.classList.toggle('is-hidden', hidden);
     lastY = y;
+    // the link of the section now on screen stays filled
+    let here: Element | null = null;
+    for (const m of marks) if (m.sec.getBoundingClientRect().top <= window.innerHeight * 0.4) here = m.link;
+    for (const m of marks) m.link.toggleAttribute('aria-current', m.link === here);
+    placeGlide();
     for (const g of grounds) {
       const r = g.getBoundingClientRect();
       if (r.top <= 36 && r.bottom > 36) {
@@ -98,7 +144,7 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
     hero.style.setProperty('--out', clamp(window.scrollY / (hero.offsetHeight || 1)).toFixed(3));
   };
 
-  /* ---------- Headings rise word by word; blocks pop with a spring; ₹20 counts up ---------- */
+  /* ---------- Headings rise word by word; blocks pop with a spring; ₹4 counts up ---------- */
   $$('[data-words]').forEach((h) => {
     const text = (h.textContent ?? '').trim();
     h.setAttribute('aria-label', text);
@@ -177,7 +223,9 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
       const top = r.top - wr.top;
       const bot = top + r.height;
       const pad = parseFloat(getComputedStyle(s).paddingTop) || 96;
-      const nx = i % 2 ? R : L;
+      // the closing band keeps the side it came down, so the line never circles the heading
+      const last = s.matches('[data-close]');
+      const nx = last ? x : i % 2 ? R : L;
       const y1 = top + pad * 0.2;
       const y2 = top + pad * 0.85;
       if (i === 0) {
@@ -187,13 +235,14 @@ export function initPageMotion(root: HTMLElement, reduce: boolean): () => void {
         d += ` C${x} ${y1 + (y2 - y1) * 0.9} ${nx} ${y1 + (y2 - y1) * 0.1} ${nx} ${y2}`;
         x = nx;
       }
-      // the last section: the line turns in and ends at the closing band's sample-call button
-      const cta = s.matches('[data-close]') ? s.querySelector('.ctas > :last-child') : null;
+      // the last section: the line turns in and ends at the button nearest its side
+      const cta = last ? s.querySelector(x > W / 2 ? '.ctas > :last-child' : '.ctas > :first-child') : null;
       const cr = cta?.getBoundingClientRect();
       if (cr && cr.width) {
         const by = cr.top - wr.top + cr.height / 2;
         const fromRight = x > cr.right - wr.left;
-        const bx = fromRight ? cr.right - wr.left + 12 : cr.left - wr.left - 12;
+        // the line meets the button's edge, so it reads as leading to it
+        const bx = fromRight ? cr.right - wr.left : cr.left - wr.left;
         const rad = Math.min(48, Math.abs(x - bx) / 2);
         const dir = fromRight ? -1 : 1;
         d += ` L${x} ${by - rad} Q${x} ${by} ${x + dir * rad} ${by} L${bx} ${by}`;

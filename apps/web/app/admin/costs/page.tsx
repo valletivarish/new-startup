@@ -26,6 +26,7 @@ import {
   type CostServiceRow,
   ENGINE_LABEL,
 } from '@/app/admin/costs-api';
+import { SweepCard } from './sweep-card';
 import { WorkspaceLimitsCard } from './workspace-limits';
 import { toUserMessage } from '@/lib/errors';
 import { useMe } from '@/lib/use-me';
@@ -41,8 +42,11 @@ const BILLING_LABEL: Record<CostServiceRow['billing'], string> = {
   per_1k_chars: '₹ / 1k characters',
   per_1m_tokens_in: '₹ / 1M input tokens',
   per_1m_tokens_out: '₹ / 1M output tokens',
+  per_1m_tokens_cached: '₹ / 1M cached tokens',
   per_credit: '₹ / credit',
   monthly_fixed: '₹ / month',
+  exchange_rate: '₹ per US dollar',
+  setting: 'Count',
 };
 
 const STATUS_LABEL: Record<CostServiceRow['status'], string> = {
@@ -121,6 +125,12 @@ export default function CostsPage() {
                 Usage {inr(s.usageTotalInr)} · Fixed {inr(s.fixedTotalInr, 0)} ·{' '}
                 <strong className="text-text">Total {inr(s.usageTotalInr + s.fixedTotalInr)}</strong>
               </p>
+              <p className="m-0 mt-1 text-body text-text-2">
+                Dollar prices use ₹{s.usdInr} to the dollar.{' '}
+                {s.llmInputTokens > 0
+                  ? `${Math.round((s.llmCachedInputTokens / s.llmInputTokens) * 100)}% of the model’s input tokens this month came from its cache.`
+                  : 'No model usage this month yet, so there is no cache figure.'}
+              </p>
               <div className={TABLE_WRAP}>
                 <table className="w-full border-collapse">
                   <thead>
@@ -195,6 +205,7 @@ export default function CostsPage() {
               </div>
             </section>
 
+            <SweepCard />
             <WorkspaceLimitsCard month={month} />
             <ServicesCard />
             <CallsCard />
@@ -214,7 +225,7 @@ function ServicesCard() {
         Services and rates
       </h2>
       <p className="m-0 mt-1 text-body text-text-2">
-        Rates in rupees, before GST. Changing a rate prices new calls only.
+        Rates before GST, in the currency the supplier sells in; dollar prices follow the one rupee rate. Changing a rate prices new calls only.
       </p>
       {services.isError ? (
         <ErrorState title="Couldn’t load services" cause={toUserMessage(services.error).detail} onRetry={() => void services.refetch()} />
@@ -247,7 +258,10 @@ function ServicesCard() {
 }
 
 function ServiceRow({ svc, onSaved }: { svc: CostServiceRow; onSaved: () => void }) {
-  const [rate, setRate] = useState(String(svc.rateInr));
+  // A price kept in dollars is edited in dollars; the rupee figure beside it follows the one rupee rate.
+  const usd = svc.currency === 'USD';
+  const current = usd ? (svc.supplierRate ?? 0) : svc.rateInr;
+  const [rate, setRate] = useState(String(current));
   const save = useMutation({
     mutationFn: (patch: Parameters<typeof updateCostService>[1]) => updateCostService(svc.key, patch),
     onSuccess: () => {
@@ -257,7 +271,7 @@ function ServiceRow({ svc, onSaved }: { svc: CostServiceRow; onSaved: () => void
     onError: (err) => toast.error(toUserMessage(err).detail),
   });
   const parsed = Number(rate);
-  const dirty = rate.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed !== svc.rateInr;
+  const dirty = rate.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed !== current;
   return (
     <tr className="border-b border-border last:border-0">
       <td className={TD}>
@@ -265,22 +279,23 @@ function ServiceRow({ svc, onSaved }: { svc: CostServiceRow; onSaved: () => void
         <div className="text-label text-text-3">{svc.vendor}</div>
       </td>
       <td className={`${TD} whitespace-normal`}>{svc.usedFor}</td>
-      <td className={TD}>{BILLING_LABEL[svc.billing]}</td>
+      <td className={TD}>{usd ? BILLING_LABEL[svc.billing].replace('₹', '$') : BILLING_LABEL[svc.billing]}</td>
       <td className={TD}>
         <form
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (dirty) save.mutate({ rateInr: parsed });
+            if (dirty) save.mutate(usd ? { supplierRate: parsed } : { rateInr: parsed });
           }}
         >
           <Input
-            aria-label={`${svc.name} rate`}
+            aria-label={`${svc.name} rate${usd ? ' in dollars' : ''}`}
             inputMode="decimal"
             className="w-28"
             value={rate}
             onChange={(e) => setRate(e.target.value)}
           />
+          {usd ? <span className="text-text-3">= {inr(svc.rateInr, 4)}</span> : null}
           {dirty ? (
             <Button type="submit" size="sm" variant="secondary" disabled={save.isPending}>
               Save

@@ -28,12 +28,13 @@ export function resolveHref(href: string, jobId: string): string {
 /**
  * The one thing to do next on a job, in priority order. `setup` is the first unfinished step that
  * stops a test call, from the server's readiness (null when there is none); the rest reads the
- * job's funnel. `jobId` is the id used in URLs.
+ * job's funnel. `jobId` is the id used in URLs; `testOnly`: real calls are off.
  */
 export function nextAction(
   setup: { label: string; href: string } | null,
   counts: JobCounts,
   jobId = '',
+  testOnly = false,
 ): NextAction {
   const to = (label: string, tab: JobTabKey): NextAction => ({ label, href: `/jobs/${jobId}/${tab}`, tab });
   if (setup) return { label: setup.label, href: resolveHref(setup.href, jobId), tab: 'setup' };
@@ -42,6 +43,7 @@ export function nextAction(
   if (counts.notConnected > 0) {
     return to(`Retry ${counts.notConnected} ${counts.notConnected === 1 ? 'call' : 'calls'} that didn’t connect`, 'people');
   }
-  if (counts.notCalled > 0) return to('Start calling', 'people');
+  // While real calls are off nothing starts: say what does happen.
+  if (counts.notCalled > 0) return to(testOnly ? 'Hear a practice call' : 'Start calling', 'people');
   return to(ALL_CAUGHT_UP, 'people');
 }

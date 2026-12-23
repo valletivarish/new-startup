@@ -98,7 +98,7 @@ describe('Acme careers page with the HR Voice form', () => {
 
   it('E1. an admin makes the careers-page form for a test job, for Acme’s website only', async () => {
     const signUp = await http('POST', '/api/auth/sign-up/email', {
-      body: { email: `careers-${randomUUID().slice(0, 8)}@example.test`, password: PASSWORD, name: 'Careers Admin' },
+      body: { email: `careers-${randomUUID().slice(0, 8)}@example.test`, password: PASSWORD, name: 'Careers Admin', acceptedTerms: true },
     });
     expect(signUp.status).toBe(200);
     cookie = signUp.cookie;

@@ -37,7 +37,7 @@ export function WhereTheyCameFrom({ jobId, enabled = true }: { jobId: string; en
   );
 }
 
-/** The workspace-wide table on Reports. */
+/** The company-wide table on Reports. */
 export function SourceCountsBars({ jobId, enabled = true }: { jobId?: string; enabled?: boolean }) {
   const { data } = useSourceCounts(jobId, enabled);
   if (!data) return null;
@@ -50,7 +50,7 @@ export function SourceCountsBars({ jobId, enabled = true }: { jobId?: string; en
         Where candidates come from
       </h2>
       <p className="mb-5 mt-1 text-meta text-text-3">
-        Each person is counted once, under the way they first came in.
+        Each person is counted once.
       </p>
       <ShareBars
         label="Where candidates come from"

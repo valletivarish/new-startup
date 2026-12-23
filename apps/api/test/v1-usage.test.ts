@@ -11,6 +11,8 @@ import {
   type TestActor,
 } from './setup/api-harness.js';
 import { createStubVoiceSessionAdapter } from '../src/providers/elevenlabs/adapter.js';
+import { CREDITS_SERVICE } from '../src/tokens.more.js';
+import type { CreditsService } from '../src/credits/credits.service.js';
 
 const ADMIN_EMAIL = `usage-admin-${Math.floor(Math.random() * 1e9)}@example.test`;
 const month = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
@@ -125,6 +127,7 @@ async function seedSession(
     insert into call_cost_ledger (organization_id, voice_session_id, channel, outcome)
     values (${org.orgId}, ${vsId}, 'phone', ${o.outcome})
   `);
+  await api.built.app.get<CreditsService>(CREDITS_SERVICE).settle(org.orgId, vsId);
   return vsId;
 }
 
@@ -134,7 +137,7 @@ async function adminCookie(): Promise<string> {
   const res = await api.request({
     method: 'POST',
     url: '/api/auth/sign-up/email',
-    payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Admin' },
+    payload: { email: ADMIN_EMAIL, password: 'correct-horse-battery-staple', name: 'Admin', acceptedTerms: true },
   });
   const raw = res.headers['set-cookie'];
   adminCookieValue = (Array.isArray(raw) ? raw : [String(raw)]).map((c) => c.split(';')[0]).join('; ');
@@ -142,7 +145,7 @@ async function adminCookie(): Promise<string> {
 }
 
 describe('/v1/usage', () => {
-  it('counts completed screens, ignores test and short calls', async () => {
+  it('counts calls and minutes by the second, ignores test calls and charges nothing under 10 seconds', async () => {
     const org = await setupOrg('usage-count');
     await seedSession(org, { outcome: 'completed', seconds: 61 });
     await seedSession(org, { outcome: 'completed', seconds: 90 });
@@ -154,9 +157,11 @@ describe('/v1/usage', () => {
     expect(JSON.parse(res.body)).toEqual({
       month,
       callsPlaced: 3,
-      completedScreens: 2,
-      pricePerScreenInr: null,
-      amountInr: null,
+      callsCharged: 2,
+      // 61 s + 90 s, by the second.
+      minutesUsed: 2.5,
+      // 15 sign-up + 15 first-call minutes, less 2.517 used.
+      minutesLeft: 27.5,
     });
   });
 });
@@ -209,10 +214,10 @@ describe('/v1 recording', () => {
 });
 
 describe('admin limits and invoice', () => {
-  it('admin sets limits and price; non-admin gets 404', async () => {
+  it('admin sets limits and the longest call; non-admin gets 404', async () => {
     const org = await setupOrg('usage-admin');
     const url = `/admin/costs/orgs/${org.orgId}/limits`;
-    const body = { callsPerDay: 7, maxConcurrent: 2, monthlyCap: 100, pricePerScreenInr: 12.5 };
+    const body = { callsPerDay: 7, maxConcurrent: 2, monthlyCap: 100, maxCallMinutes: 10 };
 
     expect((await api.request({ method: 'GET', url, cookie: org.owner.cookie })).statusCode).toBe(404);
     expect(
@@ -234,7 +239,7 @@ describe('admin limits and invoice', () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it('invoice.csv has one row per org with amount = screens x price', async () => {
+  it('invoice.csv has one row per org with the month\'s calls and minutes', async () => {
     const org = await setupOrg('usage-invoice', '=1+1');
     await seedSession(org, { outcome: 'completed', seconds: 61 });
     await seedSession(org, { outcome: 'completed', seconds: 80 });
@@ -244,7 +249,7 @@ describe('admin limits and invoice', () => {
       method: 'PUT',
       url: `/admin/costs/orgs/${org.orgId}/limits`,
       cookie,
-      payload: { callsPerDay: 50, maxConcurrent: 3, monthlyCap: null, pricePerScreenInr: 12.5 },
+      payload: { callsPerDay: 50, maxConcurrent: 3, monthlyCap: null, maxCallMinutes: null },
     });
 
     const denied = await api.request({ method: 'GET', url: '/admin/costs/invoice.csv', cookie: org.owner.cookie });
@@ -254,8 +259,9 @@ describe('admin limits and invoice', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     const lines = res.body.trim().split('\n');
-    expect(lines[0]).toBe('organization,month,completed_screens,price_per_screen_inr,amount_inr');
+    expect(lines[0]).toBe('organization,month,calls_placed,calls_charged,minutes_used,minutes_left');
     // A formula-looking org name is neutralised with a leading '.
-    expect(lines).toContain(`'=1+1,${month},3,12.50,37.50`);
+    // 61 s + 80 s + 80 s = 3.684 minutes; 30 free minutes less that.
+    expect(lines).toContain(`'=1+1,${month},3,3,3.7,26.3`);
   });
 });

@@ -5,8 +5,8 @@ import { decisionDone, decisionLabel, isStage, moveTotals, noConnectReason } fro
 const STAGES = [
   { value: 'new', label: 'No decision yet' },
   { value: 'screening', label: 'On hold' },
-  { value: 'reviewed', label: 'Moved forward' },
-  { value: 'declined', label: 'Not moving forward' },
+  { value: 'reviewed', label: 'Shortlisted' },
+  { value: 'declined', label: 'Not selected' },
 ];
 
 describe('decisions', () => {
@@ -18,9 +18,9 @@ describe('decisions', () => {
   });
 
   it('says what a decision did, for one person or many', () => {
-    expect(decisionDone('reviewed', 'Priya Deshmukh')).toBe('Moved Priya Deshmukh forward');
+    expect(decisionDone('reviewed', 'Priya Deshmukh')).toBe('Shortlisted Priya Deshmukh');
     expect(decisionDone('screening', '3 candidates')).toBe('Put 3 candidates on hold');
-    expect(decisionDone('declined', 'Rahul Patil')).toBe('Marked Rahul Patil as not moving forward');
+    expect(decisionDone('declined', 'Rahul Patil')).toBe('Marked Rahul Patil as not selected. HRVoice does not message them.');
     expect(decisionDone('new', 'Sneha Kulkarni')).toBe('Cleared the decision for Sneha Kulkarni');
   });
 

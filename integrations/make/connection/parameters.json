@@ -4,7 +4,7 @@
     "type": "password",
     "label": "API key",
     "required": true,
-    "help": "In HRVoice open Settings → Developers and create a key with the jobs, candidates, calls, results, webhooks and support scopes. Keys starting `hrv_test_` place free calls on a test line."
+    "help": "In HRVoice open Settings → Developers and create a key with the jobs, candidates, calls, results, webhooks and support scopes. Keys starting `nx_test_` make practice calls: no one’s phone rings."
   },
   {
     "name": "baseUrl",

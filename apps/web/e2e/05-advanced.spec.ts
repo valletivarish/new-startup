@@ -18,21 +18,21 @@ test('API keys: create a test key, see it once, and it is listed afterwards', as
   await dialog.getByRole('button', { name: 'Create key' }).click();
   await expect(dialog.getByText(/Give the key a name/)).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('UI test key');
-  await expect(dialog.getByRole('radio', { name: 'Test' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Practice' })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Webhooks' }).check();
   await dialog.getByRole('checkbox', { name: 'Usage' }).check();
   await dialog.getByRole('button', { name: 'Create key' }).click();
 
-  const shown = page.getByRole('dialog', { name: 'Your new test key' });
+  const shown = page.getByRole('dialog', { name: 'Your new practice key' });
   const key = await shown.getByRole('textbox', { name: 'API key' }).inputValue();
-  expect(key).toMatch(/^hrv_test_[0-9A-Za-z]{32}$/);
+  expect(key).toMatch(/^nx_test_[0-9A-Za-z]{32}$/);
   await expect(shown.getByText('You won’t see this key again')).toBeVisible();
   saveAccount({ testKey: key });
   await shown.getByRole('button', { name: 'I’ve saved it' }).click();
 
-  await expect(keys.getByText('UI test key')).toBeVisible();
+  await expect(keys.getByText('UI test key', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('region', { name: /^API keys/ }).getByText('UI test key')).toBeVisible();
+  await expect(page.getByRole('region', { name: /^API keys/ }).getByText('UI test key', { exact: true })).toBeVisible();
   // The key itself is never shown again.
   await expect(page.getByText(key)).toHaveCount(0);
 });
@@ -44,12 +44,15 @@ test('API keys: revoke one and it is marked Revoked', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Create an API key' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Throwaway key');
   await dialog.getByRole('button', { name: 'Create key' }).click();
-  await page.getByRole('dialog', { name: 'Your new test key' }).getByRole('button', { name: 'I’ve saved it' }).click();
+  await page.getByRole('dialog', { name: 'Your new practice key' }).getByRole('button', { name: 'I’ve saved it' }).click();
 
   await keys.getByRole('button', { name: 'Revoke Throwaway key' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke key' }).click();
   await expect(page.getByText(/Throwaway key is revoked/)).toBeVisible();
+  // Revoked keys are tucked away; Show revoked brings them back, marked.
   const row = keys.getByRole('listitem').filter({ hasText: 'Throwaway key' });
+  await expect(row).toHaveCount(0);
+  await keys.getByRole('button', { name: /^Show revoked/ }).click();
   await expect(row.getByText('Revoked')).toBeVisible();
   await expect(keys.getByRole('button', { name: 'Revoke Throwaway key' })).toHaveCount(0);
 });
@@ -112,13 +115,13 @@ test('Webhooks: a URL that is not a URL is refused', async ({ page, allow }) => 
   await expect(dialog.getByRole('alert').or(dialog.getByText(/https|valid|URL/i).first()).first()).toBeVisible();
 });
 
-test('Usage: pick a month and it reads zero (test calls never count)', async ({ page }) => {
+test('Usage: pick a month and calls and minutes read zero (test calls never count)', async ({ page }) => {
   await page.goto('/settings/advanced');
   const usage = page.getByRole('region', { name: 'Usage' });
   await expect(usage.getByText('Calls placed')).toBeVisible();
   await usage.getByRole('combobox', { name: 'Month' }).selectOption({ index: 1 });
-  await expect(usage.getByText('Completed calls')).toBeVisible();
-  await expect(usage.getByText('0').first()).toBeVisible();
+  await expect(usage.getByText('Minutes used')).toBeVisible();
+  await expect(usage.locator('dd')).toHaveText(['0', '0']);
 });
 
 test('Delivery log: starts empty and Refresh answers', async ({ page }) => {

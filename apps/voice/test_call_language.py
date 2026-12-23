@@ -39,7 +39,7 @@ def test_language_rule_comes_first():
 
 def test_natural_and_style_rules():
     warm = bot.system_prompt({"prompt": "P"}, "en")
-    assert "fifteen lakh" in warm and "kind recruiter" in warm
+    assert "fifteen lakh" in warm and "warm and encouraging" in warm
     assert "calm and professional" in bot.system_prompt({"prompt": "P", "voiceStyle": "professional"}, "en")
     assert "fifteen lakh" in bot.system_prompt({"prompt": "P"}, "ta")
 
@@ -65,8 +65,23 @@ def test_time_up_line_means_the_same_in_hindi_and_the_cap_is_six_minutes():
     hi = bot.GOODBYE_TIME["hi"]
     assert "इस कॉल का समय पूरा हो गया" in hi and "टीम" in hi  # this call's time is up; the team will review
     assert "आज के लिए" not in hi  # the old "our time for today is over"
-    import inspect
-    assert 'plan.get("maxCallSeconds", 360)' in inspect.getsource(bot.run_call)
+    assert bot.max_call_seconds({}) == 360
+
+
+def test_sentence_end_knows_every_language_full_stop():
+    for text in ("Thank you.", "ठीक है।", "ٹھیک ہے۔", "Is that right? "):
+        assert bot.SENTENCE_END.search(text), text
+    assert not bot.SENTENCE_END.search("and, ")
+
+
+def test_screening_end_call_reports_covered_questions_and_an_unasked_one_is_refused():
+    plan = {"kind": "screening", "questions": [{"id": f"q{i}", "label": "x"} for i in range(1, 5)]}
+    tool = bot.end_call_tool(plan)
+    assert "covered" in tool.properties and "covered" not in tool.required
+    # Four agent turns and four answers, but question 3 was never asked: refused (the old turn count passed this).
+    four = turns("agent", "user", "agent", "user", "agent", "user", "agent", "user")
+    assert bot.premature_end("completed", four, plan["questions"], covered=["1", "2", "4"])
+    assert not bot.premature_end("completed", four, plan["questions"], covered=["1", "2", "3", "4"])
 
 
 if __name__ == "__main__":
@@ -75,4 +90,6 @@ if __name__ == "__main__":
     test_end_call_waits_for_every_question()
     test_natural_and_style_rules()
     test_stt_routing()
+    test_sentence_end_knows_every_language_full_stop()
+    test_screening_end_call_reports_covered_questions_and_an_unasked_one_is_refused()
     print("ok")

@@ -37,3 +37,10 @@ async def run_test_call(call_id: str, lang: str) -> None:
         logger.info(f"test call {call_id} done: {report}")
     except Exception as err:  # noqa: BLE001
         logger.warning(f"test call {call_id} failed: {err}")
+
+
+if __name__ == "__main__":  # CI runs the files as plain scripts
+    for _name, _fn in list(globals().items()):
+        if _name.startswith("test_") and callable(_fn):
+            _fn()
+    print("ok")

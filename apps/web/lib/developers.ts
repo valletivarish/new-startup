@@ -8,7 +8,7 @@ import { call } from './api';
 
 // --- API keys -----------------------------------------------------------------------
 
-export const API_SCOPES = ['jobs', 'candidates', 'calls', 'results', 'webhooks', 'usage', 'support'] as const;
+export const API_SCOPES = ['jobs', 'candidates', 'calls', 'results', 'webhooks', 'usage', 'support', 'agents', 'contacts', 'campaigns'] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
 /** What each scope lets a key do, in a recruiter's words. Order matches API_SCOPES. */
@@ -17,9 +17,12 @@ export const SCOPE_INFO: Record<ApiScope, { label: string; description: string }
   candidates: { label: 'Candidates', description: 'Add and read candidates, including their phone numbers.' },
   calls: { label: 'Calls', description: 'Start screening calls and check how they went.' },
   results: { label: 'Results', description: 'Read answers, summaries, transcripts and recordings.' },
-  webhooks: { label: 'Webhooks', description: 'Add and remove webhook endpoints and read the delivery log.' },
+  webhooks: { label: 'Webhooks', description: 'Add, change and remove webhook endpoints and read the delivery log.' },
   usage: { label: 'Usage', description: 'Read calls placed and completed screens for a month.' },
   support: { label: 'Support', description: 'Raise support tickets with us, read them and reply.' },
+  agents: { label: 'Assistants', description: 'See your assistants, make new ones from a starting point and publish them.' },
+  contacts: { label: 'People', description: 'Add, change and remove people and their lists, mark someone as do not call, and read their phone numbers and emails.' },
+  campaigns: { label: 'Campaigns', description: 'Make campaigns from your lists, start, pause, resume or cancel them, and read how each person ended up.' },
 };
 
 /** "Jobs, Calls" for a key's scopes; unknown scopes keep their raw name. */
@@ -62,20 +65,21 @@ export const revokeApiKey = (id: string) =>
 
 // --- Webhooks -------------------------------------------------------------------------
 
-export const WEBHOOK_EVENTS = ['call.completed', 'call.failed', 'ticket.updated'] as const;
-export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+export * from './developer-events';
+import type { WebhookEvent } from './developer-events';
 
-export const EVENT_INFO: Record<WebhookEvent, string> = {
-  'call.completed': 'A screen finished: answers, summary and transcript.',
-  'call.failed': 'A call could not go ahead: no answer, voicemail, skipped or an error.',
-  'ticket.updated': 'A support ticket you raised got a reply or changed status.',
-};
+/** The middle answer time of a key: "420 ms", "1.2 s", or a dash when there were no requests. */
+export const waitWords = (ms: number | null) => (ms === null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 export interface WebhookEndpoint {
   id: string;
   url: string;
   events: string[];
   createdAt: string;
+  /** When we stopped sending because it kept failing; null while it is working. */
+  pausedAt: string | null;
+  /** Made with a practice key. */
+  practice?: boolean;
 }
 
 export type DeliveryStatus = 'pending' | 'delivered' | 'failed';
@@ -104,8 +108,35 @@ export const createWebhook = (input: { url: string; events: WebhookEvent[] }) =>
 export const deleteWebhook = (id: string) =>
   call<null>(`/backend/organization/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-export const listDeliveries = () =>
-  call<{ deliveries: WebhookDelivery[] }>('/backend/organization/webhooks/deliveries');
+/** The dashboard's own route shows live and practice messages together; it has no filters, so they are applied here. */
+export const listDeliveries = async (filter: { status?: DeliveryStatus; endpointId?: string } = {}) => {
+  const { deliveries } = await call<{ deliveries: WebhookDelivery[] }>('/backend/organization/webhooks/deliveries');
+  return { deliveries: deliveries.filter((d) => (!filter.status || d.status === filter.status) && (!filter.endpointId || d.endpointId === filter.endpointId)) };
+};
+
+export interface DeliveryAttempt {
+  attempt: number;
+  at: string;
+  statusCode: number | null;
+  reply: string | null;
+  error: string | null;
+}
+export const listAttempts = (id: string) =>
+  call<{ attempts: DeliveryAttempt[] }>(`/backend/v1/webhook-deliveries/${encodeURIComponent(id)}/attempts`);
+
+/** Change what an endpoint listens to, or turn a paused one back on. It keeps its id and secret. */
+export const changeWebhook = (id: string, change: { events: WebhookEvent[] } | { resume: true }) =>
+  call<WebhookEndpoint>(`/backend/v1/webhook-endpoints/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
+
+export interface KeyUsage {
+  days: { day: string; requests: number; errors: number }[];
+  requests: number;
+  errors: number;
+  medianWaitMs: number | null;
+  lastRoute: string | null;
+  lastRequestAt: string | null;
+}
+export const getKeyUsage = (id: string) => call<KeyUsage>(`/backend/organization/api-keys/${encodeURIComponent(id)}/usage`);
 
 export const resendDelivery = (id: string) =>
   call<WebhookDelivery>(`/backend/organization/webhooks/deliveries/${encodeURIComponent(id)}/resend`, {
@@ -141,9 +172,9 @@ export const canResend = (d: Pick<WebhookDelivery, 'status'>) => d.status !== 'p
 export interface MonthUsage {
   month: string;
   callsPlaced: number;
-  completedScreens: number;
-  pricePerScreenInr: number | null;
-  amountInr: number | null;
+  callsCharged: number;
+  minutesUsed: number;
+  minutesLeft: number;
 }
 
 export const getMonthUsage = (month: string) =>
@@ -199,6 +230,8 @@ export interface RefOperation {
   params: RefField[];
   body?: RefShape;
   responses: { status: string; description: string; shape?: RefShape }[];
+  /** Sample requests and answers written in the API description, as pretty JSON (BRD 05 N3). */
+  samples?: { request: string[]; response: { status: string; json: string }[] };
 }
 
 export interface RefGroup {
@@ -209,11 +242,19 @@ export interface RefGroup {
 export interface ApiReference {
   title: string;
   version: string;
+  /** The quickstart as a script, with {API} where the API address goes. */
+  quickstart?: string;
   groups: RefGroup[];
   errorCodes: string[];
 }
 
 const METHODS = ['get', 'post', 'patch', 'put', 'delete'] as const;
+
+/** The `examples` of a media type, each as pretty JSON. */
+function exampleJson(media: unknown): string[] {
+  const ex = isObj(media) && isObj(media['examples']) ? Object.values(media['examples'] as Json) : [];
+  return ex.flatMap((e) => (isObj(e) && 'value' in e ? [JSON.stringify(e['value'], null, 2)] : []));
+}
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const refName = (ref: unknown) => (typeof ref === 'string' ? ref.split('/').pop() : undefined);
 
@@ -316,6 +357,12 @@ export function referenceFromOpenApi(doc: unknown): ApiReference {
           return { status, description: String(res['description'] ?? ''), ...(shape ? { shape } : {}) };
         });
 
+      const request = exampleJson(reqJson);
+      const answers = Object.entries(isObj(op['responses']) ? op['responses'] : {}).flatMap(([status, r]) => {
+        const media = isObj(r) && isObj(r['content']) ? (r['content'] as Json)['application/json'] : undefined;
+        return exampleJson(media).map((json) => ({ status, json }));
+      });
+
       const tag = Array.isArray(op['tags']) && typeof op['tags'][0] === 'string' ? op['tags'][0] : 'Other';
       if (!byTag.has(tag)) byTag.set(tag, []);
       byTag.get(tag)!.push({
@@ -329,6 +376,7 @@ export function referenceFromOpenApi(doc: unknown): ApiReference {
         params,
         ...(body ? { body } : {}),
         responses,
+        ...(request.length || answers.length ? { samples: { request, response: answers } } : {}),
       });
     }
   }
@@ -339,6 +387,7 @@ export function referenceFromOpenApi(doc: unknown): ApiReference {
   return {
     title: String(info['title'] ?? 'API'),
     version: String(info['version'] ?? ''),
+    ...(typeof info['x-quickstart'] === 'string' ? { quickstart: info['x-quickstart'] } : {}),
     groups: [...byTag].filter(([, ops]) => ops.length > 0).map(([tag, operations]) => ({ tag, operations })),
     errorCodes: Array.isArray(code['enum']) ? code['enum'].map(String) : [],
   };
@@ -357,7 +406,7 @@ export const ERROR_INFO: Record<string, { status: number; meaning: string }> = {
   agent_required: { status: 409, meaning: 'Kept for older integrations. A job no longer needs an agent: calls use your workspace’s own setup.' },
   idempotency_in_progress: { status: 409, meaning: 'A request with the same Idempotency-Key is still running. Retry shortly.' },
   delivery_in_progress: { status: 409, meaning: 'That webhook delivery is still being retried.' },
-  rate_limited: { status: 429, meaning: 'Too many requests for this key. Wait and retry.' },
+  rate_limited: { status: 429, meaning: 'More than 600 requests in a minute for this key. Retry-After says how many seconds to wait.' },
   call_limit_reached: { status: 429, meaning: 'Your daily, concurrent or monthly call limit is reached. details.resetsAt says when it lifts.' },
   test_call_limit_reached: { status: 429, meaning: 'The test line’s limit (100 a day, 3 at once) is reached. details.resetsAt says when it lifts.' },
   service_unavailable: { status: 503, meaning: 'The call couldn’t be queued just now. Retry shortly.' },

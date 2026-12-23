@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { CircleCheck, FileCheckCorner, PhoneOff, UsersRound, type LucideIcon } from 'lucide-react';
+import { RealCallsOff } from '../../components/calling/real-calls-off';
 import { Queues } from '../../components/home/queues';
 import { callGate } from '../../components/home/copy';
 import { Button } from '../../components/ui/button';
@@ -64,14 +65,7 @@ export function NeedsYou({ snapshot, can }: { snapshot: HomeSnapshot; can: (perm
             );
           })}
         </ul>
-        {note?.href ? (
-          <p className="m-0 mt-1 border-t border-border pt-2 text-meta text-text-2">
-            {note.text}{' '}
-            <Link href={note.href} className="font-medium text-text underline underline-offset-4 hover:decoration-2">
-              {note.action}
-            </Link>
-          </p>
-        ) : null}
+        {note ? <RealCallsOff className="mt-1 border-t border-border pt-2 text-meta" /> : null}
       </div>
       {all ? (
         <div className="mt-4">

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Settings › Team (spec 8): the people in the workspace with their access levels, the invites
+ * Settings › Team (spec 8): the people in the company with what each can do, the invites
  * that are out, and the invite dialog. Every change that reaches a person (a new level signs
  * them out, a reset or invite emails them) or removes something asks first.
  */
@@ -31,6 +31,7 @@ import { messageText, toUserMessage } from '@/lib/errors';
 import { formatWhen } from '@/lib/format';
 import { useUseCase } from '@/lib/use-cases';
 import { UserInitials } from '@/components/shared/user-initials';
+import { ALL_PRODUCTS_NOTE, MemberProducts, ProductChecks, SEES_ALL, SEVERAL_PRODUCTS } from '@/components/settings/product-access';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { CopyField } from '@/components/ui/copy-field';
@@ -93,7 +94,7 @@ export function TeamSettings({
   const org = profile.activeOrganization;
   const can = (p: string) => org?.permissions.includes(p) ?? false;
   const me: Granter = { role: org?.role ?? '', permissions: org?.permissions ?? [] };
-  const workspace = workspaceName ?? 'this workspace';
+  const workspace = workspaceName ?? 'your company';
 
   const people = useQuery({ queryKey: teamKeys.members, queryFn: fetchMembers, enabled: can('users.read') });
   const invites = useQuery({
@@ -149,7 +150,7 @@ export function TeamSettings({
       } else if (pending.kind === 'suspend') {
         await setMemberStatus(pending.member.membershipId, 'suspended');
         toast.success(`${nameOf(pending.member)} is suspended`, {
-          description: 'They can’t sign in to this workspace until you let them back in.',
+          description: 'They can’t sign in to your company until you let them back in.',
         });
       } else if (pending.kind === 'resume') {
         await setMemberStatus(pending.member.membershipId, 'active');
@@ -183,7 +184,7 @@ export function TeamSettings({
             id="team-people"
             title="Team members"
             count={people.data ? memberRows.length : undefined}
-            description={`Everyone who can sign in to ${workspace}, and what each of them can see and do.`}
+            description={`Everyone who can sign in to ${workspace}.`}
             actions={
               canInvite ? (
                 <Button onClick={() => setDialog({ step: 'form' })}>
@@ -306,7 +307,7 @@ export function TeamSettings({
 }
 
 const CONTEXT: Record<Pending['kind'], string> = {
-  level: 'change their access',
+  level: 'change what they can do',
   reset: 'send the reset link',
   remove: 'remove them',
   suspend: 'suspend them',
@@ -321,7 +322,7 @@ function confirmCopy(pending: Pending, workspace: string) {
       const level = accessName(pending.level.key, pending.level.name);
       return {
         title: `Change ${nameOf(pending.member)}’s access to ${level}?`,
-        body: 'They’re signed out of this workspace and pick up the change when they sign in again.',
+        body: 'They’re signed out of your company and pick up the change when they sign in again.',
         confirmLabel: 'Change access',
         tone: 'real-world' as const,
       };
@@ -343,14 +344,14 @@ function confirmCopy(pending: Pending, workspace: string) {
     case 'suspend':
       return {
         title: `Suspend ${nameOf(pending.member)}?`,
-        body: 'They’re signed out and can’t sign in to this workspace until you let them back in. Nothing they did is lost.',
+        body: 'They’re signed out and can’t sign in to your company until you let them back in. Nothing they did is lost.',
         confirmLabel: 'Suspend',
         tone: 'real-world' as const,
       };
     case 'resume':
       return {
         title: `Let ${nameOf(pending.member)} back in?`,
-        body: 'They can sign in to this workspace again with the access they had.',
+        body: 'They can sign in to your company again with the access they had.',
         confirmLabel: 'Let back in',
         tone: 'real-world' as const,
       };
@@ -415,11 +416,12 @@ function PeopleList({
     <>
       <ListRows
         aria-label="People"
-        columns="minmax(0,1.4fr) minmax(0,1fr) auto"
+        columns={SEVERAL_PRODUCTS ? "minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto" : "minmax(0,1.4fr) minmax(0,1fr) auto"}
         header={
           <>
             <span>Person</span>
-            <span>Access level</span>
+            <span>What they can do</span>
+            {SEVERAL_PRODUCTS ? <span>Parts of HRVoice</span> : null}
             <span className="sr-only">Actions</span>
           </>
         }
@@ -448,7 +450,7 @@ function PeopleList({
                 {mayModify && can('roles.assign') ? (
                   <Select
                     value={member.roleKey}
-                    aria-label={`Access level for ${name}`}
+                    aria-label={`What ${name} can do`}
                     onChange={(event) => {
                       const level = options.find((l) => l.key === event.target.value);
                       if (level && level.key !== member.roleKey) onAsk({ kind: 'level', member, level });
@@ -470,6 +472,15 @@ function PeopleList({
                   </StatusBadge>
                 ) : null}
               </ListCell>
+              {SEVERAL_PRODUCTS ? <ListCell>
+                <MemberProducts
+                  membershipId={member.membershipId}
+                  roleKey={member.roleKey}
+                  products={member.products ?? ['hrvoice']}
+                  canEdit={mayModify && can('roles.assign')}
+                  name={name}
+                />
+              </ListCell> : null}
               <ListCell kind="actions">
                 {mayModify && can('users.update') ? (
                   <IconButton
@@ -588,10 +599,10 @@ function InviteForm({
   const [email, setEmail] = useState('');
   // The least access by default: the inviter raises it on purpose.
   const [levelKey, setLevelKey] = useState(levels[0]?.key ?? 'viewer');
+  const [products, setProducts] = useState<string[]>(['hrvoice']);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const level = levels.find((l) => l.key === levelKey);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -604,7 +615,7 @@ function InviteForm({
     setEmailError(null);
     setFormError(null);
     try {
-      onSent(to, await invite(to, levelKey));
+      onSent(to, await invite(to, levelKey, SEES_ALL.includes(levelKey) ? undefined : products));
     } catch (e) {
       const field = toUserMessage(e).fieldErrors?.find((f) => f.field === 'email')?.message;
       if (field) setEmailError(field);
@@ -618,7 +629,7 @@ function InviteForm({
     <form onSubmit={(event) => void submit(event)} noValidate className="grid gap-5">
       <DialogHeader>
         <DialogTitle>Invite someone to {workspace}</DialogTitle>
-        <DialogDescription>They get a link to join. It works for 72 hours.</DialogDescription>
+        <DialogDescription>They get a link to join, which works for 72 hours. If we can’t email it, you copy it and send it yourself.</DialogDescription>
       </DialogHeader>
       <Field label="Email" error={emailError}>
         <Input
@@ -633,7 +644,7 @@ function InviteForm({
           required
         />
       </Field>
-      <Field label="Access level" hint={level ? accessBlurb(level.key, level.description, labels) : undefined}>
+      <Field label="What they can do" hint={accessBlurb(levelKey, levels.find((l) => l.key === levelKey)?.description, labels) || undefined}>
         <Select value={levelKey} onChange={(event) => setLevelKey(event.target.value)}>
           {levels.map((l) => (
             <option key={l.key} value={l.key}>
@@ -642,6 +653,11 @@ function InviteForm({
           ))}
         </Select>
       </Field>
+      {SEES_ALL.includes(levelKey) ? (
+        SEVERAL_PRODUCTS ? <p className="m-0 text-meta text-text-2">{ALL_PRODUCTS_NOTE}</p> : null
+      ) : (
+        <ProductChecks value={products} onChange={setProducts} />
+      )}
       {formError ? <Alert kind="error">{formError}</Alert> : null}
       <DialogFooter>
         <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
@@ -680,7 +696,7 @@ function InviteLink({
     : result.emailDelivery === 'sent'
       ? `We emailed ${email} a link to join ${workspace}.`
       : result.emailDelivery === 'not_configured'
-        ? 'Email isn’t switched on for this workspace yet, so copy the link and send it to them yourself.'
+        ? 'We can’t email it for you yet, so copy the link and send it to them yourself.'
         : 'Copy the link and send it to them.';
 
   return (

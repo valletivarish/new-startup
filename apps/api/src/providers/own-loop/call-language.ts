@@ -20,7 +20,7 @@ export const LANGUAGE_NAMES: Record<ScreeningLanguage, string> = {
 };
 
 /** Launch languages Deepgram Nova-3 cannot transcribe. */
-const GOOGLE_STT_LANGUAGES: ReadonlySet<string> = new Set(['ml']);
+export const GOOGLE_STT_LANGUAGES: ReadonlySet<string> = new Set(['ml']);
 
 export function sttProviderFor(language: string): SttProvider {
   return GOOGLE_STT_LANGUAGES.has(language) ? 'google' : 'deepgram';

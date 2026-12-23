@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, BriefcaseBusiness, Check, ChevronRight, CircleCheck, PhoneCall, UsersRound } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, Check, ChevronRight, CircleCheck, PhoneCall, PhoneIncoming, UsersRound } from 'lucide-react';
 import { ensureOrganization, myOrganizations, switchOrganization } from '@/lib/api';
 import { useTelephony } from '@/features/telephony/use-telephony';
 import { messageText, toUserMessage } from '@/lib/errors';
 import type { HomeSnapshot } from '@/lib/hiring-people';
 import { toPublicId } from '@/lib/public-id';
-import { meQueryKey } from '@/lib/use-me';
+import { meQueryKey, useMe } from '@/lib/use-me';
 import { useUseCase } from '@/lib/use-cases';
 import { organizationsQueryKey } from '@/components/layout/app-shell/account';
+import { RealCallsOff } from '@/components/calling/real-calls-off';
+import { useFirstGoal, type Goal } from './first-goal';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { ErrorState } from '@/components/ui/error-state';
@@ -32,20 +34,104 @@ interface Step {
   blocked?: string;
 }
 
+const GOALS: { goal: Goal; label: string; detail: string; icon: ReactNode }[] = [
+  { goal: 'hiring', label: 'Call people who applied for a job', detail: 'HRVoice asks your questions and gives you the answers.', icon: <BriefcaseBusiness /> },
+  { goal: 'customers', label: 'Call my customers', detail: 'For example, remind them of an order or an appointment.', icon: <PhoneCall /> },
+  { goal: 'phone', label: 'Answer my phone', detail: 'HRVoice answers when people call your shop or office.', icon: <PhoneIncoming /> },
+];
 /**
- * First run (spec 7.1, audit H4): the steps to a first call as one checklist, each ticked from
- * real data, with one navy pill on the step that comes next. Beside it, the agent says what it
- * will do once setup is done (D2's pale card, not a saturated block).
+ * What a new company sees on Jobs: one question, then the first steps for the answer. The answer
+ * is kept in this browser and can be changed from the steps.
  */
+export function FirstScreen({ snapshot, can }: { snapshot: HomeSnapshot; can: (permission: string) => boolean }) {
+  const [goal, choose] = useFirstGoal(useMe().data?.activeOrganization?.id);
+  if (goal === undefined) return null;
+  if (goal === null) {
+    return (
+      <section aria-labelledby="home-goal" className="overflow-hidden rounded-card border border-border bg-canvas">
+        <div className="px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
+          <h2 id="home-goal" className="m-0 text-section text-text">
+            What do you want to start with?
+          </h2>
+        </div>
+        <ul role="list" className="m-0 list-none divide-y divide-border border-t border-border p-0">
+          {GOALS.map((g) => (
+            <li key={g.goal}>
+              <button
+                type="button"
+                onClick={() => choose(g.goal)}
+                className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-subtle sm:px-6"
+              >
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-pill border border-border bg-subtle text-text-2 [&_svg]:size-[1.125rem] [&_svg]:[stroke-width:1.5]">
+                  {g.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-md font-medium text-text">{g.label}</span>
+                  <span className="mt-0.5 block text-meta text-text-2">{g.detail}</span>
+                </span>
+                <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-text-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  return (
+    <div>
+      {goal === 'hiring' ? <GettingStarted snapshot={snapshot} can={can} /> : <OtherStart goal={goal} />}
+      <p className="mb-0 mt-3 text-meta text-text-3">
+        Came for something else?{' '}
+        <button type="button" onClick={() => choose(null)} className="text-text-2 underline underline-offset-2">
+          Change what to do first
+        </button>
+      </p>
+    </div>
+  );
+}
+
+/** The first step for someone who came to call customers or answer a phone: the assistants are made on their own page. */
+function OtherStart({ goal }: { goal: 'customers' | 'phone' }) {
+  const customers = goal === 'customers';
+  return (
+    <section aria-labelledby="home-setup" className="overflow-hidden rounded-card border border-border bg-canvas">
+      <div className="px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
+        <h2 id="home-setup" className="m-0 text-section text-text">
+          {customers ? 'Pick a call for your customers' : 'Set up incoming calls'}
+        </h2>
+        <p className="mb-0 mt-1 text-text-2">
+          {customers
+            ? 'Choose what HRVoice says, hear a practice call, then add the people to call.'
+            : 'Choose what HRVoice tells people who phone you, then hear a practice call.'}
+        </p>
+      </div>
+      <div className="border-t border-border px-5 py-4 sm:px-6">
+        <Button asChild>
+          <Link href="/assistants">
+            {customers ? 'Pick a customer call' : 'Set up incoming calls'}
+            <ArrowUpRight aria-hidden strokeWidth={1.5} />
+          </Link>
+        </Button>
+      </div>
+      <RealCallsNote />
+    </section>
+  );
+}
+
+/** The one sentence about real calls, under the steps, while they are off. Nothing while it is not known. */
+function RealCallsNote() {
+  const telephony = useTelephony();
+  if (!telephony.data || telephony.data.openOutbound) return null;
+  return <RealCallsOff className="border-t border-border px-5 py-4 text-meta sm:px-6" />;
+}
+
+/** The steps a company that hires takes first. Only things it can do now. */
 export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can: (permission: string) => boolean }) {
   const { labels } = useUseCase();
   const job = labels.workItem.one.toLowerCase();
-  const contact = labels.contact.one.toLowerCase();
   const contacts = labels.contact.many.toLowerCase();
-  const askAdmin = 'Ask a workspace admin to do this.';
-  // The same calling-number check as Home's call buttons; without the permission the step isn't theirs.
-  const canCall = can('calls.initiate');
-  const telephony = useTelephony({ enabled: canCall });
+  const askAdmin = 'Ask an admin of your company to do this.';
+  const jobHref = snapshot.firstJobId ? `/jobs/${toPublicId(snapshot.firstJobId)}` : '/jobs';
   const steps: Step[] = [
     {
       title: `Create a ${job}`,
@@ -58,42 +144,32 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
     },
     {
       title: `Add ${contacts}`,
-      detail: 'Add people one by one, from a spreadsheet or from resumes.',
+      detail: 'Upload a spreadsheet, add one person, or add resumes.',
       icon: <UsersRound />,
       done: snapshot.candidates === null ? null : snapshot.candidates > 0,
       action: `Add ${contacts}`,
-      href: snapshot.firstJobId ? `/jobs/${toPublicId(snapshot.firstJobId)}/people` : '/jobs',
+      href: snapshot.firstJobId ? `${jobHref}/people` : '/jobs',
       blocked: !can('candidates.create') ? askAdmin : snapshot.jobs === 0 ? `Create a ${job} first.` : undefined,
     },
-  ];
-  if (canCall) {
-    steps.push({
-      title: 'Connect your calling number',
-      detail: 'Needed for phone calls. Until then, you can try a test call in your browser from any job.',
+    {
+      title: 'Hear a practice call',
+      detail: 'You play the person who is called. No phone rings.',
       icon: <PhoneCall />,
-      // A check that failed or hasn't answered yet isn't shown as done or not done.
-      done: telephony.data ? telephony.data.outboundPhone : null,
-      action: 'See your calling number',
-      href: '/settings/calling',
-    });
-  }
-  const doneCount = steps.filter((step) => step.done).length;
+      done: null,
+      action: 'Hear a practice call',
+      href: snapshot.firstJobId ? `${jobHref}/setup` : '/jobs',
+      blocked: snapshot.jobs === 0 ? `Create a ${job} first.` : undefined,
+    },
+  ];
   const next = steps.findIndex((step) => step.done === false && !step.blocked);
-  const left = steps.length - doneCount;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
       <section aria-labelledby="home-setup" className="overflow-hidden rounded-card border border-border bg-canvas">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
-          <div className="min-w-0">
-            <h2 id="home-setup" className="m-0 text-section text-text">
-              Get ready for your first screening call
-            </h2>
-            <p className="mb-0 mt-1 text-text-2">Each step ticks itself off once it’s done.</p>
-          </div>
-          <p className="m-0 text-label font-medium tabular-nums text-text-2">
-            {doneCount} of {steps.length} done
-          </p>
+        <div className="px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
+          <h2 id="home-setup" className="m-0 text-section text-text">
+            Get ready for your first screening call
+          </h2>
         </div>
         <ol role="list" className="m-0 list-none divide-y divide-border border-t border-border p-0">
           {steps.map((step, index) => {
@@ -143,13 +219,9 @@ export function GettingStarted({ snapshot, can }: { snapshot: HomeSnapshot; can:
             );
           })}
         </ol>
-        <p className="m-0 border-t border-border px-5 py-3 text-meta text-text-3 sm:px-6">
-          {left === 0
-            ? 'All set. Calls that need you show up here.'
-            : `${left} ${left === 1 ? 'step' : 'steps'} left. Once calls start, this page lists the ones that need you.`}
-        </p>
+        <RealCallsNote />
       </section>
-      <AgentNote contact={contact} job={job} />
+      <AgentNote contact={labels.contact.one.toLowerCase()} job={job} />
     </div>
   );
 }
@@ -173,36 +245,25 @@ function StepMarker({ index, done, isNext, icon }: { index: number; done: boolea
   );
 }
 
-/** What the agent does once setup is done, said by the agent: it never decides, the recruiter does. */
+/** What HRVoice does once the steps are done: it never decides, the recruiter does. */
 function AgentNote({ contact, job }: { contact: string; job: string }) {
-  const lines = [
-    `Calls each ${contact} on their phone`,
-    `Asks the questions you set for the ${job}`,
-    'Hands you the answers, a summary and the recording',
-  ];
+  const lines = [`Calls each ${contact} on their phone`, `Asks the questions you set for the ${job}`, 'Hands you the answers, a summary and the recording'];
   return (
     <aside aria-labelledby="home-agent-note" className="rounded-card border border-border bg-subtle p-5 sm:p-6">
-      <div className="flex items-center gap-3">
-        <h2 id="home-agent-note" className="m-0 text-title font-semibold text-text">
-          Then HRVoice makes the calls
-        </h2>
-      </div>
+      <h2 id="home-agent-note" className="m-0 text-title font-semibold text-text">
+        Then HRVoice makes the calls
+      </h2>
       <ol role="list" className="m-0 mt-5 list-none space-y-3 p-0">
         {lines.map((line, i) => (
           <li key={line} className="flex gap-3 text-text-2">
-            <span
-              aria-hidden
-              className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-pill bg-canvas text-caption font-semibold tabular-nums text-text-2 shadow-xs"
-            >
+            <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-pill bg-canvas text-caption font-semibold tabular-nums text-text-2 shadow-xs">
               {i + 1}
             </span>
             {line}
           </li>
         ))}
       </ol>
-      <p className="mb-0 mt-5 border-t border-border pt-4 text-meta text-text-2">
-        You read what was said and decide who moves forward.
-      </p>
+      <p className="mb-0 mt-5 border-t border-border pt-4 text-meta text-text-2">You read what was said and decide who to shortlist.</p>
     </aside>
   );
 }
@@ -217,7 +278,7 @@ export function WorkspaceSetup() {
   const orgs = useQuery({ queryKey: organizationsQueryKey, queryFn: myOrganizations });
 
   if (orgs.isError) {
-    const message = toUserMessage(orgs.error, 'load your workspaces');
+    const message = toUserMessage(orgs.error, 'load your companies');
     return (
       <ErrorState
         title={message.title}
@@ -251,7 +312,7 @@ function ChooseWorkspace({ orgs }: { orgs: { id: string; name: string }[] }) {
       .then(() => window.location.assign('/jobs'))
       .catch((e: unknown) => {
         setOpening(null);
-        const message = toUserMessage(e, 'open that workspace');
+        const message = toUserMessage(e, 'open that company');
         setError(messageText(message));
       });
   }
@@ -259,12 +320,12 @@ function ChooseWorkspace({ orgs }: { orgs: { id: string; name: string }[] }) {
   return (
     <section aria-labelledby="home-choose" className={PANEL}>
       <h2 id="home-choose" className="m-0 text-section text-text">
-        Choose a workspace
+        Choose a company
       </h2>
       <p className="mb-0 mt-1 text-text-2">
         {orgs.length > 1
-          ? 'You belong to more than one. You can switch any time from the workspace menu.'
-          : 'Open your workspace to see what needs you.'}
+          ? 'You belong to more than one. You can switch any time from the company menu.'
+          : 'Open your company to see what needs you.'}
       </p>
       <ul role="list" className="m-0 mt-6 list-none space-y-2 p-0">
         {orgs.map((org) => (
@@ -276,7 +337,7 @@ function ChooseWorkspace({ orgs }: { orgs: { id: string; name: string }[] }) {
               disabled={opening !== null && opening !== org.id}
               onClick={() => open(org.id)}
             >
-              <span className="truncate">{org.name.trim() || 'Untitled workspace'}</span>
+              <span className="truncate">{org.name.trim() || 'Untitled company'}</span>
               <ChevronRight aria-hidden strokeWidth={1.5} />
             </Button>
           </li>
@@ -316,7 +377,7 @@ function CreateWorkspace() {
         queryClient.invalidateQueries({ queryKey: organizationsQueryKey }),
       ]);
     } catch (e) {
-      const message = toUserMessage(e, 'create the workspace');
+      const message = toUserMessage(e, 'create the company');
       const field = message.fieldErrors?.[0]?.message;
       if (field) setFieldError(field);
       else setFormError(messageText(message));
@@ -328,14 +389,14 @@ function CreateWorkspace() {
   return (
     <form onSubmit={submit} noValidate aria-labelledby="home-create" className={PANEL}>
       <h2 id="home-create" className="m-0 text-section text-text">
-        Create your workspace
+        Create your company
       </h2>
       <p className="mb-0 mt-1 text-text-2">
-        Your {labels.workItem.many.toLowerCase()}, {labels.contact.many.toLowerCase()} and calls live in a workspace. If
+        Your {labels.workItem.many.toLowerCase()}, {labels.contact.many.toLowerCase()} and calls live in a company. If
         someone invited you, open the link in their email instead.
       </p>
       <Field
-        label="Workspace name"
+        label="Company name"
         hint="Shown to your team, for example Sharma Logistics."
         error={fieldError}
         className="mt-6"
@@ -354,7 +415,7 @@ function CreateWorkspace() {
         </Alert>
       ) : null}
       <Button type="submit" loading={busy} className="mt-6">
-        Create workspace
+        Create company
       </Button>
     </form>
   );

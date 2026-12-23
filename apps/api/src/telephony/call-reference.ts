@@ -25,3 +25,12 @@ export function verifyCallReference(secret: string, signed: string): string | nu
   const expected = Buffer.from(mac(secret, reference));
   return given.length === expected.length && timingSafeEqual(given, expected) ? reference : null;
 }
+
+/**
+ * The phone-check code for check `id`, derived from the server secret so the answer URL carries only the id: a reader
+ * of the carrier's or our access logs sees the id, never the code.
+ */
+export function checkCode(secret: string, id: string): string {
+  const n = createHmac('sha256', secret).update(`phone-check-code:${id}`).digest().readUInt32BE(0);
+  return String(n % 1_000_000).padStart(6, '0');
+}

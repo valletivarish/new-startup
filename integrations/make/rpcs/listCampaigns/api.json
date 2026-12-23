@@ -1,0 +1,14 @@
+{
+  "url": "/v1/campaigns",
+  "method": "GET",
+  "qs": {
+    "limit": 100
+  },
+  "response": {
+    "iterate": "{{body.campaigns}}",
+    "output": {
+      "label": "{{item.name}} ({{item.status}})",
+      "value": "{{item.id}}"
+    }
+  }
+}

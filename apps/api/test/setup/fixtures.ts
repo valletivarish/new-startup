@@ -1,5 +1,14 @@
 import { sql, createDatabase, withTenantContext, type Database } from '@platform/db';
 import type { SystemRole } from '@platform/permissions';
+import { afterAll } from 'vitest';
+
+// Every file runs in one process, so a connection a test forgets stays open until the server refuses new ones:
+// whatever a file opened here is closed when the file ends.
+const opened: Database[] = [];
+const track = (db: Database): Database => (opened.push(db), db);
+afterAll(async () => {
+  await Promise.all(opened.splice(0).map((db) => db.close().catch(() => undefined)));
+});
 
 export interface TestOrg {
   readonly organizationId: string;
@@ -9,13 +18,13 @@ export interface TestOrg {
 export function appDatabase(): Database {
   const url = process.env['TEST_DATABASE_URL'];
   if (!url) throw new Error('TEST_DATABASE_URL not set — global setup did not run');
-  return createDatabase({ url, maxConnections: 5 });
+  return track(createDatabase({ url, maxConnections: 5 }));
 }
 
 export function migratorDatabase(): Database {
   const url = process.env['TEST_DATABASE_MIGRATION_URL'];
   if (!url) throw new Error('TEST_DATABASE_MIGRATION_URL not set');
-  return createDatabase({ url, maxConnections: 2 });
+  return track(createDatabase({ url, maxConnections: 2 }));
 }
 
 /**
@@ -27,7 +36,7 @@ export function migratorDatabase(): Database {
 export function superDatabase(): Database {
   const url = process.env['TEST_DATABASE_SUPER_URL'];
   if (!url) throw new Error('TEST_DATABASE_SUPER_URL not set');
-  return createDatabase({ url, maxConnections: 2 });
+  return track(createDatabase({ url, maxConnections: 2 }));
 }
 
 let counter = 0;

@@ -1,10 +1,26 @@
 node_modules
 **/node_modules
 dist
+**/dist
 .next
+**/.next*
 .git
 .env
 .env.*
 !.env.example
 coverage
 BRD's
+# Local leftovers: uploaded files of test workspaces, tool folders, recordings.
+**/.storage
+.worktrees
+.impeccable
+**/.impeccable
+.playwright-mcp
+.remember
+.superpowers
+.claude
+.jury
+showcase
+nexstopp-landing-from-email
+docs
+*.m4a

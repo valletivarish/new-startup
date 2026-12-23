@@ -90,7 +90,7 @@ describe("verdict copy", () => {
         items: rahul.items.slice(2),
         flags: [],
       }),
-    ).toBe("Meets all 2 requirements you set.");
+    ).toBe("Meets all 2 requirements for this job.");
   });
   it("drops flags whose words were removed", () => {
     expect(visibleFlags(rahul).map((f) => f.kind)).toEqual(["flexibility"]);
@@ -101,18 +101,22 @@ describe("auto-advance note", () => {
   it("shows only when the latest change was automatic", () => {
     const auto = {
       automatic: true,
-      reason: "Moved forward automatically: met all 5 requirements",
+      reason: "Shortlisted automatically: met all 5 requirements",
       status: "reviewed",
     };
     expect(autoAdvanceNote([auto], null)).toBe(
-      "Moved forward automatically: met all 5 requirements",
+      "Shortlisted automatically: met all 5 requirements",
     );
+    // A decision saved before the new wording reads in the new one.
+    expect(
+      autoAdvanceNote([{ ...auto, reason: "Moved forward automatically: met all 5 requirements" }], null),
+    ).toBe("Shortlisted automatically: met all 5 requirements");
     expect(
       autoAdvanceNote(
         [{ automatic: true, reason: null, status: "reviewed" }],
         rahul,
       ),
-    ).toBe("Moved forward automatically: met all 4 requirements");
+    ).toBe("Shortlisted automatically: met all 4 requirements");
     expect(
       autoAdvanceNote(
         [{ automatic: false, reason: null, status: "new" }, auto],

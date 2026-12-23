@@ -6,17 +6,16 @@ export function HowItWorks() {
     <section className="sec dk" id="how-it-works" aria-labelledby="how-h" data-sec data-ground="ink">
       <div className="wrap">
         <h2 id="how-h" className="h2 center" data-words>
-          Set up today. Call when you’re ready
+          Get the calls off your team’s list
         </h2>
         <p className="lede center" style={{ maxWidth: '46rem' }}>
-          Add a job and the people for it, then hear a test call in your browser. Calls to candidates’ phones start once
-          your calling number is set up.
+          You say what you need to know and from whom. HRVoice does the ringing, the waiting and the writing down.
         </p>
         <ol className="steps">
           <li className="step" data-pop>
             <span className="n">1</span>
-            <h3>Add the job</h3>
-            <p>Paste the job description or upload the file, then add the questions every candidate must answer.</p>
+            <h3>Pick the call you repeat most</h3>
+            <p>Screening applicants, appointment reminders, order checks, new enquiries or feedback. Each one is ready; add your own questions.</p>
             <div className="mini">
               <div className="r">
                 <Briefcase aria-hidden strokeWidth={1.5} />
@@ -33,8 +32,8 @@ export function HowItWorks() {
           </li>
           <li className="step" data-pop>
             <span className="n">2</span>
-            <h3>Add people</h3>
-            <p>Add them one by one, upload a spreadsheet or resumes, or let them apply on your website.</p>
+            <h3>Say who needs a call</h3>
+            <p>Type them in, upload the list you already have, or let applicants come in from your website.</p>
             <div className="mini">
               {[
                 ['Kavya Menon', 'From resume'],
@@ -51,8 +50,8 @@ export function HowItWorks() {
           </li>
           <li className="step" data-pop>
             <span className="n">3</span>
-            <h3>Hear a test call</h3>
-            <p>Take the call yourself in your browser, answering as a candidate would. No calling number needed.</p>
+            <h3>Hear it before they do</h3>
+            <p>Take the call yourself in your browser, as a customer or applicant would, and change anything you don’t like.</p>
             <div className="mini mic">
               <Mic aria-hidden strokeWidth={1.5} />
               <span className="lv" aria-hidden>
@@ -68,8 +67,8 @@ export function HowItWorks() {
           </li>
           <li className="step" data-pop>
             <span className="n">4</span>
-            <h3>Calls go out</h3>
-            <p>We set up your calling number with you. Then HRVoice phones each candidate and asks your questions.</p>
+            <h3>Get on with your real work</h3>
+            <p>Once calling is switched on for your account, HRVoice phones each person, says your company name first and brings back the answers.</p>
             <div className="mini">
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />
@@ -77,7 +76,7 @@ export function HowItWorks() {
               </div>
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />
-                Priya Raghunathan<span className="tag on">On the call</span>
+                Varun Singh<span className="tag on">On the call</span>
               </div>
               <div className="r">
                 <User aria-hidden strokeWidth={1.5} />

@@ -59,7 +59,7 @@ describe('useJobReadiness', () => {
     });
   });
 
-  it('with setup done, the funnel decides, and the calling number is not a nag', () => {
+  it('with setup done, the funnel decides, and real calls being off never says Start calling', () => {
     const readiness = server({
       canCallForReal: false,
       steps: [
@@ -72,7 +72,7 @@ describe('useJobReadiness', () => {
         },
       ],
     });
-    expect(read(JOB, { readiness, funnel })).toMatchObject({ next: 'Start calling' });
+    expect(read(JOB, { readiness, funnel })).toMatchObject({ next: 'Hear a practice call' });
   });
 
   it('takes the public id as well as the raw id', () => {

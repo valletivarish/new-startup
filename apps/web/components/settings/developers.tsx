@@ -6,22 +6,26 @@
  * that made them. The public guide is /developers.
  */
 
+import { ActionsPart } from '@/components/connections/actions-part';
+import { SecretsPart } from '@/components/connections/secrets-part';
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BookOpen, Clock, FlaskConical, KeyRound, Plus, RotateCw, Send, Trash2, Webhook, Zap } from 'lucide-react';
+import { BookOpen, Clock, Eye, FlaskConical, KeyRound, Pause, Pencil, Play, Plus, RotateCw, Send, Trash2, Webhook, Zap } from 'lucide-react';
 import type { Me } from '@/lib/api';
 import {
   API_SCOPES,
-  EVENT_INFO,
+  DEFAULT_EVENTS,
   SCOPE_INFO,
-  WEBHOOK_EVENTS,
+  WEBHOOK_EVENTS as WEBHOOK_EVENT_LIST,
   canResend,
+  changeWebhook,
   createApiKey,
   createWebhook,
   deleteWebhook,
   deliveryProblem,
+  eventsWords,
   getMonthUsage,
   listApiKeys,
   listDeliveries,
@@ -35,6 +39,7 @@ import {
   type ApiKey,
   type ApiKeyMode,
   type ApiScope,
+  type DeliveryStatus as DeliveryState,
   type WebhookDelivery,
   type WebhookEndpoint,
   type WebhookEvent,
@@ -43,6 +48,9 @@ import { messageText, toUserMessage } from '@/lib/errors';
 import { formatWhen } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DeliveryAttempts } from '@/components/developers/delivery-attempts';
+import { EventPicker } from '@/components/developers/event-picker';
+import { KeyUsage } from '@/components/developers/key-usage';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { CopyField } from '@/components/ui/copy-field';
 import {
@@ -72,9 +80,10 @@ export function DevelopersSection({ profile }: { profile: Me }) {
   const can = (p: string) => perms.includes(p);
   return (
     <div className="space-y-10">
+      <p className="m-0 max-w-[65ch] text-text-2">This page is for your programmer. You do not need it to use HRVoice.</p>
       <Alert
         kind="info"
-        title="Try everything in test mode first"
+        title="Try everything with a practice key first"
         action={
           <Button asChild variant="secondary" size="sm">
             <Link href="/developers">
@@ -84,15 +93,20 @@ export function DevelopersSection({ profile }: { profile: Me }) {
           </Button>
         }
       >
-        Keys that start with <code className="font-mono">hrv_test_</code> call a simulated phone line instead of a real
-        candidate. Test calls are free, don’t count towards your usage, and everything they create is marked as test.
+        Practice keys start with <code className="font-mono">nx_test_</code>. They call a practice phone line instead of
+        real people. Your first 10 minutes of practice are free, then practice uses your minutes. Everything they create is marked as
+        practice. Live keys start with <code className="font-mono">nx_live_</code> and call real people.
       </Alert>
       <ApiKeys canCreate={can('integrations.create')} canRevoke={can('integrations.delete')} />
       <Webhooks
         canCreate={can('integrations.create')}
         canDelete={can('integrations.delete')}
         canResend={can('integrations.update')}
+        canEdit={can('integrations.update')}
+        canReadCalls={can('calls.read_transcript')}
       />
+      <ActionsPart can={can} />
+      <SecretsPart can={can} />
       {can('usage.read') ? <Usage /> : null}
     </div>
   );
@@ -129,7 +143,7 @@ function LoadState({ query, what }: { query: UseQueryResult<unknown>; what: stri
 function ModeBadge({ mode }: { mode: ApiKeyMode }) {
   return mode === 'test' ? (
     <StatusBadge tone="neutral" icon={FlaskConical}>
-      Test
+      Practice
     </StatusBadge>
   ) : (
     <StatusBadge tone="info" icon={Zap}>
@@ -146,6 +160,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
   const keys = useQuery({ queryKey: KEYS, queryFn: listApiKeys });
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const [viewing, setViewing] = useState<ApiKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -175,7 +190,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
         id="dev-keys"
         title="API keys"
         count={keys.data ? active.length : undefined}
-        description="A key lets your own software add jobs and candidates, start calls and read results. It can only do what its scopes allow, and never more than the person who made it."
+        description="A key lets your own software work with your assistants, people, campaigns and calls. It can only do what its scopes allow, and never more than the person who made it. Practice and live keys never see each other’s things."
         actions={
           canCreate ? (
             <Button onClick={() => setCreating(true)}>
@@ -199,7 +214,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
                 ? 'Every key was revoked. Create a new one to connect your software again.'
                 : 'Every key was revoked. Ask a workspace admin to create a new one.'
               : canCreate
-                ? 'Create a test key to try the API without placing real calls.'
+                ? 'Create a practice key to try the API without placing real calls.'
                 : 'Ask a workspace admin to create one.'
           }
         />
@@ -235,6 +250,11 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
                 {k.lastUsedAt ? `Used ${formatWhen(k.lastUsedAt)}` : 'Never used'}
               </ListCell>
               <ListCell kind="actions">
+                <Button size="sm" variant="secondary" onClick={() => setViewing(k)}>
+                  <Eye aria-hidden strokeWidth={1.5} />
+                  Details
+                  <span className="sr-only"> of {k.name}</span>
+                </Button>
                 {canRevoke && !k.revokedAt ? (
                   <IconButton
                     size="sm"
@@ -275,6 +295,7 @@ function ApiKeys({ canCreate, canRevoke }: { canCreate: boolean; canRevoke: bool
           ) : null}
         </DialogContent>
       </Dialog>
+      {viewing ? <KeyUsage apiKey={viewing} onClose={() => setViewing(null)} /> : null}
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
@@ -325,7 +346,7 @@ function CreateKey({ onDone, onCreated }: { onDone: () => void; onCreated: () =>
     return (
       <div className="grid gap-5">
         <DialogHeader>
-          <DialogTitle>Your new {mode} key</DialogTitle>
+          <DialogTitle>Your new {mode === 'test' ? 'practice' : 'live'} key</DialogTitle>
           <DialogDescription>Put it in your server’s secret settings. Send it as a Bearer token.</DialogDescription>
         </DialogHeader>
         <CopyField label="API key" value={key} />
@@ -356,7 +377,7 @@ function CreateKey({ onDone, onCreated }: { onDone: () => void; onCreated: () =>
           }}
           maxLength={100}
           autoComplete="off"
-          placeholder="Careers site"
+          placeholder="Order system"
         />
       </Field>
       <div className="grid gap-1.5">
@@ -368,18 +389,19 @@ function CreateKey({ onDone, onCreated }: { onDone: () => void; onCreated: () =>
           value={mode}
           onValueChange={setMode}
           options={[
-            { value: 'test', label: 'Test' },
+            { value: 'test', label: 'Practice' },
             { value: 'live', label: 'Live' },
           ]}
         />
         <p className="m-0 text-meta text-text-3">
           {mode === 'test'
-            ? 'Calls go to a simulated phone line. Free, and marked as test.'
-            : 'Calls go to real candidates and count towards your usage.'}
+            ? 'Calls go to a practice phone line, so no one’s phone rings. Your first 10 minutes of practice are free, then practice uses your minutes. Everything it makes is marked as practice.'
+            : 'Calls go to real people and count towards your usage.'}
         </p>
       </div>
       <fieldset className="m-0 grid gap-1 border-0 p-0" aria-describedby={scopeError ? 'key-scopes-error' : undefined}>
         <legend className="mb-1 p-0 text-label font-medium text-text">What it can do</legend>
+        <p className="m-0 mb-1 text-meta text-text-3">Tick only what this key needs. Anyone who has the key can do all of it.</p>
         {API_SCOPES.map((s) => (
           <div key={s}>
             <Checkbox
@@ -423,21 +445,35 @@ function Webhooks({
   canCreate,
   canDelete,
   canResend: mayResend,
+  canEdit,
+  canReadCalls,
 }: {
   canCreate: boolean;
   canDelete: boolean;
   canResend: boolean;
+  canEdit: boolean;
+  canReadCalls: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [state, setState] = useState<DeliveryState | ''>('');
+  const [endpointId, setEndpointId] = useState('');
   const hooks = useQuery({ queryKey: HOOKS, queryFn: listWebhooks });
-  const deliveries = useQuery({ queryKey: DELIVERIES, queryFn: listDeliveries });
+  const deliveries = useQuery({
+    queryKey: [...DELIVERIES, state, endpointId],
+    queryFn: () => listDeliveries({ ...(state ? { status: state } : {}), ...(endpointId ? { endpointId } : {}) }),
+  });
   const [adding, setAdding] = useState(false);
+  const [changing, setChanging] = useState<WebhookEndpoint | null>(null);
   const [removing, setRemoving] = useState<WebhookEndpoint | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState<string | null>(null);
+  const [resuming, setResuming] = useState<string | null>(null);
   const endpoints = hooks.data?.endpoints ?? [];
   const urlOf = (id: string) => endpoints.find((e) => e.id === id)?.url ?? 'A deleted endpoint';
+  const filtered = state !== '' || endpointId !== '';
+  const openDelivery = deliveries.data?.deliveries.find((d) => d.id === opened) ?? null;
 
   async function remove() {
     if (!removing) return;
@@ -452,6 +488,19 @@ function Webhooks({
       setError(messageText(toUserMessage(e, 'delete the endpoint')));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resume(e: WebhookEndpoint) {
+    setResuming(e.id);
+    try {
+      await changeWebhook(e.id, { resume: true });
+      toast.success('Sending to it again.');
+      void queryClient.invalidateQueries({ queryKey: HOOKS });
+    } catch (err) {
+      toast.error(messageText(toUserMessage(err, 'resume the endpoint')));
+    } finally {
+      setResuming(null);
     }
   }
 
@@ -475,7 +524,7 @@ function Webhooks({
           id="dev-hooks"
           title="Webhooks"
           count={hooks.data ? endpoints.length : undefined}
-          description="We send a signed message to your URL when a call ends, so your system doesn’t have to keep asking."
+          description="We send a signed message to your URL when something happens, like a call ending or a person opting out, so your system doesn’t have to keep asking."
           actions={
             canCreate ? (
               <Button onClick={() => setAdding(true)}>
@@ -493,7 +542,7 @@ function Webhooks({
             className="rounded-card border border-border bg-canvas"
             icon={<Webhook aria-hidden strokeWidth={1.5} />}
             title="No endpoints yet"
-            description="Add the URL on your server that should hear about finished calls."
+            description="Add the URL on your server that should hear about what happens."
           />
         ) : (
           <ListRows
@@ -501,7 +550,7 @@ function Webhooks({
             columns="minmax(0,1.6fr) auto minmax(0,0.8fr) auto"
             header={
               <>
-                <span>URL</span>
+                <span>URL and events</span>
                 <span>Status</span>
                 <span>Added</span>
                 <span className="sr-only">Actions</span>
@@ -511,14 +560,45 @@ function Webhooks({
             {endpoints.map((e) => (
               <ListRow key={e.id}>
                 <ListRowPrimary
-                  title={<span className="break-all font-mono text-[0.8125rem]">{e.url}</span>}
-                  meta={e.events.join(', ')}
+                  title={
+                    <span className="break-all font-mono text-[0.8125rem]">
+                      {e.url}
+                      {e.practice ? <StatusBadge tone="neutral" className="ml-2 align-middle font-sans">Practice</StatusBadge> : null}
+                    </span>
+                  }
+                  meta={
+                    e.pausedAt ? (
+                      <span className="block whitespace-normal">
+                        <span className="block text-status-warning-text">
+                          Paused {formatWhen(e.pausedAt)}: it kept failing, so we stopped sending to it. Nothing is sent until you resume it.
+                        </span>
+                        {eventsWords(e.events)}
+                      </span>
+                    ) : (
+                      <span className="block whitespace-normal">{eventsWords(e.events)}</span>
+                    )
+                  }
                 />
                 <ListCell kind="tag">
-                  <StatusBadge tone="success">Active</StatusBadge>
+                  {e.pausedAt ? (
+                    <StatusBadge tone="warning" icon={Pause}>Paused</StatusBadge>
+                  ) : (
+                    <StatusBadge tone="success">Active</StatusBadge>
+                  )}
                 </ListCell>
                 <ListCell className="text-meta tabular-nums">{formatWhen(e.createdAt)}</ListCell>
                 <ListCell kind="actions">
+                  {canEdit && e.pausedAt ? (
+                    <Button size="sm" variant="secondary" loading={resuming === e.id} onClick={() => void resume(e)}>
+                      <Play aria-hidden strokeWidth={1.5} />
+                      Resume
+                    </Button>
+                  ) : null}
+                  {canEdit ? (
+                    <IconButton size="sm" variant="quiet" label={`Change the events sent to ${e.url}`} onClick={() => setChanging(e)}>
+                      <Pencil aria-hidden strokeWidth={1.5} />
+                    </IconButton>
+                  ) : null}
                   {canDelete ? (
                     <IconButton
                       size="sm"
@@ -543,7 +623,7 @@ function Webhooks({
         <SectionHead
           id="dev-deliveries"
           title="Delivery log"
-          description="The latest 50 messages we sent. Failed ones are retried for 24 hours; you can send any finished one again."
+          description="The latest messages we sent. Failed ones are retried for 24 hours. Open one to see every try."
           actions={
             <Button variant="secondary" loading={deliveries.isFetching} onClick={() => void deliveries.refetch()}>
               <RotateCw aria-hidden strokeWidth={1.5} />
@@ -551,6 +631,24 @@ function Webhooks({
             </Button>
           }
         />
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <Field label="State">
+            <Select value={state} onChange={(e) => setState(e.target.value as DeliveryState | '')}>
+              <option value="">All</option>
+              <option value="delivered">Delivered</option>
+              <option value="failed">Failed</option>
+              <option value="pending">Sending</option>
+            </Select>
+          </Field>
+          <Field label="Endpoint">
+            <Select value={endpointId} onChange={(e) => setEndpointId(e.target.value)}>
+              <option value="">All endpoints</option>
+              {endpoints.map((e) => (
+                <option key={e.id} value={e.id}>{e.url}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
         {!deliveries.data ? (
           <LoadState query={deliveries} what="the delivery log" />
         ) : deliveries.data.deliveries.length === 0 ? (
@@ -558,8 +656,8 @@ function Webhooks({
             headingLevel={3}
             className="rounded-card border border-border bg-canvas"
             icon={<Send aria-hidden strokeWidth={1.5} />}
-            title="Nothing sent yet"
-            description="Messages appear here when a call ends and you have an endpoint for that event."
+            title={filtered ? 'Nothing matches that' : 'Nothing sent yet'}
+            description={filtered ? 'Change the state or the endpoint above.' : 'Messages appear here when something happens and you have an endpoint for it.'}
           />
         ) : (
           <ListRows
@@ -580,21 +678,45 @@ function Webhooks({
                 key={d.id}
                 delivery={d}
                 url={urlOf(d.endpointId)}
-                canResend={mayResend && canResend(d) && endpoints.some((e) => e.id === d.endpointId)}
+                canResend={mayResend && canResend(d) && endpoints.some((e) => e.id === d.endpointId && !e.pausedAt)}
                 resending={resending === d.id}
                 onResend={() => void resend(d)}
+                onOpen={() => setOpened(d.id)}
               />
             ))}
           </ListRows>
         )}
       </section>
 
+      {openDelivery ? (
+        <DeliveryAttempts
+          delivery={openDelivery}
+          url={urlOf(openDelivery.endpointId)}
+          canResend={mayResend && canResend(openDelivery) && endpoints.some((e) => e.id === openDelivery.endpointId && !e.pausedAt)}
+          resending={resending === openDelivery.id}
+          onResend={() => void resend(openDelivery)}
+          onClose={() => setOpened(null)}
+        />
+      ) : null}
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           {adding ? (
             <AddEndpoint
+              canReadCalls={canReadCalls}
               onDone={() => setAdding(false)}
               onCreated={() => void queryClient.invalidateQueries({ queryKey: HOOKS })}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={changing !== null} onOpenChange={(open) => !open && setChanging(null)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          {changing ? (
+            <ChangeEvents
+              endpoint={changing}
+              canReadCalls={canReadCalls}
+              onDone={() => setChanging(null)}
+              onChanged={() => void queryClient.invalidateQueries({ queryKey: HOOKS })}
             />
           ) : null}
         </DialogContent>
@@ -635,12 +757,14 @@ function DeliveryRow({
   canResend: allowed,
   resending,
   onResend,
+  onOpen,
 }: {
   delivery: WebhookDelivery;
   url: string;
   canResend: boolean;
   resending: boolean;
   onResend: () => void;
+  onOpen: () => void;
 }) {
   const problem = deliveryProblem(d);
   const tries = `${d.attempts} ${d.attempts === 1 ? 'attempt' : 'attempts'}`;
@@ -658,6 +782,10 @@ function DeliveryRow({
       </ListCell>
       <ListCell className="text-meta tabular-nums">{formatWhen(d.deliveredAt ?? d.createdAt)}</ListCell>
       <ListCell kind="actions">
+        <Button size="sm" variant="secondary" onClick={onOpen}>
+          Attempts
+          <span className="sr-only"> of {d.event}</span>
+        </Button>
         {allowed ? (
           <Button size="sm" variant="secondary" loading={resending} onClick={onResend}>
             <Send aria-hidden strokeWidth={1.5} />
@@ -669,9 +797,61 @@ function DeliveryRow({
   );
 }
 
-function AddEndpoint({ onDone, onCreated }: { onDone: () => void; onCreated: () => void }) {
+function ChangeEvents({
+  endpoint,
+  canReadCalls,
+  onDone,
+  onChanged,
+}: {
+  endpoint: WebhookEndpoint;
+  canReadCalls: boolean;
+  onDone: () => void;
+  onChanged: () => void;
+}) {
+  const known = (WEBHOOK_EVENT_LIST as readonly string[]);
+  const [events, setEvents] = useState<WebhookEvent[]>(endpoint.events.filter((e): e is WebhookEvent => known.includes(e)));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!events.length) return setError('Pick at least one event.');
+    setBusy(true);
+    setError(null);
+    try {
+      await changeWebhook(endpoint.id, { events });
+      toast.success('Saved. It keeps its signing secret.');
+      onChanged();
+      onDone();
+    } catch (e) {
+      setError(messageText(toUserMessage(e, 'change the events')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} noValidate className="grid gap-5">
+      <DialogHeader>
+        <DialogTitle>Change what it hears about</DialogTitle>
+        <DialogDescription className="break-all">{endpoint.url}. It keeps its address and signing secret.</DialogDescription>
+      </DialogHeader>
+      <EventPicker value={events} onChange={(next) => { setEvents(next); setError(null); }} canReadCalls={canReadCalls} error={error} />
+      <DialogFooter>
+        <Button type="button" variant="secondary" disabled={busy} onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={busy}>
+          Save events
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function AddEndpoint({ canReadCalls, onDone, onCreated }: { canReadCalls: boolean; onDone: () => void; onCreated: () => void }) {
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState<WebhookEvent[]>(['call.completed', 'call.failed']);
+  const [events, setEvents] = useState<WebhookEvent[]>(canReadCalls ? DEFAULT_EVENTS : ['ticket.updated']);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -728,7 +908,7 @@ function AddEndpoint({ onDone, onCreated }: { onDone: () => void; onCreated: () 
       <DialogHeader>
         <DialogTitle>Add a webhook endpoint</DialogTitle>
         <DialogDescription>
-          We’ll POST a signed JSON message to this URL. Answer with any 2xx within 10 seconds.
+          We’ll POST a signed JSON message to this URL. Answer with any 2xx within 10 seconds. You can change the events later without making it again. An endpoint added here hears about live calls only; to hear practice calls, add it with a practice key.
         </DialogDescription>
       </DialogHeader>
       <Field label="URL" error={urlError} hint="Use https. While you build, http://localhost works too.">
@@ -745,30 +925,10 @@ function AddEndpoint({ onDone, onCreated }: { onDone: () => void; onCreated: () 
           placeholder="https://example.com/hrvoice/webhook"
         />
       </Field>
-      <fieldset className="m-0 grid gap-1 border-0 p-0">
-        <legend className="mb-1 p-0 text-label font-medium text-text">Events</legend>
-        {WEBHOOK_EVENTS.map((ev) => (
-          <div key={ev}>
-            <Checkbox
-              label={<code className="font-mono text-[0.8125rem]">{ev}</code>}
-              checked={events.includes(ev)}
-              aria-describedby={`event-${ev}`}
-              onChange={(event) => {
-                setEventError(null);
-                setEvents((cur) => (event.target.checked ? [...cur, ev] : cur.filter((x) => x !== ev)));
-              }}
-            />
-            <p id={`event-${ev}`} className="m-0 -mt-2 pb-1 pl-[1.75rem] text-meta text-text-3">
-              {EVENT_INFO[ev]}
-            </p>
-          </div>
-        ))}
-        {eventError ? (
-          <p role="alert" className="m-0 text-meta text-status-danger-text">
-            {eventError}
-          </p>
-        ) : null}
-      </fieldset>
+      <div className="grid gap-1.5">
+        <span className="text-label font-medium text-text">What it hears about</span>
+        <EventPicker value={events} onChange={(next) => { setEvents(next); setEventError(null); }} canReadCalls={canReadCalls} error={eventError} />
+      </div>
       {formError ? <Alert kind="error">{formError}</Alert> : null}
       <DialogFooter>
         <Button type="button" variant="secondary" disabled={busy} onClick={onDone}>
@@ -794,7 +954,7 @@ function Usage() {
   return (
     <SettingsCard
       title="Usage"
-      description="Calls placed through the dashboard and the API. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Test calls never count."
+      description="Calls placed through the dashboard and the API, and the minutes they used. Minutes are counted by the second from when someone answers; calls of 10 seconds or less, unanswered calls and the first 10 minutes of practice calls use none."
     >
       <Field label="Month">
         <Select value={month} onChange={(event) => setMonth(event.target.value)}>
@@ -808,7 +968,7 @@ function Usage() {
       {usage.data ? (
         <dl className="m-0 grid grid-cols-2 gap-4" aria-live="polite">
           <Stat label="Calls placed" value={usage.data.callsPlaced} />
-          <Stat label="Completed calls" value={usage.data.completedScreens} />
+          <Stat label="Minutes used" value={usage.data.minutesUsed} />
         </dl>
       ) : (
         <LoadState query={usage} what="usage" />

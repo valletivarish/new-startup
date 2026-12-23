@@ -57,7 +57,7 @@ function Bars() {
 }
 
 /** The logo and the wordmark, 600, as a link (home by default), as the website's nav draws them. The name comes from lib/brand. */
-export function BrandLink({ href = '/', className, labelClassName }: BrandLinkProps) {
+export function BrandLink({ href = '/', className, labelClassName, name = BRAND.name }: BrandLinkProps & { name?: string }) {
   return (
     <Link
       href={href}
@@ -67,7 +67,7 @@ export function BrandLink({ href = '/', className, labelClassName }: BrandLinkPr
       )}
     >
       <Bars />
-      <span className={cn('truncate', labelClassName)}>{BRAND.name}</span>
+      <span className={cn('truncate', labelClassName)}>{name}</span>
     </Link>
   );
 }

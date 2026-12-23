@@ -17,14 +17,14 @@ export function publicOutboundDialMessage(input: {
   const raw = input.rawMessage ?? '';
   if (LINE_MISSING.test(raw)) {
     return (
-      'The phone line on this workspace is not valid anymore. ' +
-      'Ask an admin to reconnect the company phone number, then try Call phone again.'
+      'The phone line for your company is not working right now. ' +
+      'Ask us to fix it, then try Call phone again.'
     );
   }
   if (CARRIER_BLOCK.test(raw)) {
     return (
-      'The company phone line rejected this dial. ' +
-      'Finish business verification on the phone account, then try Call phone again.'
+      'This call could not be placed from our phone line. ' +
+      'Ask us to look at it, then try Call phone again.'
     );
   }
   return 'Could not start the phone call. Try again in a moment.';

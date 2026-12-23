@@ -18,10 +18,10 @@ const job = (over: Partial<Job>): Job => ({
 });
 
 describe('the Sample job in the web app', () => {
-  it('its Next line says "Hear a test call" and opens People, where the sample person is', () => {
+  it('its Next line says "Hear a practice call" and opens People, where the sample person is', () => {
     const sample = job({ isSample: true });
     expect(sampleNextAction(sample)).toEqual({
-      label: 'Hear a test call',
+      label: 'Hear a practice call',
       href: `/jobs/${toPublicId(sample.id)}/people`,
       tab: 'people',
     });

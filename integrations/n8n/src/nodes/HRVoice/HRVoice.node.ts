@@ -26,7 +26,7 @@ export class HRVoice implements INodeType {
     group: ['transform'],
     version: 1,
     subtitle: '={{$parameter["operation"]}}',
-    description: 'Phone-screen candidates and raise support tickets with HRVoice',
+    description: 'Phone-screen candidates, call people with an assistant, run campaigns and raise support tickets with HRVoice',
     defaults: { name: 'HRVoice' },
     inputs: ['main'],
     outputs: ['main'],
@@ -40,14 +40,19 @@ export class HRVoice implements INodeType {
         default: 'addCandidate',
         options: [
           { name: 'Add Candidate', value: 'addCandidate', action: 'Add a candidate to a job' },
+          { name: 'Add or Update Contact', value: 'addContact', action: 'Add a person, or update the one with this number' },
+          { name: 'Call Contact', value: 'callContact', action: 'Have an assistant call one person' },
           { name: 'Create Job', value: 'createJob', action: 'Create a job' },
           { name: 'Find Candidate', value: 'findCandidate', action: 'Find a candidate by your ID or phone' },
+          { name: 'Opt Contact Out', value: 'optOutContact', action: 'Stop calling a person' },
+          { name: 'Pause Campaign', value: 'pauseCampaign', action: 'Pause a campaign' },
           { name: 'Raise Support Ticket', value: 'raiseTicket', action: 'Raise a support ticket' },
+          { name: 'Start Campaign', value: 'startCampaign', action: 'Start a campaign' },
           {
             name: 'Start Screening Call',
             value: 'startCall',
             action: 'Start a screening call',
-            description: 'Calls are placed 9:00-20:00 India time; outside those hours the call waits until 9:00',
+            description: 'Calls are placed in your company’s calling hours; outside them the call waits until they open',
           },
         ],
       },
@@ -103,6 +108,52 @@ export class HRVoice implements INodeType {
           { displayName: 'Related Call ID', name: 'callId', type: 'string', default: '' },
         ],
       },
+      { displayName: 'Full Name', name: 'contactName', type: 'string', default: '', required: true, ...show('addContact') },
+      { displayName: 'Phone', name: 'contactPhone', type: 'string', default: '', required: true, ...show('addContact'),
+        description: 'With or without the country code, for example +91 98100 00701' },
+      {
+        displayName: 'The Person Agreed to Be Called',
+        name: 'contactConsent',
+        type: 'boolean',
+        default: false,
+        required: true,
+        description: 'Whether the person has agreed to calls from your company. Without it they can be saved but not called.',
+        ...show('addContact'),
+      },
+      {
+        displayName: 'Additional Fields',
+        name: 'contactFields',
+        type: 'collection',
+        placeholder: 'Add Field',
+        default: {},
+        ...show('addContact'),
+        options: [
+          { displayName: 'Country Code', name: 'countryCode', type: 'string', default: '+91' },
+          { displayName: 'Email', name: 'email', type: 'string', placeholder: 'name@email.com', default: '' },
+          { displayName: 'Your Contact ID', name: 'externalId', type: 'string', default: '' },
+        ],
+      },
+      { displayName: 'Contact ID', name: 'contactId', type: 'string', default: '', required: true, ...show('callContact', 'optOutContact') },
+      {
+        displayName: 'Assistant Name or ID',
+        name: 'agentId',
+        type: 'options',
+        typeOptions: { loadOptionsMethod: 'getAgents' },
+        default: '',
+        required: true,
+        description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+        ...show('callContact'),
+      },
+      {
+        displayName: 'Campaign Name or ID',
+        name: 'campaignId',
+        type: 'options',
+        typeOptions: { loadOptionsMethod: 'getCampaigns' },
+        default: '',
+        required: true,
+        description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+        ...show('startCampaign', 'pauseCampaign'),
+      },
       { displayName: 'Job Title', name: 'title', type: 'string', default: '', required: true, ...show('createJob') },
       {
         displayName: 'Must-Ask Questions',
@@ -123,6 +174,14 @@ export class HRVoice implements INodeType {
       async getJobs(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
         const { jobs } = (await hrvoice(this, 'GET', '/v1/jobs')) as { jobs: { id: string; title: string }[] };
         return jobs.map((j) => ({ name: j.title, value: j.id }));
+      },
+      async getAgents(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+        const { agents } = (await hrvoice(this, 'GET', '/v1/agents', undefined, { status: 'published', limit: 100 })) as { agents: { id: string; name: string }[] };
+        return agents.map((a) => ({ name: a.name, value: a.id }));
+      },
+      async getCampaigns(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+        const { campaigns } = (await hrvoice(this, 'GET', '/v1/campaigns', undefined, { limit: 100 })) as { campaigns: { id: string; name: string; status: string }[] };
+        return campaigns.map((c) => ({ name: `${c.name} (${c.status})`, value: c.id }));
       },
     },
   };
@@ -153,6 +212,20 @@ export class HRVoice implements INodeType {
           }
           const found = await hrvoice(this, 'GET', `/v1/jobs/${encodeURIComponent(p('jobId'))}/candidates`, undefined, { ...qs, limit: 10 });
           res = found['candidates'] as IDataObject[];
+        } else if (op === 'addContact') {
+          if (p('contactConsent') !== true) {
+            throw new NodeOperationError(this.getNode(), 'Turn on "The Person Agreed to Be Called" to save them as someone you may call.', { itemIndex: i });
+          }
+          res = await hrvoice(this, 'POST', '/v1/contacts', {
+            ...filled({ fullName: p('contactName'), phone: p('contactPhone'), ...(p('contactFields', {}) as IDataObject) }),
+            consent: { purpose: 'service', given: true },
+          });
+        } else if (op === 'callContact') {
+          res = await hrvoice(this, 'POST', '/v1/calls', { agentId: p('agentId'), contactId: p('contactId') });
+        } else if (op === 'optOutContact') {
+          res = await hrvoice(this, 'POST', `/v1/contacts/${encodeURIComponent(p('contactId'))}/opt-out`, {});
+        } else if (op === 'startCampaign' || op === 'pauseCampaign') {
+          res = await hrvoice(this, 'POST', `/v1/campaigns/${encodeURIComponent(p('campaignId'))}/${op === 'startCampaign' ? 'start' : 'pause'}`);
         } else if (op === 'raiseTicket') {
           res = await hrvoice(this, 'POST', '/v1/tickets', { ...filled({ body: p('body'), ...(p('ticketFields', {}) as IDataObject) }), channel: 'api' });
         } else if (op === 'createJob') {

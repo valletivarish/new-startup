@@ -6,7 +6,8 @@ import { z } from 'zod';
 
 type Sdk = Pick<
   HRVoice,
-  'createJob' | 'listJobs' | 'addCandidates' | 'startCall' | 'getCall' | 'getResults' | 'listCandidates' | 'getUsage'
+  | 'createJob' | 'listJobs' | 'addCandidates' | 'startCall' | 'getCall' | 'getResults' | 'listCandidates' | 'getUsage'
+  | 'agents' | 'contacts' | 'lists' | 'campaigns' | 'calls'
 >;
 
 interface Tool<S extends z.ZodRawShape> {
@@ -19,6 +20,21 @@ interface Tool<S extends z.ZodRawShape> {
 const tool = <S extends z.ZodRawShape>(t: Tool<S>) => t;
 
 const id = (what: string) => z.string().uuid().describe(what);
+const page = {
+  limit: z.number().int().min(1).max(100).optional().describe('Default 20.'),
+  cursor: z.string().optional().describe('nextCursor from the last page.'),
+};
+const only = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
+const Person = z.object({
+  fullName: z.string().min(1).max(200),
+  phone: z.string().min(1).max(30).describe('With or without the country code, e.g. +91 98100 00701.'),
+  countryCode: z.string().max(8).optional().describe('Default +91.'),
+  email: z.string().email().optional(),
+  externalId: z.string().min(1).max(200).optional().describe("The person's id in the user's own system."),
+  tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+  fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The workspace's own contact fields, by key."),
+});
 
 const Candidate = z.object({
   fullName: z.string().min(1).max(200),
@@ -78,8 +94,8 @@ export function tools(hv: Sdk) {
       title: 'Start screening call',
       description:
         'Queue a phone screening call to one candidate (who needs a phone number). The call runs in the background ' +
-        'and takes a few minutes; poll get_call or get_results. Outside 09:00-20:00 India time live calls are ' +
-        "scheduled for the next window. With a test key the call goes to HRVoice's fake line and is free.",
+        'and takes a few minutes; poll get_call or get_results. Outside the calling hours ' +
+        "the company set, live calls wait for the next window. With a practice key the call goes to a practice line and no one's phone rings.",
       inputSchema: { jobId: id('The job id.'), candidateId: id('The candidate id from add_candidates.') },
       readOnly: false,
       run: (a) => hv.startCall(a.jobId, a.candidateId),
@@ -135,6 +151,174 @@ export function tools(hv: Sdk) {
       },
       readOnly: true,
       run: (a) => hv.getUsage(a.month ? { month: a.month } : {}),
+    }),
+
+    // ---- Assistants, people, lists, campaigns and calls to people ----
+
+    list_assistants: tool({
+      title: 'List assistants',
+      description: "One page of this company's assistants (id, name, status, starting point, language). Pass status to filter.",
+      inputSchema: { status: z.enum(['draft', 'published', 'paused', 'archived']).optional(), ...page },
+      readOnly: true,
+      run: (a) => hv.agents.list(only(a)),
+    }),
+
+    create_assistant: tool({
+      title: 'Create assistant',
+      description:
+        'Make a draft assistant from a starting point (for example order_confirmation, appointment_reminder, reception). ' +
+        'Its words, steps and voice are edited in the HRVoice app; then publish_assistant makes it live.',
+      inputSchema: {
+        name: z.string().min(1).max(80),
+        startingPoint: z.string().min(1).max(40).optional().describe('A starting point key. Default blank.'),
+        language: z.enum(LANGUAGES).optional(),
+      },
+      readOnly: false,
+      run: (a) => hv.agents.create(only(a)),
+    }),
+
+    publish_assistant: tool({
+      title: 'Publish assistant',
+      description: 'Publish the newest draft (or versionId). An assistant that is not ready comes back with what to fix.',
+      inputSchema: { agentId: id('The assistant id.'), versionId: id('Optional: a version to publish.').optional() },
+      readOnly: false,
+      run: (a) => hv.agents.publish(a.agentId, a.versionId ? { versionId: a.versionId } : {}),
+    }),
+
+    add_contacts: tool({
+      title: 'Add contacts',
+      description:
+        'Add 1-100 people. Only call this after the user has confirmed each person agreed to be called (consent: true). ' +
+        'A number already in the workspace updates that person instead of adding a second. Returns each with its id and whether it was created.',
+      inputSchema: {
+        contacts: z.array(Person).min(1).max(100),
+        consent: z.literal(true).describe('The user confirms each person agreed to calls from this company.'),
+        purpose: z.enum(['service']).default('service').describe('Calls about something the person asked for. Sales calls are not available.'),
+      },
+      readOnly: false,
+      run: (a) => hv.contacts.createMany(a.contacts.map((c) => ({ ...only(c), consent: { purpose: a.purpose, given: true as const } }))),
+    }),
+
+    list_contacts: tool({
+      title: 'List contacts',
+      description: 'One page of people (id, name, tags, opted out). Phone and email show only if the key may read contact details.',
+      inputSchema: { externalId: z.string().optional(), listId: id('Only people on this list.').optional(), tag: z.string().optional(), optedOut: z.boolean().optional(), ...page },
+      readOnly: true,
+      run: (a) => hv.contacts.list(only(a)),
+    }),
+
+    opt_out_contact: tool({
+      title: 'Opt a contact out',
+      description: 'The person asked not to be called: their number goes on the do-not-call list and queued calls to them are cancelled. This cannot be undone through the API.',
+      inputSchema: { contactId: id('The contact id.'), note: z.string().max(200).optional() },
+      readOnly: false,
+      run: (a) => hv.contacts.optOut(a.contactId, a.note ? { note: a.note } : {}),
+    }),
+
+    create_contact_list: tool({
+      title: 'Create contact list',
+      description: 'Make a named list of people, for a campaign. The name is unique in the workspace.',
+      inputSchema: { name: z.string().min(1).max(80) },
+      readOnly: false,
+      run: (a) => hv.lists.create({ name: a.name }),
+    }),
+
+    add_to_contact_list: tool({
+      title: 'Add people to a list',
+      description: 'Put up to 500 people on a list.',
+      inputSchema: { listId: id('The list id.'), contactIds: z.array(id('A contact id.')).min(1).max(500) },
+      readOnly: false,
+      run: (a) => hv.lists.addMembers(a.listId, a.contactIds),
+    }),
+
+    call_contact: tool({
+      title: 'Call a contact',
+      description:
+        'An assistant calls one person. The call is queued and runs in the background: poll get_call. Every call passes the same checks ' +
+        '(consent, opt-out, calling hours, minutes). With a practice key it goes to a practice line and no phone rings.',
+      inputSchema: {
+        agentId: id('A published assistant.'),
+        contactId: id('The person to call.'),
+        variables: z.record(z.string(), z.string()).optional().describe('Up to 20 values the assistant can use on this call.'),
+        metadata: z.record(z.string(), z.string()).optional().describe('Up to 10 pairs, returned unchanged.'),
+      },
+      readOnly: false,
+      run: (a) => hv.calls.create(only(a)),
+    }),
+
+    list_calls: tool({
+      title: 'List calls',
+      description: 'One page of calls, newest first. Filter by time (from, to), status, assistant, contact or campaign.',
+      inputSchema: {
+        from: z.string().optional().describe('ISO 8601 time.'),
+        to: z.string().optional().describe('ISO 8601 time.'),
+        status: z.enum(['queued', 'scheduled', 'placing', 'placed', 'completed', 'skipped', 'failed', 'cancelled']).optional(),
+        agentId: id('Only this assistant.').optional(),
+        contactId: id('Only this person.').optional(),
+        campaignId: id('Only this campaign.').optional(),
+        ...page,
+      },
+      readOnly: true,
+      run: (a) => hv.calls.list(only(a)),
+    }),
+
+    create_campaign: tool({
+      title: 'Create campaign',
+      description: 'Make a draft campaign: a published assistant calls everyone on the lists. Nothing is called until start_campaign.',
+      inputSchema: {
+        name: z.string().min(1).max(100),
+        agentId: id('A published assistant.'),
+        listIds: z.array(id('A list id.')).min(1).max(10),
+        leaveOutListIds: z.array(id('A list to leave out.')).max(10).optional(),
+        maxConcurrent: z.number().int().min(1).optional().describe('Calls at once. Default 2.'),
+        details: z.record(z.string(), z.string()).optional().describe('Up to 20 values the assistant is told on every call.'),
+      },
+      readOnly: false,
+      run: (a) => hv.campaigns.create(only(a)),
+    }),
+
+    start_campaign: tool({
+      title: 'Start campaign',
+      description: 'Start calling the people on the campaign\'s lists. Every person passes the call checks first.',
+      inputSchema: { campaignId: id('The campaign id.') },
+      readOnly: false,
+      run: (a) => hv.campaigns.start(a.campaignId),
+    }),
+
+    pause_campaign: tool({
+      title: 'Pause campaign',
+      description: 'Stop dialling new people. Calls already on the line finish.',
+      inputSchema: { campaignId: id('The campaign id.') },
+      readOnly: false,
+      run: (a) => hv.campaigns.pause(a.campaignId),
+    }),
+
+    resume_campaign: tool({
+      title: 'Resume campaign',
+      description: 'Continue a paused campaign; the checks run again.',
+      inputSchema: { campaignId: id('The campaign id.') },
+      readOnly: false,
+      run: (a) => hv.campaigns.resume(a.campaignId),
+    }),
+
+    cancel_campaign: tool({
+      title: 'Cancel campaign',
+      description: 'Cancel for good. Only do this when the user has said so.',
+      inputSchema: { campaignId: id('The campaign id.') },
+      readOnly: false,
+      run: (a) => hv.campaigns.cancel(a.campaignId),
+    }),
+
+    get_campaign_results: tool({
+      title: 'Get campaign results',
+      description: 'The campaign (its counts of waiting, calling, done, not connected and skipped) and one page of how each person ended up.',
+      inputSchema: { campaignId: id('The campaign id.'), outcome: z.string().optional(), ...page },
+      readOnly: true,
+      run: async (a) => {
+        const { campaignId, ...query } = a;
+        const [campaign, results] = await Promise.all([hv.campaigns.get(campaignId), hv.campaigns.results(campaignId, only(query))]);
+        return { campaign, ...results };
+      },
     }),
   };
 }

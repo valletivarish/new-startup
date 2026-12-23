@@ -14,7 +14,6 @@ export const STATE_DIR = path.join(__dirname, '.state');
 export const OWNER_STATE = path.join(STATE_DIR, 'owner-session.json');
 const ACCOUNT_FILE = path.join(STATE_DIR, 'account.json');
 const HITS_FILE = path.join(STATE_DIR, 'hits.jsonl');
-export const FINDINGS_DIR = path.join(__dirname, 'findings');
 
 /** Where this run's webhook endpoint points; 06 listens there. */
 export const HOOK_PORT = 4351;
@@ -118,6 +117,16 @@ interface Fixtures {
   netWatch: void;
 }
 
+// The first-visit tour would cover the page; every browser here has seen it.
+function skipTour(context: BrowserContext) {
+  return context.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      return key.startsWith('tour.done.') ? '1' : get.call(this, key);
+    };
+  });
+}
+
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   seen: async ({}, use) => {
@@ -136,6 +145,7 @@ export const test = base.extend<Fixtures>({
       const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
       opened.push(context);
       watch(context, seen);
+      await skipTour(context);
       return { context, page: await context.newPage() };
     });
     await Promise.all(opened.map((c) => c.close()));
@@ -143,6 +153,7 @@ export const test = base.extend<Fixtures>({
   netWatch: [
     async ({ context, seen, allowList }, use, testInfo) => {
       watch(context, seen);
+      await skipTour(context);
       await use();
       // Let the last requests of the test land (a screen can update before the server has answered).
       const pending = inflight.get(seen);
@@ -166,13 +177,22 @@ export const test = base.extend<Fixtures>({
 
 // --- UI helpers --------------------------------------------------------------------
 
-export async function signUp(page: Page, a: Pick<Account, 'name' | 'email' | 'password' | 'company'>) {
+/** Sign-up asks one thing at a time: answers the first three questions and stops at the password. */
+export async function answerSignUp(page: Page, name: string, company: string, email: string) {
   await page.goto('/login?mode=register');
-  await page.getByLabel('Your name').fill(a.name);
-  await page.getByLabel('Company name').fill(a.company);
-  await page.getByLabel('Email').fill(a.email);
+  for (const [label, value] of [['Your name', name], ['Company name', company], ['Email', email]] as const) {
+    await page.getByLabel(label).fill(value);
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+}
+
+export async function signUp(page: Page, a: Pick<Account, 'name' | 'email' | 'password' | 'company'>) {
+  await answerSignUp(page, a.name, a.company, a.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(a.password);
+  await page.getByRole('checkbox', { name: /I agree to the Terms/ }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
+  // Sign-up ends on "What do you want to start with?"; the same question waits on the first screen.
+  await page.getByRole('button', { name: 'Skip for now' }).click({ timeout: 30_000 });
   await page.waitForURL('**/jobs', { timeout: 30_000 });
 }
 
@@ -191,8 +211,8 @@ export async function signOut(page: Page) {
 
 /** Creates a job from the Jobs page and returns its path (/jobs/<id>/setup). */
 export async function createJob(page: Page, title: string): Promise<string> {
-  await page.goto('/jobs');
-  await page.getByRole('button', { name: 'Create job' }).first().click();
+  // The same link the setup steps use; it works whether or not the header shows its Create job button.
+  await page.goto('/jobs?create=1');
   await page.getByRole('textbox', { name: 'Job title' }).fill(title);
   await page.getByRole('dialog').getByRole('button', { name: 'Create job' }).click();
   await page.waitForURL(/\/jobs\/[^/]+\/setup/, { timeout: 30_000 });
@@ -208,6 +228,14 @@ export async function gotoJobTab(page: Page, jobPath: string, tab: 'setup' | 'pe
   await expect(page.getByRole('navigation', { name: 'Job sections' })).toBeVisible();
 }
 
+/** Opens a card on Set up (they start closed once a description is saved). Does nothing if it is open. */
+export async function openStep(page: Page, name: string) {
+  const toggle = page.getByRole('region', { name }).locator('h2').getByRole('button').first();
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Adds one person through Add people > Add one person. */
 export async function addOnePerson(page: Page, name: string, mobile: string) {
   await page.getByRole('button', { name: 'Add people' }).first().click();
@@ -219,15 +247,21 @@ export async function addOnePerson(page: Page, name: string, mobile: string) {
   await expect(dialog).toBeHidden();
 }
 
-/** The body text of the most recent email the worker printed to its log (console transport) to this address. */
-export function lastEmailTo(email: string, subject: RegExp): string | null {
+/** Where the worker log ends now: pass it to lastEmailTo as `since`, taken before the step that sends the mail, so an older mail is never picked. */
+export function emailLogMark(): number {
+  return WORKER_LOG && fs.existsSync(WORKER_LOG) ? fs.statSync(WORKER_LOG).size : 0;
+}
+
+/** The body text of the most recent email the worker printed to its log (console transport) to this address, after byte `since`. */
+export function lastEmailTo(email: string, subject: RegExp, since = 0): string | null {
   if (!WORKER_LOG || !fs.existsSync(WORKER_LOG)) return null;
-  const lines = fs.readFileSync(WORKER_LOG, 'utf8').split('\n').reverse();
+  const lines = fs.readFileSync(WORKER_LOG).subarray(since).toString('utf8').split('\n').reverse();
   for (const line of lines) {
-    if (!line.includes('console transport') || !line.includes(email)) continue;
+    if (!line.includes('console transport')) continue;
     try {
       const j = JSON.parse(line) as { subject: string; body: string; to: string };
-      if (j.to === email && subject.test(j.subject)) return j.body;
+      // The log hides the address when its redaction is on; the specs run one at a time, so the latest mail with this subject is theirs.
+      if ((j.to === email || j.to === '[redacted]') && subject.test(j.subject)) return j.body;
     } catch {
       /* not a JSON line */
     }
@@ -239,10 +273,6 @@ export async function expectNoPageErrors(page: Page) {
   await expect(page.getByText(/something went wrong|application error/i)).toHaveCount(0);
 }
 
-export function shot(name: string) {
-  fs.mkdirSync(FINDINGS_DIR, { recursive: true });
-  return path.join(FINDINGS_DIR, `${name}.png`);
-}
 
 /** Signs the platform admin in (creating the account the first time this stack sees it). */
 export async function adminSession(page: Page, allow: (status: number, match: RegExp) => void) {
@@ -261,12 +291,11 @@ export async function adminSession(page: Page, allow: (status: number, match: Re
 
 
 /** Makes `company` the active workspace of a signed-in person who belongs to several. */
-export async function switchToWorkspace(page: Page, company: string) {
+export async function switchToWorkspace(page: Page, company: string | RegExp) {
   await page.goto('/jobs');
   const side = page.getByRole('complementary', { name: 'Sidebar' });
   if (await side.getByText(company).isVisible().catch(() => false)) return;
   await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Switch workspace' }).hover();
-  await page.getByRole('menuitemradio').or(page.getByRole('menuitem')).filter({ hasText: company }).first().click();
+  await page.getByRole('menuitemradio').filter({ hasText: company }).first().click();
   await expect(side.getByText(company)).toBeVisible();
 }

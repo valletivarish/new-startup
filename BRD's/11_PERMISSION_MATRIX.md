@@ -75,6 +75,17 @@
 | `candidates.update` | ✅ | ✅ | · | · | ✅ | · | · |
 | `candidates.delete` | ✅ | ✅ | · | · | · | · | · |
 | `candidates.export` | ✅ | ✅ | · | · | ✅ | · | · |
+| **Contacts** *(22 Dec 2026, migration 0055: the same holders as the matching `candidates.*` row; `contacts.read` lists the opt-out numbers)* | | | | | | | |
+| `contacts.read` | ✅ | ✅ | ✅ | · | ✅ | ✅ | · |
+| `contacts.create` | ✅ | ✅ | · | · | ✅ | · | · |
+| `contacts.update` | ✅ | ✅ | · | · | ✅ | · | · |
+| `contacts.delete` | ✅ | ✅ | · | · | · | · | · |
+| `contacts.export` *(sensitive)* | ✅ | ✅ | · | · | ✅ | · | · |
+| **Campaigns** *(23 Dec 2026, migration 0063: read, create and update follow `jobs.*`; `run` is start, schedule, pause, resume, cancel and retry, and follows `calls.initiate`)* | | | | | | | |
+| `campaigns.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `campaigns.create` | ✅ | ✅ | · | · | ✅ | · | · |
+| `campaigns.update` | ✅ | ✅ | · | · | ✅ | · | · |
+| `campaigns.run` | ✅ | ✅ | · | · | ✅ | · | · |
 | **Calls** | | | | | | | |
 | `calls.read` *(metadata only)* | ✅ | ✅ | ✅ | · | ✅ | ✅ | ✅ |
 | `calls.read_transcript` | ✅ | ✅ | ✅ | · | ✅ | · | · |

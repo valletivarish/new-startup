@@ -8,6 +8,7 @@
  * the authenticated user.
  */
 
+import type { CallingWindow } from '../integrations/calling-hours.js';
 import { randomUUID } from 'node:crypto';
 import {
   sql,
@@ -32,8 +33,18 @@ export interface OrganizationSummary {
 export interface OrganizationSettings {
   /** Move candidates who meet all of a job's requirements forward automatically. */
   readonly autoAdvanceMeetsAll: boolean;
-  /** The voice new jobs start with (kore = female, iapetus = male). */
+  /** The voice new jobs start with (hiring/voice.ts). */
   readonly defaultVoice: string;
+  /** The hours of the day, India time, in which calls go out. 0 to 24 is any hour. */
+  readonly callingHours: CallingWindow;
+  /** How many more times HRVoice rings a person who did not pick up, 0 to 3. */
+  readonly callAgainTimes: number;
+  /** The number HRVoice assigned this company for forwarded calls (+digits), or null. */
+  readonly incomingNumber: string | null;
+  /** The number the company already gives out and forwards to HRVoice (+digits), or null. */
+  readonly companyNumber: string | null;
+  /** Days to keep call audio and transcripts after a call; null keeps them until someone deletes them. */
+  readonly recordingsKeptDays: number | null;
 }
 
 /** Where a person with no workspace lost access, for the one plain line that says so. */
@@ -92,9 +103,18 @@ export interface OrganizationsService {
     readonly actorUserId: string;
     readonly autoAdvanceMeetsAll?: boolean;
     readonly defaultVoice?: string;
+    readonly callingHours?: CallingWindow;
+    readonly callAgainTimes?: number;
+    /** Digits, country code first (see phoneDigits); null clears it. */
+    readonly companyNumber?: string | null;
+    /** Days to keep recordings and transcripts; null keeps them (nothing is erased until this is set). */
+    readonly recordingsKeptDays?: number | null;
   }): Promise<OrganizationSettings>;
 
-  /** Owner-only hard delete. Memberships and tenant rows cascade. */
+  /**
+   * Owner-only hard delete. Memberships and tenant rows cascade. The workspace's stored files (recordings,
+   * documents) are deleted first; if one cannot be, this throws and nothing is removed.
+   */
   remove(organizationId: string, actorUserId: string): Promise<void>;
 
   /** Validate membership and return the org id to activate, or throw. */
@@ -115,6 +135,8 @@ export function createOrganizationsService(
   audit: AuditService,
   /** Runs once for a brand-new workspace (never for existing ones); a failure never blocks signup. */
   onCreated?: (workspace: { organizationId: string; userId: string }) => Promise<void>,
+  /** Deletes every file the workspace has in storage; throws if any remains (privacy/erase.ts eraseWorkspaceFiles). */
+  deleteFiles?: (organizationId: string) => Promise<void>,
 ): OrganizationsService {
   const service: OrganizationsService = {
     async listForUser(userId) {
@@ -280,20 +302,64 @@ export function createOrganizationsService(
 
     async getSettings(organizationId) {
       const rows = await withoutTenantContext(database.db, async (tx) =>
-        tx.execute<{ auto_advance_meets_all: boolean; default_voice_id: string | null }>(sql`
-          select auto_advance_meets_all, default_voice_id from organizations where id = ${organizationId}
+        tx.execute<{
+          auto_advance_meets_all: boolean;
+          default_voice_id: string | null;
+          calling_start_hour: number;
+          calling_end_hour: number;
+          call_again_times: number;
+          company_phone: string | null;
+          recordings_kept_days: number | null;
+        }>(sql`
+          select auto_advance_meets_all, default_voice_id, calling_start_hour, calling_end_hour, call_again_times, company_phone,
+                 recordings_kept_days
+          from organizations where id = ${organizationId}
         `),
       );
       if (!rows[0]) throw ApiError.notFound('Company');
-      return { autoAdvanceMeetsAll: rows[0].auto_advance_meets_all, defaultVoice: resolveVoice(null, rows[0].default_voice_id) };
+      const numbers = await withTenantContext(
+        database.db,
+        { organizationId, userId: '00000000-0000-0000-0000-000000000000' },
+        (tx) =>
+          tx.execute<{ number: string }>(sql`
+            select number from inbound_numbers where organization_id = ${organizationId}
+            order by created_at limit 1
+          `),
+      );
+      return {
+        autoAdvanceMeetsAll: rows[0].auto_advance_meets_all,
+        defaultVoice: resolveVoice(null, rows[0].default_voice_id),
+        callingHours: { startHour: Number(rows[0].calling_start_hour), endHour: Number(rows[0].calling_end_hour) },
+        callAgainTimes: Number(rows[0].call_again_times),
+        incomingNumber: numbers[0] ? `+${numbers[0].number}` : null,
+        companyNumber: rows[0].company_phone ? `+${rows[0].company_phone}` : null,
+        recordingsKeptDays: rows[0].recordings_kept_days === null ? null : Number(rows[0].recordings_kept_days),
+      };
     },
 
-    async updateSettings({ organizationId, actorUserId, autoAdvanceMeetsAll, defaultVoice }) {
+    async updateSettings({ organizationId, actorUserId, autoAdvanceMeetsAll, defaultVoice, callingHours, callAgainTimes, companyNumber, recordingsKeptDays }) {
       await withoutTenantContext(database.db, async (tx) => {
+        if (companyNumber !== undefined) {
+          // One company per number: a number already set up elsewhere is refused, never moved.
+          const taken = companyNumber
+            ? await tx.execute(sql`
+                select 1 from organizations where company_phone = ${companyNumber} and id <> ${organizationId}`)
+            : [];
+          if (taken.length > 0) throw ApiError.conflict('That number is already set up for another company.');
+          await tx.execute(sql`
+            update organizations set company_phone = ${companyNumber}, updated_at = now() where id = ${organizationId}`);
+        }
+        if (recordingsKeptDays !== undefined) {
+          await tx.execute(sql`
+            update organizations set recordings_kept_days = ${recordingsKeptDays}, updated_at = now() where id = ${organizationId}`);
+        }
         await tx.execute(sql`
           update organizations set
             auto_advance_meets_all = coalesce(${autoAdvanceMeetsAll ?? null}, auto_advance_meets_all),
             default_voice_id = coalesce(${defaultVoice ?? null}, default_voice_id),
+            calling_start_hour = coalesce(${callingHours?.startHour ?? null}, calling_start_hour),
+            calling_end_hour = coalesce(${callingHours?.endHour ?? null}, calling_end_hour),
+            call_again_times = coalesce(${callAgainTimes ?? null}, call_again_times),
             updated_at = now()
           where id = ${organizationId}
         `);
@@ -304,12 +370,21 @@ export function createOrganizationsService(
         eventType: 'organization.settings_updated',
         resourceType: 'organization',
         resourceId: organizationId,
-        metadata: { ...(autoAdvanceMeetsAll !== undefined ? { autoAdvanceMeetsAll } : {}), ...(defaultVoice ? { defaultVoice } : {}) },
+        metadata: {
+          ...(autoAdvanceMeetsAll !== undefined ? { autoAdvanceMeetsAll } : {}),
+          ...(defaultVoice ? { defaultVoice } : {}),
+          ...(callingHours ? { callingStartHour: callingHours.startHour, callingEndHour: callingHours.endHour } : {}),
+          ...(callAgainTimes !== undefined ? { callAgainTimes } : {}),
+          ...(companyNumber !== undefined ? { companyNumberChanged: true } : {}),
+          ...(recordingsKeptDays !== undefined ? { recordingsKeptDays } : {}),
+        },
       });
       return this.getSettings(organizationId);
     },
 
     async remove(organizationId, actorUserId) {
+      // Files first: the rows that name them go with the workspace, so a file left behind could never be found again.
+      await deleteFiles?.(organizationId);
       await audit.record({
         organizationId,
         actorUserId,

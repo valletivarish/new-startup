@@ -42,9 +42,14 @@ import type {
   VoiceProvisionSnapshot,
 } from './types.js';
 import { toE164Phone } from './phone-e164.js';
-import { assertWithinLimits, assertWithinTestLimits } from '../../integrations/call-limits.js';
+import { assertWithinLimits, assertWithinLimitsLocked, assertWithinTestLimits } from '../../integrations/call-limits.js';
+import { assertCallsNotBlocked, createCallGate, gateRefusal } from '../../integrations/call-gate.js';
+import { candidateTarget } from '../../contacts/call-targets.js';
+import type { CallGate, CallHangUp } from '../../contacts/types.js';
 import { buildVoiceProvisionConfig } from './provision-config.js';
 import { referenceDocumentsBlock } from '../../hiring/guardrails.js';
+import { LOOK_UP } from '../../calls/call-tools.js';
+import { INLINE_DOCS_WORDS, languageOfText, lookUpNote, wordCount } from '../../knowledge/look-up.js';
 import {
   COMPANY_DOCS_PROMPT_MAX,
   JD_PROMPT_MAX,
@@ -59,11 +64,12 @@ import { buildVoiceProvisionSnapshot } from './provision-snapshot.js';
 import type { CostService } from '../../costs/costs.service.js';
 import type { Telephony } from '../../telephony/index.js';
 import type { VoiceEngine } from '../../costs/pricing.js';
+import type { CreditsService } from '../../credits/credits.service.js';
 import { SCREENING_LANGUAGES, type ScreeningLanguage } from '../../hiring/jobs.service.js';
 import { resolveVoice, resolveVoiceStyle, voiceName, voiceSpeaker } from '../../hiring/voice.js';
 import { parseStoredRequirements, type JobRequirements } from '../../hiring/requirements.js';
 import { assertNotSampleForRealCall, SAMPLE_TEST_CALLS_PER_DAY } from '../../hiring/sample-job.js';
-import { istMidnight, nextCallingTime } from '../../integrations/calling-hours.js';
+import { IST_DAY_START, istMidnight } from '../../integrations/calling-hours.js';
 import { localizeGreeting, sttProviderFor } from '../own-loop/call-language.js';
 
 /** Longest a baseline (ElevenLabs) call may run: the provider setting, never above the 6-minute cap. */
@@ -75,9 +81,11 @@ export function baselineMaxCallSeconds(e: {
   return Math.min(Math.max(e.ELEVENLABS_MAX_TEST_MINUTES, e.ELEVENLABS_MAX_PHONE_MINUTES) * 60, e.VOICE_MAX_CALL_SECONDS);
 }
 
-/** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Name>`. */
+/** Google Chirp 3 HD voice id for a call: `<code>-IN-Chirp3-HD-<Name>`. A voice Google lacks gets Kore or Iapetus. */
 export function googleVoiceId(language: string, persona: string): string {
-  return `${language}-IN-Chirp3-HD-${voiceName(persona)}`;
+  const name = voiceName(persona);
+  const google = ELEVENLABS_VOICE_IDS[name.toLowerCase()] ? (voiceSpeaker(persona) === 'man' ? 'Iapetus' : 'Kore') : name;
+  return `${language}-IN-Chirp3-HD-${google}`;
 }
 
 /** Catalog voices ElevenLabs speaks (Indian-accent library voices, usable by id without adding). */
@@ -87,6 +95,18 @@ export const ELEVENLABS_VOICE_IDS: Partial<Record<string, string>> = {
   raju: '3gsg3cxXyFLcGIfNbM6C',
   aakash: 'MXGyTMlsvQgQ4BL0emIa',
 };
+
+/** The own-loop engine and voice for a call that isn't a screening (the receptionist), in English. */
+export function plainCallVoice(persona: string): { engine: string; voiceId: string; premium: boolean } {
+  const eleven = ELEVENLABS_VOICE_IDS[persona];
+  return eleven
+    ? { engine: 'own_loop_elevenlabs_voice', voiceId: eleven, premium: true }
+    : { engine: 'own_loop_google_voice', voiceId: googleVoiceId('en', persona), premium: false };
+}
+
+/** A call that costs us more a minute (an ElevenLabs voice or the Google listener): billed at the premium rate (credits/rating.ts). */
+export const isPremiumCall = (engine: string, sttProvider: string) =>
+  engine === 'own_loop_elevenlabs_voice' || sttProvider === 'google';
 
 /** Job / agent language tag ('en-IN', 'hi', 'ta-IN', …) → screening language code; unknown → en. */
 export function screeningLanguageOf(tag: string): ScreeningLanguage {
@@ -234,8 +254,18 @@ export interface VoiceSessionService {
      * `testCallId`: a test-key call on the fake line — always the own loop
      * (Sarvam voice), is_test, no limits, no phone needed, and no dial: the
      * session goes live under this id and the caller starts the fake line.
+     * `inbound`: the candidate rang us (an incoming call already on the line, see
+     * OwnLoopService.answerIncomingCall). Same checks except calling hours (an incoming call
+     * is answered at any hour), own loop only, and no dial: the session is keyed by the
+     * carrier's call id so the media stream finds it.
      */
-    options: { jobId: string; candidateId: string; now?: Date; testCallId?: string },
+    options: {
+      jobId: string;
+      candidateId: string;
+      now?: Date;
+      testCallId?: string;
+      inbound?: { callId: string; provider: string; calledNumber: string; answeredNumber?: string };
+    },
   ): Promise<{ voiceSessionId: string; voiceSession: VoiceSessionResult }>;
 
   /** Whether live outbound dialing is configured for this deployment. */
@@ -329,7 +359,17 @@ export function createVoiceSessionService(
   onCallEnded: (organizationId: string, voiceSessionId: string) => Promise<void> = async () => {},
   /** Own-loop calls keep their audio here; the provider's calls are fetched from the provider. */
   recordings?: Pick<RecordingStore, 'read' | 'has'>,
+  /** Minutes: reserved before a real call's session is inserted, settled when it ends. */
+  credits?: Pick<CreditsService, 'reserve' | 'assertCanDial' | 'assertTestMinutesLeft' | 'maxCallSeconds' | 'settle'>,
+  /** Every outgoing call passes it (ADR-013). Built from the settings here when not given. */
+  gateOverride?: CallGate,
+  /** Ends a live call at the carrier. Not wired (telephony/): "End" then only closes the record, as before. */
+  hangUp?: CallHangUp,
 ): VoiceSessionService {
+  const gate =
+    gateOverride ??
+    createCallGate({ database, countryCodes: env.CALL_COUNTRY_CODES, serviceConsentDays: env.CONSENT_SERVICE_DAYS, hoursEnforced: env.CALLING_HOURS_ENFORCED });
+
   /** Ledger writes never break a call flow; the dashboard can be re-derived. */
   async function recordCost(organizationId: string, voiceSessionId: string): Promise<void> {
     try {
@@ -337,9 +377,38 @@ export function createVoiceSessionService(
     } catch {
       /* cost ledger is best-effort */
     }
+    // ElevenLabs calls settle here, from the provider's duration; own-loop calls settle from the
+    // bot's and carrier's figures (own-loop.service.ts). settle ignores calls still running.
+    try {
+      const engine = await withTenantContext(
+        database.db,
+        { organizationId, userId: SYSTEM_ACTOR_ID },
+        (tx) => tx.execute<{ provider: string }>(sql`select provider from voice_sessions where id = ${voiceSessionId} and organization_id = ${organizationId}`),
+      );
+      if (engine[0]?.provider === 'elevenlabs') await credits?.settle(organizationId, voiceSessionId);
+    } catch {
+      /* settled again on the next end event or sweep */
+    }
   }
 
   const recordingChecks = new Map<string, { has: boolean; at: number }>();
+
+  /**
+   * The gate for a candidate: workspace, number, country, opt-out, consent, hours (ADR-013). Asked when a
+   * call is requested and again just before the dial, because an opt-out can arrive in between.
+   */
+  async function assertGateAllows(actor: Actor, candidateId: string | undefined, at: Date): Promise<void> {
+    const target = candidateId
+      ? await withTenantContext(
+          database.db,
+          { organizationId: actor.organizationId, userId: actor.userId },
+          (tx) => candidateTarget(tx, actor.organizationId, candidateId),
+        )
+      : null;
+    if (!target) throw ApiError.notFound('Job candidate');
+    const answer = await gate.check(actor, { phone: target.phone, purpose: 'service', consentedAt: target.consentedAt, at });
+    if (!answer.ok) throw gateRefusal(answer);
+  }
 
   /** The checks every real phone call passes before anything is dialled (also run, dry, by whyCannotCall). */
   async function assertRealCallAllowed(
@@ -347,17 +416,19 @@ export function createVoiceSessionService(
     jobId: string,
     candidateId: string | undefined,
     at: Date,
+    inbound = false,
   ): Promise<void> {
     // People closed in a connected hiring system are never dialled.
     if (candidateId) await assertNotClosedInZoho(database, actor, candidateId);
     await assertNotSampleForRealCall(database, actor, jobId);
-    // Privacy and Terms promise calls only between 9 am and 8 pm India time.
-    if (env.CALLING_HOURS_ENFORCED && nextCallingTime(at)) {
-      throw ApiError.conflict('Calls go out between 9 am and 8 pm India time. Try again after 9 am.');
-    }
+    // An incoming call is answered at any hour and needs no consent, but a stopped company answers nothing.
+    if (inbound) await assertCallsNotBlocked(database, actor.organizationId);
+    else await assertGateAllows(actor, candidateId, at);
     guardEnabled();
-    // Company call limits (org_call_limits) cover dashboard and /v1 calls alike.
+    // Company call limits (org_call_limits) cover dashboard and /v1 calls alike. A look here; the dial counts again under a lock.
     await assertWithinLimits(database, actor.organizationId, at);
+    // Minutes left (the dial itself re-checks under a lock).
+    await credits?.assertCanDial(actor.organizationId, at);
     // A job flagged as not a hiring role (hiring/job-purpose.ts) never places a real candidate call.
     const flagged = await withTenantContext(
       database.db,
@@ -491,14 +562,14 @@ export function createVoiceSessionService(
           where vs.status in ('active', 'pending') and s.channel = 'phone' and not vs.is_test
         ) as active_phone,
         count(*) filter (
-          where vs.started_at >= current_date and s.channel = 'browser'
+          where vs.started_at >= ${IST_DAY_START} and s.channel = 'browser'
         ) as today_browser,
         count(*) filter (
-          where vs.started_at >= current_date and s.channel = 'phone' and not vs.is_test
+          where vs.started_at >= ${IST_DAY_START} and s.channel = 'phone' and not vs.is_test
         ) as today_phone,
         coalesce(
           sum(vs.duration_seconds) filter (
-            where vs.started_at >= current_date and s.channel = 'browser'
+            where vs.started_at >= ${IST_DAY_START} and s.channel = 'browser'
           ),
           0
         ) / 60 as today_browser_minutes
@@ -524,7 +595,7 @@ export function createVoiceSessionService(
   async function resolveScreeningPlan(
     actor: Actor,
     agentId: string,
-    options: { knowledgeSnapshot?: KnowledgeSnapshot; jobId?: string } = {},
+    options: { knowledgeSnapshot?: KnowledgeSnapshot; jobId?: string; /** Our own voice loop: documents past 350 words are looked up during the call. */ lookUp?: boolean } = {},
   ) {
 
       // Resolve the published agent version + its evaluation criteria.
@@ -614,6 +685,7 @@ export function createVoiceSessionService(
             where a.agent_id = ${agentId}
               and a.organization_id = ${actor.organizationId}
               and s.status <> 'archived'
+            order by a.position, a.created_at, a.id
           `),
       );
       const agentKnowledgeSourceIds = [
@@ -765,8 +837,23 @@ export function createVoiceSessionService(
         async (tx) =>
           loadPromptKnowledge(tx, actor.organizationId, companySourceIds, COMPANY_DOCS_PROMPT_MAX, 'company'),
       );
-      const companyFacts = company.content;
+      let companyFacts = company.content;
       knowledgeIssues.push(...company.issues);
+
+      // Documents past about 350 words are not pasted into every turn: the call looks them up (I6). The job
+      // description below stays whole in the prompt either way.
+      let lookUp: { language: string | null } | null = null;
+      const ownContent = options.knowledgeSnapshot ? '' : (knowledgeSnapshot?.content ?? '');
+      if (
+        options.lookUp &&
+        (wordCount(ownContent) + wordCount(companyFacts) > INLINE_DOCS_WORDS || knowledgeIssues.some((i) => i.reason === 'too_long'))
+      ) {
+        lookUp = { language: languageOfText(`${ownContent}\n${companyFacts}`) };
+        companyFacts = '';
+        if (!options.knowledgeSnapshot) knowledgeSnapshot = undefined;
+        // Searched, so nothing is "left out": only a document still being read, or failed, is worth a warning.
+        for (let n = knowledgeIssues.length - 1; n >= 0; n--) if (knowledgeIssues[n]!.reason === 'too_long') knowledgeIssues.splice(n, 1);
+      }
 
       // Saved description is what HR wrote. Screens use it while the
       // searchable copy is still being filed.
@@ -812,6 +899,7 @@ export function createVoiceSessionService(
         provisionFields,
         screeningLanguage,
         requirements,
+        lookUp,
       };
   }
 
@@ -1037,6 +1125,8 @@ export function createVoiceSessionService(
               and s.started_by_user_id = ${actor.userId}
           `);
           const counts = await countVoiceUsage(tx, actor.organizationId);
+          const testLeft = await credits?.assertTestMinutesLeft(tx, actor.organizationId);
+          const testCap = credits && testLeft !== undefined ? Math.max(1, Math.min(Math.floor(testLeft), await credits.maxCallSeconds(tx, actor.organizationId))) : null;
 
           if (counts.activeBrowser >= 1) {
             throw ApiError.conflict(
@@ -1045,12 +1135,12 @@ export function createVoiceSessionService(
           }
           if (counts.todayBrowser >= env.ELEVENLABS_DAILY_TEST_SESSIONS) {
             throw ApiError.conflict(
-              `Your workspace has used its ${env.ELEVENLABS_DAILY_TEST_SESSIONS} test calls for today. Try again tomorrow.`,
+              `Your company has used its ${env.ELEVENLABS_DAILY_TEST_SESSIONS} practice calls for today. Try again tomorrow.`,
             );
           }
           if (counts.todayBrowserMinutes >= env.ELEVENLABS_DAILY_TEST_MINUTES) {
             throw ApiError.conflict(
-              `Your workspace has used its ${env.ELEVENLABS_DAILY_TEST_MINUTES} test-call minutes for today. Try again tomorrow.`,
+              `Your company has used its ${env.ELEVENLABS_DAILY_TEST_MINUTES} practice-call minutes for today. Try again tomorrow.`,
             );
           }
 
@@ -1117,7 +1207,9 @@ export function createVoiceSessionService(
                job_id, candidate_id, provision_snapshot)
             values (
               ${actor.organizationId}, ${localSessionId}, ${deploymentId}, 'elevenlabs', 'pending',
-              ${jobId ?? null}, ${candidateId ?? null}, ${snapshotJson}::jsonb
+              ${jobId ?? null}, ${candidateId ?? null},
+              -- A test call may not run past the free test time left (the own-loop cap reads this).
+              ${snapshotJson}::jsonb || jsonb_strip_nulls(jsonb_build_object('maxCallSeconds', ${testCap}::int))
             )
             returning id, organization_id, session_id, deployment_id, provider,
                       external_conversation_id, status,
@@ -1203,10 +1295,10 @@ export function createVoiceSessionService(
     },
 
     async startOutboundPhoneCall(actor, agentId, options) {
-      const { jobId, candidateId, testCallId } = options;
+      const { jobId, candidateId, testCallId, inbound } = options;
       const isTest = testCallId !== undefined;
       const at = options.now ?? new Date();
-      if (!isTest) await assertRealCallAllowed(actor, jobId, candidateId, at);
+      if (!isTest) await assertRealCallAllowed(actor, jobId, candidateId, at, Boolean(inbound));
       else if (candidateId) await assertNotClosedInZoho(database, actor, candidateId);
       if (isTest) {
         // Test calls run only on the own loop (no ElevenLabs needed) and have their own caps.
@@ -1242,9 +1334,12 @@ export function createVoiceSessionService(
       const catalogVoice = engine === 'own_loop_google_voice' || (engine === 'own_loop_elevenlabs_voice' && Boolean(ELEVENLABS_VOICE_IDS[persona]));
       const ownLoop = engine !== 'elevenlabs_agent';
 
+      if (inbound && !ownLoop) {
+        throw ApiError.conflict('Incoming calls run on the own voice loop, which is off for this job.');
+      }
       if (!isTest && !lineConnected(engine)) {
         throw ApiError.conflict(
-          'Live phone calling is not connected for this company yet. Use a browser screen for now, or ask us to connect a phone line.',
+          'Real phone calls are not switched on for you yet. Practice calls work now.',
         );
       }
 
@@ -1275,7 +1370,7 @@ export function createVoiceSessionService(
       let externalAgentId: string | null = null;
       if (ownLoop) {
         // Same script as the baseline, no provider agent: apps/voice runs it.
-        const plan = await resolveScreeningPlan(actor, agentId, { jobId });
+        const plan = await resolveScreeningPlan(actor, agentId, { jobId, lookUp: true });
         const voiceId =
           engine === 'own_loop_google_voice'
             ? googleVoiceId(plan.screeningLanguage, persona)
@@ -1302,12 +1397,18 @@ export function createVoiceSessionService(
           knowledgeSourceIds: plan.knowledgeSourceIds,
           knowledgeSnapshot: plan.knowledgeSnapshot ?? null,
           // No provider knowledge base here: the reference text rides in the prompt.
-          agentPrompt: plan.knowledgeSnapshot
-            ? `${plan.provisionFields.agentPrompt}\n\n${referenceDocumentsBlock(plan.knowledgeSnapshot.content)}`
-            : plan.provisionFields.agentPrompt,
+          agentPrompt: [
+            plan.provisionFields.agentPrompt,
+            plan.knowledgeSnapshot ? referenceDocumentsBlock(plan.knowledgeSnapshot.content) : '',
+            plan.lookUp ? lookUpNote(plan.lookUp.language, 'say you will check with the hiring team and they will get back to the candidate') : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          ...(plan.lookUp ? { tools: [LOOK_UP] } : {}),
           firstMessage,
           ...(firstMessageLocalized ? { firstMessageLocalized } : {}),
           sttProvider: sttProviderFor(plan.screeningLanguage),
+          premium: isPremiumCall(engine, sttProviderFor(plan.screeningLanguage)),
           transferPhones: [],
           requirements: plan.requirements,
           voiceId,
@@ -1348,6 +1449,16 @@ export function createVoiceSessionService(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
         async (tx) => {
+          // Locks the company row: parallel dials take turns on the minutes check below.
+          if (!isTest) await credits?.reserve(tx, actor.organizationId, at);
+          // The limits below are counted under this lock whether or not minutes are enforced, so parallel dials take turns.
+          if (!isTest) await tx.execute(sql`select 1 from organizations where id = ${actor.organizationId} for update`);
+          let maxCallSeconds = credits ? await credits.maxCallSeconds(tx, actor.organizationId) : env.VOICE_MAX_CALL_SECONDS;
+          // A test call may not run past the free test time left, same as a browser test.
+          if (isTest && credits) {
+            const testLeft = await credits.assertTestMinutesLeft(tx, actor.organizationId);
+            maxCallSeconds = Math.max(1, Math.min(Math.floor(testLeft), maxCallSeconds));
+          }
           const counts = await countVoiceUsage(tx, actor.organizationId);
           if (!isTest && counts.activePhone >= env.ELEVENLABS_MAX_CONCURRENT_PHONE) {
             // resetsAt lets the /v1 call worker hold the call instead of failing it.
@@ -1359,15 +1470,16 @@ export function createVoiceSessionService(
             );
           }
           if (!isTest && counts.todayPhone >= env.ELEVENLABS_DAILY_PHONE_SESSIONS) {
-            // Counted from the database's current_date (UTC): resets at the next UTC midnight.
-            const d = new Date();
+            // Counted from midnight India time, like every other daily limit.
             throw new ApiError(
               'conflict',
               `Daily live phone screen limit (${env.ELEVENLABS_DAILY_PHONE_SESSIONS}) reached. Try again tomorrow.`,
               undefined,
-              { resetsAt: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString() },
+              { resetsAt: new Date(istMidnight(at).getTime() + 86_400_000).toISOString() },
             );
           }
+          // The company's own limits (org_call_limits) and the platform-wide cap, counted in the transaction that inserts the call.
+          if (!isTest) await assertWithinLimitsLocked(tx, actor.organizationId, at, env.PLATFORM_MAX_CONCURRENT_CALLS);
 
           const jobRows = await tx.execute<{ id: string; agent_id: string | null }>(sql`
             select id, agent_id from jobs
@@ -1407,6 +1519,15 @@ export function createVoiceSessionService(
             ]);
           }
 
+          // A practice call nobody finished (the page closed, the line dropped) must not block the next one.
+          if (isTest) {
+            await tx.execute(sql`
+              update voice_sessions set status = 'failed', ended_at = now()
+              where organization_id = ${actor.organizationId} and candidate_id = ${candidateId}
+                and is_test and status in ('pending', 'active')
+            `);
+          }
+
           const liveForCandidate = await tx.execute<{ id: string }>(sql`
             select vs.id
             from voice_sessions vs
@@ -1414,6 +1535,9 @@ export function createVoiceSessionService(
             where vs.organization_id = ${actor.organizationId}
               and vs.candidate_id = ${candidateId}
               and vs.status in ('pending', 'active')
+              -- A call that never connected (a browser call with no mic, a dial nobody streamed) goes stale
+              -- with its plan (own-loop PLAN_WINDOW_SECONDS); it must not block the next one.
+              and (vs.status = 'active' or vs.created_at > now() - interval '10 minutes')
               and s.channel = 'phone'
             limit 1
           `);
@@ -1441,7 +1565,8 @@ export function createVoiceSessionService(
             values (
               ${actor.organizationId}, ${localSessionId}, ${deploymentId},
               ${ownLoop ? 'own_loop' : 'elevenlabs'}, ${engine}, 'pending',
-              ${jobId}, ${candidateId}, ${snapshotJson}::jsonb, ${isTest}
+              ${jobId}, ${candidateId},
+              ${snapshotJson}::jsonb || jsonb_build_object('maxCallSeconds', ${maxCallSeconds}::int), ${isTest}
             )
             returning id, organization_id, session_id, deployment_id, provider,
                       external_conversation_id, status,
@@ -1452,18 +1577,30 @@ export function createVoiceSessionService(
           `);
           const vs = vsRows[0];
           if (!vs) throw new Error('VoiceSession insert returned no row');
-          return { vs, e164 };
+          return { vs, e164, maxCallSeconds };
         },
       );
 
       let dial: { accepted: boolean; externalConversationId: string | null; message?: string };
       /** Which carrier and caller ID an own-loop call went out on, kept on the session. */
-      let placed: { phoneProvider: string; callerNumber: string } | null = null;
+      let placed:
+        | { phoneProvider: string; callerNumber: string; direction?: 'inbound'; answeredNumber?: string }
+        | null = null;
       try {
+        // Again, now: an opt-out or a stop can arrive while the call is being prepared. A failure here ends the session like a failed dial.
+        if (!isTest && !inbound) await assertGateAllows(actor, candidateId, at);
         if (isTest) {
           dial = { accepted: true, externalConversationId: testCallId };
+        } else if (inbound) {
+          placed = {
+            phoneProvider: inbound.provider,
+            callerNumber: inbound.calledNumber,
+            direction: 'inbound',
+            answeredNumber: inbound.answeredNumber ?? inbound.calledNumber,
+          };
+          dial = { accepted: true, externalConversationId: inbound.callId };
         } else if (ownLoop) {
-          const call = await telephony!.placeCall(prepared.e164!, env.VOICE_MAX_CALL_SECONDS + 60, prepared.vs.id);
+          const call = await telephony!.placeCall(prepared.e164!, prepared.maxCallSeconds + 60, prepared.vs.id);
           placed = { phoneProvider: call.provider, callerNumber: call.from };
           dial = { accepted: true, externalConversationId: call.callId };
         } else {
@@ -1525,7 +1662,8 @@ export function createVoiceSessionService(
         async (tx) =>
           tx.execute(sql`
             update voice_sessions
-            set status = 'active',
+            -- A browser practice call stays pending until its stream asks for the plan: one that never connects is no call.
+            set status = case when ${isTest} then status else 'active' end,
                 external_conversation_id = ${dial.externalConversationId},
                 provision_snapshot = case when ${placed !== null}
                   then coalesce(provision_snapshot, '{}'::jsonb) || ${JSON.stringify(placed ?? {})}::jsonb
@@ -1538,7 +1676,7 @@ export function createVoiceSessionService(
       await audit.record({
         organizationId: actor.organizationId,
         actorUserId: actor.userId,
-        eventType: 'voice.session.outbound_started',
+        eventType: inbound ? 'voice.session.inbound_answered' : 'voice.session.outbound_started',
         resourceType: 'voice_session',
         resourceId: prepared.vs.id,
         metadata: {
@@ -1605,7 +1743,8 @@ export function createVoiceSessionService(
                 // page still ask for them by id.
                 candidateId || jobId
                   ? sql``
-                  : sql`and not coalesce(j.is_sample, false)
+                  : sql`and vs.job_id is not null -- hiring calls only; an assistant's calls are in Calls
+                        and not coalesce(j.is_sample, false)
                         and coalesce(vs.provision_snapshot->>'deletedSample', '') <> 'true'`
               }
               ${
@@ -1717,6 +1856,28 @@ export function createVoiceSessionService(
     },
 
     async endVoiceSession(actor, voiceSessionId) {
+      // A live phone call is hung up at the carrier first: closing only our record would leave the line open and billing.
+      if (hangUp) {
+        const live = await withTenantContext(
+          database.db,
+          { organizationId: actor.organizationId, userId: actor.userId },
+          (tx) =>
+            tx.execute<{ call_id: string; phone_provider: string | null }>(sql`
+              select vs.external_conversation_id as call_id, vs.provision_snapshot->>'phoneProvider' as phone_provider
+              from voice_sessions vs join agent_sessions s on s.id = vs.session_id
+              where vs.id = ${voiceSessionId} and vs.organization_id = ${actor.organizationId}
+                and vs.status in ('pending', 'active') and vs.provider = 'own_loop' and not vs.is_test
+                and s.channel = 'phone' and vs.external_conversation_id is not null
+            `),
+        );
+        if (live[0]) {
+          try {
+            await hangUp.hangUp(live[0].call_id, live[0].phone_provider);
+          } catch {
+            throw new ApiError('service_unavailable', 'Could not hang up the call. Try again in a moment.');
+          }
+        }
+      }
       const updated = await withTenantContext(
         database.db,
         { organizationId: actor.organizationId, userId: actor.userId },
@@ -1727,7 +1888,9 @@ export function createVoiceSessionService(
           }
           const rows = await tx.execute<VoiceSessionRecord>(sql`
             update voice_sessions set
-              status = 'ended',
+              -- A browser call that never connected did not happen: "Didn't connect", not a call on the list.
+              status = case when status = 'pending' and provider = 'own_loop' then 'failed' else 'ended' end,
+              failure_reason = case when status = 'pending' and provider = 'own_loop' then 'engine_error' else failure_reason end,
               ended_at = coalesce(ended_at, now())
             where id = ${voiceSessionId}
               and organization_id = ${actor.organizationId}
@@ -1752,7 +1915,7 @@ export function createVoiceSessionService(
       });
 
           // Pull transcript/summary from the voice provider when the screen ends.
-      if (updated.external_conversation_id) {
+      if (updated.external_conversation_id && updated.status !== 'failed') {
         try {
           return await service.reconcileVoiceSession(actor, voiceSessionId);
         } catch {
@@ -1900,15 +2063,22 @@ export function createVoiceSessionService(
           event.data && typeof event.data === 'object'
             ? (event.data as Record<string, unknown>)
             : {};
-        await asOrg((tx) => tx.execute(sql`
+        // The reasons that mean the person was not reached; the rest stay unrecorded as before.
+        const said = String(data['failure_reason'] ?? '');
+        const notReached = ['no_answer', 'busy', 'voicemail', 'network'].includes(said) ? said : null;
+        const failed = await asOrg((tx) => tx.execute<{ id: string }>(sql`
           update voice_sessions set
             status              = 'failed',
+            failure_reason      = coalesce(failure_reason, ${notReached}),
             ended_at            = coalesce(ended_at, now()),
             webhook_received_at = now()
           where id = ${vs.id}
             and organization_id = ${vs.organization_id}
             and status <> 'ended'
+          returning id
         `));
+        // Same end-of-call work as every other path: the event, and calling again when nobody picked up.
+        if (failed.length > 0) await onCallEnded(vs.organization_id, vs.id);
         await audit.record({
           organizationId: vs.organization_id,
           actorUserId: null,

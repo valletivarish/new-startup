@@ -16,4 +16,13 @@ describe('callingDay', () => {
   it('closes at 8 pm IST', () => {
     expect(at('14:30')).toMatchObject({ state: 'after', progress: 1, status: 'Calling closed until 9 am tomorrow' });
   });
+
+  it('follows the hours a company set', () => {
+    const noonToEleven = { startHour: 12, endHour: 23 };
+    expect(callingDay(new Date('2026-12-13T05:00:00Z'), noonToEleven)).toMatchObject({ state: 'before', status: 'Calling opens at noon' });
+    expect(callingDay(new Date('2026-12-13T16:30:00Z'), noonToEleven).note).toBe('1 h left, until 11 pm India time.');
+  });
+  it('is always open for a company that calls at any hour', () => {
+    expect(callingDay(new Date('2026-12-13T21:00:00Z'), { startHour: 0, endHour: 24 })).toMatchObject({ state: 'open', note: 'Calls go out at any hour.' });
+  });
 });

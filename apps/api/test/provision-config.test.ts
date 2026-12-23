@@ -54,7 +54,7 @@ describe('buildVoiceProvisionConfig', () => {
       /call us back/i,
     );
     expect(result.builtInTools.transferToNumber).toBeUndefined();
-    expect(result.firstMessage).toMatch(/^Hi, I'm calling from the (.* )?hiring team/);
+    expect(result.firstMessage).toMatch(/^Hello, I'm calling from the (.* )?hiring team/);
     expect(result.firstMessage).not.toMatch(/Alex/);
     expect(result.language).toBe('en');
     expect(result.dataCollection).toEqual({
@@ -106,7 +106,7 @@ describe('buildVoiceProvisionConfig', () => {
       organizationName: 'Acme Logistics',
     });
     expect(result.firstMessage).toBe(
-      "Hi, I'm calling from the Acme Logistics hiring team about the role you applied for. Do you have a couple of minutes for a quick chat?",
+      "Hello, I'm calling from the Acme Logistics hiring team about your job application. Is this a good time to talk for a few minutes?",
     );
     expect(result.firstMessage).not.toContain('ScreenBot-42');
     expect(result.agentPrompt).toContain(

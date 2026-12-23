@@ -73,19 +73,16 @@ describe('needsYouTasks', () => {
       snap({ readyForReview: queue([A]), notConnected: queue([A]), notCalled: queue([A]), onHold: queue([A]) }),
       'no-line',
     );
-    expect(tasks.filter((t) => t.kind !== 'note')).toHaveLength(3);
+    // Not called yet is left out while real calls are off: nobody can call them.
+    expect(tasks.filter((t) => t.kind !== 'note').map((t) => t.kind)).toEqual(['review', 'retry']);
+    expect(needsYouTasks(snap({ readyForReview: queue([A]), notConnected: queue([A]), notCalled: queue([A]) }), 'ready')).toHaveLength(3);
   });
 
-  it('adds the calling-number note once, only when the number is not connected', () => {
+  it('adds the real-calls sentence once, only while real calls are off', () => {
     const q = snap({ notCalled: queue([A]), notConnected: queue([A]) });
     const notes = (g: Parameters<typeof needsYouTasks>[1]) => needsYouTasks(q, g).filter((t) => t.kind === 'note');
     expect(notes('no-line')).toEqual([
-      {
-        kind: 'note',
-        text: 'Phone calls start once your calling number is set up.',
-        action: 'See your calling number',
-        href: '/settings/calling',
-      },
+      { kind: 'note', text: 'Real phone calls are not switched on for you yet. Practice calls work now.' },
     ]);
     expect(notes('ready')).toEqual([]);
     expect(notes('checking')).toEqual([]);

@@ -1,11 +1,11 @@
 import { SITE } from '../../lib/seo';
 import { FAQ } from './faq';
+import { PLANS } from './pricing-math';
 import { WORDMARK } from './kit';
 
 /**
  * What search engines read about the home page, built from what the page already says: the
- * company name and logo, the product with the price shown on the page (₹20 per completed call,
- * plus GST), and the FAQ's own questions and answers. Nothing here is not on the page.
+ * company name and logo, the product with the plans shown on the page (monthly minutes, plus GST), and the FAQ's own questions and answers. Nothing here is not on the page.
  */
 export function StructuredData() {
   const data = [
@@ -24,13 +24,14 @@ export function StructuredData() {
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
       description:
-        'HRVoice phones each candidate between 9 am and 8 pm IST and asks your questions in your order. You get the recording, the transcript and each candidate marked Meets all, Needs a look or Doesn’t meet.',
-      offers: {
+        'HRVoice makes the calls your team repeats every day, for hiring, appointments, orders, enquiries and feedback, in the calling hours you set. You get the answers, a summary, the recording and the transcript of each call.',
+      offers: PLANS.map((plan) => ({
         '@type': 'Offer',
-        price: '20',
+        name: plan.label,
+        price: String(plan.price),
         priceCurrency: 'INR',
-        description: 'Per completed call, plus 18% GST. Calls that don’t connect and test calls in your browser cost nothing.',
-      },
+        description: `${plan.minutes.toLocaleString('en-IN')} call minutes every 30 days.`,
+      })),
     },
     {
       '@context': 'https://schema.org',

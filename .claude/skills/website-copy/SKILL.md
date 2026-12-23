@@ -30,6 +30,8 @@ Know what HRVoice does today (AI phone screening for Indian hiring teams: it cal
 
 ## HRVoice standing rules
 - No "illustrative"/disclaimer footnotes (founder decision); honesty comes from not inventing anything.
+- No small note lines anywhere (founder, 23 Dec 2026, final warning): no ticks under buttons, status pills above a headline, small print under a control, footer notes, "no account needed" asides or hints. A fact that matters goes into the main sentence, a step or the FAQ; otherwise leave it out.
+- Landing page copy starts from the customer's problem or the result they get, not from what the software does.
 - No "agent" in HR-facing copy; the AI is "HRVoice" (the category word "AI" may appear once in the hero sub-line and the page title).
 - Calls never claim to be human; if asked, it says it's an automated screening assistant.
 - No voice/telephony vendor names. Sample-call transcript text must match its audio.

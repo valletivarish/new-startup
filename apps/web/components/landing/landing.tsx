@@ -1,17 +1,21 @@
 import localFont from 'next/font/local';
 import Link from 'next/link';
-import { Check, FileSpreadsheet, Globe, Pause, Play, Plug, UserPlus } from 'lucide-react';
+import { ArrowRight, Pause, Play } from 'lucide-react';
 import { OpenChatButton } from '../site/chat';
 import { FAQ } from '../site/faq';
 import { HEADER_LINKS, SIGN_IN_HREF, SIGNUP_HREF, WORDMARK } from '../site/kit';
 import { SiteMenu } from '../site/menu';
 import { clock, DURATION } from '../site/sample-call-timeline';
 import { SAMPLE_CALL } from '../site/sample-data';
-import { FaqItem, PriceCalc } from './bits';
+import { ANSWERS, PEOPLE, SOURCES, WAVE } from './landing-data';
+import { FaqItem } from './bits';
 import { CallDemo } from './call-demo';
 import { Footer, Logo } from './footer';
 import { HowItWorks } from './how-it-works';
 import { LandingMotion } from './landing-motion';
+import { LiveDemo } from './live-demo-lazy';
+import { HeroTalk } from './hero-talk';
+import { Pricing } from './pricing';
 import { Products } from './products';
 import './landing.css';
 import './motion.css';
@@ -33,84 +37,12 @@ function HearSample() {
     <button className="btn s" type="button" data-hero-play data-in="cta">
       <Play aria-hidden fill="currentColor" className="i-play" />
       <Pause aria-hidden fill="currentColor" className="i-pause" />
-      Hear a sample call <span className="muted">{clock(DURATION)}</span>
+      Play the sample call <span className="muted">{clock(DURATION)}</span>
     </button>
   );
 }
 
-const SOURCES = [
-  { icon: UserPlus, title: 'Add people one by one', text: 'Type in a candidate’s name and phone number.' },
-  {
-    icon: FileSpreadsheet,
-    title: 'Upload a list or resumes',
-    text: 'Upload a spreadsheet of names and phone numbers, or a folder of resume PDFs.',
-  },
-  {
-    icon: Globe,
-    title: 'An Apply form on your website',
-    text: 'People who apply on your careers page go straight to HRVoice. Whoever runs your website adds it by pasting one line.',
-  },
-  {
-    icon: Plug,
-    title: 'Connect your other software',
-    text: 'Your developers can send candidates to HRVoice and get each call’s answers back in your own tools.',
-    link: { href: '/developers', label: 'For developers' },
-  },
-] as const;
-
-const PEOPLE = [
-  {
-    name: SAMPLE_CALL.candidate,
-    note: '4 years, 30 days notice',
-    fit: 'meets',
-    label: 'Meets all',
-  },
-  {
-    name: 'Kavya Menon',
-    note: '5 years, 15 days notice',
-    fit: 'meets',
-    label: 'Meets all',
-  },
-  {
-    name: 'Rohan Das',
-    note: '90 days notice, asks for remote',
-    fit: 'look',
-    label: 'Needs a look',
-  },
-  {
-    name: 'Arjun Nair',
-    note: '1 year as a software engineer',
-    fit: 'no',
-    label: 'Doesn’t meet',
-  },
-] as const;
-
-/** A few of Priya's answers, each with the second it was said. */
-const ANSWERS = [
-  {
-    q: 'Notice period',
-    a: '30 days, can be shortened',
-    at: 19.34,
-    hear: 'the notice period answer',
-  },
-  {
-    q: 'Expected salary',
-    a: 'About ₹18 lakh a year',
-    at: 45.73,
-    hear: 'the salary answer',
-  },
-  {
-    q: 'Three office days in Pune',
-    a: 'Works for her, lives in Pune',
-    at: 38.62,
-    hear: 'the office days answer',
-  },
-] as const;
-
-/** The recording's shape: a fixed drawing, the first 22 bars played. */
-const WAVE = Array.from({ length: 56 }, (_, i) => 18 + Math.abs(Math.sin(i * 1.7) * 62 + Math.sin(i * 0.6) * 20));
-
-function TimeButton({ at, label }: { at: number; label?: string }) {
+function TimeButton({ at, label, name }: { at: number; label?: string; name?: string }) {
   return (
     <button
       type="button"
@@ -119,6 +51,7 @@ function TimeButton({ at, label }: { at: number; label?: string }) {
       aria-label={label ? `Hear ${label} at ${clock(at)}` : undefined}
     >
       <Play aria-hidden fill="currentColor" />
+      {name ? `${name} ` : ''}
       {clock(at)}
     </button>
   );
@@ -127,7 +60,7 @@ function TimeButton({ at, label }: { at: number; label?: string }) {
 const PRE_PAINT = `(function(d){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;d.classList.add('lp-pre');var s=false;try{s=sessionStorage.getItem('nx-intro2')==='1'}catch(e){}if(!s&&!/[?&]noloader/.test(location.search))d.classList.add('lp-show-loader');setTimeout(function(){d.classList.remove('lp-pre','lp-show-loader')},4000)})(document.documentElement)`;
 
 const SAMPLE_QUESTION = 'What does the call actually sound like?';
-const SAMPLE_SENTENCE = ' Play the 83-second sample call and judge for yourself.';
+const SAMPLE_SENTENCE = ' Play the sample call and judge for yourself.';
 
 /**
  * nexstopp.com: the first call handled for you, with HRVoice (the product that is ready) and a real
@@ -158,17 +91,27 @@ export function Landing() {
             {WORDMARK}
           </Link>
           <ul>
-            {HEADER_LINKS.map((l) => (
-              <li key={l.href}>
-                {l.href.startsWith('/') ? <Link href={l.href}>{l.label}</Link> : <a href={l.href}>{l.label}</a>}
-              </li>
-            ))}
+            {/* one marker glides to the link under the pointer, and rests on the section being read */}
+            <li className="glide" role="presentation" data-nav-glide />
+            {HEADER_LINKS.map((l) => {
+              // the label rolls up and a copy rolls in from below
+              const label = (
+                <span className="roll" data-text={l.label}>
+                  <span>{l.label}</span>
+                </span>
+              );
+              return <li key={l.href}>{l.href.startsWith('/') ? <Link href={l.href}>{label}</Link> : <a href={l.href}>{label}</a>}</li>;
+            })}
           </ul>
           <Link className="in" href={SIGN_IN_HREF}>
             Sign in
           </Link>
-          <Link className="btn p" href={SIGNUP_HREF}>
+          <Link className="btn p go" href={SIGNUP_HREF}>
             Create account
+            <span className="arr" aria-hidden>
+              <ArrowRight strokeWidth={2} />
+              <ArrowRight strokeWidth={2} />
+            </span>
           </Link>
           <SiteMenu links={HEADER_LINKS} className="menu" />
         </div>
@@ -188,14 +131,14 @@ export function Landing() {
               <span className="ln">The first call,</span> <span className="ln">handled for you</span>
             </h1>
             <p className="lede" data-in="lede">
-              HRVoice is ready today: it phones your job applicants, asks your <span className="nowrap">must-ask</span>{' '}
-              questions and sends you every answer. Calls for support, sales and reception are next.
+              Good applicants take another offer and customers go elsewhere when nobody calls them in time. HRVoice makes
+              those calls for you and brings your team the answers, so nobody spends the day on the phone.
             </p>
             <div className="ctas">
               <Link className="btn p" href={SIGNUP_HREF} data-in="cta" data-magnet>
                 Create account
               </Link>
-              <HearSample />
+              <HeroTalk />
             </div>
           </div>
           <div className="stage" data-stage />
@@ -212,22 +155,40 @@ export function Landing() {
             data-ground="hero"
             aria-labelledby="product-h"
           >
-            <h2 id="product-h" className="h2 center" data-words>
-              Hear a sample screening call
-            </h2>
-            <p className="lede center" style={{ maxWidth: '40rem' }}>
-              How HRVoice sounds on the phone with a candidate.
-            </p>
+            <div className="shead">
+              <h2 id="product-h" className="h2" data-words>
+                Know who is worth an interview before you pick up the phone
+              </h2>
+              <p className="lede">
+                In a minute and a half you know Varun’s experience, his notice period and the salary he wants. Nobody on
+                your team had to ring him, wait for him to pick up, or write anything down.
+              </p>
+            </div>
             <CallDemo />
+          </section>
+
+          <section className="sec pp" id="try" data-sec data-ground="paper" data-flip aria-labelledby="try-h">
+            <div className="wrap">
+              <div className="shead" style={{ marginBottom: 48 }}>
+                <h2 id="try-h" className="h2" data-words>
+                  See what you would know after every first call
+                </h2>
+                <p className="lede">
+                  Play the applicant for two minutes: introduce yourself and answer its questions. Then you see what your
+                  hiring team would have in front of it, without having called anyone.
+                </p>
+              </div>
+              <LiveDemo />
+            </div>
           </section>
 
           <section className="sec dk" data-sec data-ground="ink" aria-labelledby="sources-h">
             <div className="wrap">
               <h2 id="sources-h" className="h2" data-words>
-                Bring candidates in the way you already work
+                Nobody waits until your team has time to call
               </h2>
               <p className="lede" style={{ maxWidth: '50rem' }}>
-                Add candidates yourself, or let them come in from your website or the software you already use.
+                However people reach you, they can get a call without anyone on your team finding the time to make it.
               </p>
               <ul className="cols5">
                 {SOURCES.map((s) => (
@@ -242,6 +203,16 @@ export function Landing() {
                         {s.link.label}
                       </Link>
                     ) : null}
+                    {/* A slice of what each way looks like in the app, like the steps further down. */}
+                    <div className="mini" aria-hidden>
+                      {s.rows.map(([Icon, label, tag]) => (
+                        <div className="r" key={label}>
+                          <Icon strokeWidth={1.5} />
+                          {label}
+                          <span className="tag">{tag}</span>
+                        </div>
+                      ))}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -251,11 +222,11 @@ export function Landing() {
           <section className="sec pp" id="after" data-sec data-ground="paper" data-flip aria-labelledby="after-h">
             <div className="wrap">
               <h2 id="after-h" className="h2" data-words>
-                After every call, you read it in a minute
+                Your team knows what to do after every call
               </h2>
               <p className="lede" style={{ maxWidth: '46rem' }}>
-                Each candidate comes back sorted against the requirements you wrote. You decide who moves forward.
-                HRVoice never rejects anyone.
+                You open the list and see who fits what you asked for, what they said and what they want to know. The
+                decision is always yours: HRVoice never rejects anyone.
               </p>
               <div className="record dk" data-pop>
                 <ul className="r-list">
@@ -274,10 +245,9 @@ export function Landing() {
                     <b>{SAMPLE_CALL.candidate}</b>
                     <span className="chip meets">Meets all</span>
                   </div>
-                  <p className="sumend">The call ended at {clock(DURATION)}. She answered all 6 questions.</p>
                   <p className="sumtxt">
-                    About four years as a software engineer, mostly Java and Python. Thirty days notice that can be
-                    shortened. Lives in Pune and is fine with three office days a week.
+                    Four years with Java and Spring Boot, the last two on payments microservices with Kafka. Thirty
+                    days notice, earlier if needed. Lives in Pune and is fine with three office days a week.
                   </p>
                   <dl className="answers">
                     {ANSWERS.map((a) => (
@@ -294,25 +264,25 @@ export function Landing() {
               </div>
               <div className="after2">
                 <div data-pop>
-                  <h3>The recording, with every answer marked</h3>
-                  <p className="d">Press a time to hear that answer in her own words.</p>
+                  <h3>Never argue about what was said</h3>
+                  <p className="d">Every answer is one press away in the recording, in his own words.</p>
                   <div className="wave" aria-hidden>
                     {WAVE.map((h, i) => (
                       <i key={i} className={i < 22 ? 'p' : undefined} style={{ height: `${h}%` }} />
                     ))}
                   </div>
                   <div className="seeks">
-                    <TimeButton at={19.34} label="the notice period answer" />
-                    <TimeButton at={45.73} label="the salary answer" />
-                    <TimeButton at={66.99} label="the interview answer" />
+                    <TimeButton at={34.79} label="the notice period answer" name="Notice" />
+                    <TimeButton at={50.90} label="the salary answer" name="Salary" />
+                    <TimeButton at={70.56} label="the interview answer" name="Interview" />
                   </div>
                 </div>
                 <div data-pop>
-                  <h3>Questions it can’t answer go to you</h3>
-                  <blockquote>“Can I pick which three days?”</blockquote>
+                  <h3>Nobody has to ring back with an answer</h3>
+                  <blockquote>“Is the first round online?”</blockquote>
                   <p className="d">
-                    Priya asked this at 0:29. HRVoice told her the hiring team would confirm, and passed the question to
-                    you.
+                    Varun asked this, and HRVoice told him what to expect on the same call. When it doesn’t know, it
+                    says so and passes the question to your team.
                   </p>
                 </div>
               </div>
@@ -322,51 +292,13 @@ export function Landing() {
           <HowItWorks />
           <Products />
 
-          <section className="sec pp" id="pricing" data-sec data-ground="paper" data-flip aria-labelledby="price-h">
-            <div className="wrap">
-              <h2 id="price-h" className="h2 center" data-words>
-                Pay for calls that actually happen
-              </h2>
-              <div className="price">
-                <div className="plain">
-                  <div className="amt" data-pop>
-                    <b>
-                      ₹<span data-count-to="20">20</span>
-                    </b>
-                    <span>per completed call</span>
-                  </div>
-                  <p>
-                    Plus 18% GST. You pay only when a candidate picks up and talks to HRVoice. Missed calls and test
-                    calls in your browser are free, and there’s no fee per user or monthly minimum.
-                  </p>
-                  <ul className="incl">
-                    {[
-                      'The recording',
-                      'The transcript',
-                      'A summary',
-                      'Answers to your questions',
-                      'Meets all, Needs a look or Doesn’t meet',
-                    ].map((item) => (
-                      <li key={item}>
-                        <Check aria-hidden strokeWidth={2.5} />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link className="btn p" href={SIGNUP_HREF}>
-                    Create account
-                  </Link>
-                </div>
-                <PriceCalc />
-              </div>
-            </div>
-          </section>
+          <Pricing />
 
           <section className="sec dk" id="faq" data-sec data-ground="ink" aria-labelledby="faq-h">
             <div className="wrap faqgrid">
               <div>
                 <h2 id="faq-h" className="h2" style={{ maxWidth: '12ch' }} data-words>
-                  Questions HR teams ask
+                  Questions businesses ask
                 </h2>
                 <p className="lede">Can’t find yours? Ask us and we’ll answer it.</p>
                 <OpenChatButton className="btn s link">Ask a question</OpenChatButton>
@@ -378,7 +310,7 @@ export function Landing() {
                       <>
                         {answer.replace(SAMPLE_SENTENCE, '')}{' '}
                         <button type="button" className="inline-link" data-hero-play>
-                          Play the 83-second sample call
+                          Play the sample call
                         </button>{' '}
                         and judge for yourself.
                       </>
@@ -395,10 +327,11 @@ export function Landing() {
             <i className="close-glow" aria-hidden />
             <div className="wrap copy">
               <h2 id="close-h" className="h2 close-h" data-words>
-                Start with one real job
+                Hand over one kind of call first
               </h2>
               <p className="lede center" style={{ maxWidth: '46rem' }}>
-                Add it today, hear a test call in your browser, and read your first answers this week.
+                Pick the call your team makes most. Hear it in your browser today, and switch it on when it sounds
+                right to you.
               </p>
               <div className="ctas">
                 <Link className="btn p" href={SIGNUP_HREF}>

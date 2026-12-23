@@ -1,0 +1,5 @@
+{
+  "type": "action",
+  "label": "Call a contact",
+  "description": "An assistant calls one person. The call is queued and checked like every call: consent, opt-out, calling hours and minutes."
+}

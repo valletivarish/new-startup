@@ -18,6 +18,7 @@ export interface ApiFailure {
   readonly message: string;
   readonly request_id?: string;
   readonly errors?: readonly FieldError[];
+  readonly details?: unknown;
 }
 
 export type ErrorAction = 'retry' | 'sign_in' | 'contact_admin' | 'fix_input' | null;
@@ -40,6 +41,8 @@ export class ApiClientError extends Error {
   /** Raw server text, for logs only. `message` is the sentence safe to show. */
   readonly serverMessage: string;
   readonly fieldErrors: readonly FieldError[];
+  /** Which rule refused it, when the server names one (`details.reason`). */
+  readonly reason: string;
 
   constructor(status: number, failure: ApiFailure) {
     super();
@@ -48,6 +51,8 @@ export class ApiClientError extends Error {
     this.code = typeof failure.code === 'string' ? failure.code : '';
     this.requestId = typeof failure.request_id === 'string' ? failure.request_id : null;
     this.serverMessage = typeof failure.message === 'string' ? failure.message : '';
+    const reason = (failure.details as { reason?: unknown } | null | undefined)?.reason;
+    this.reason = typeof reason === 'string' ? reason : '';
     // Only well-formed items: a body like {"errors":[null]} must not throw from here.
     this.fieldErrors = Array.isArray(failure.errors)
       ? failure.errors.filter(
@@ -188,7 +193,9 @@ export function toUserMessage(error: unknown, context?: string): UserMessage {
   const { status } = error;
   const serverText = plainServerText(error.serverMessage) ?? plainServerText(error.fieldErrors[0]?.message);
 
-  if (status === 400 || status === 422) {
+  // The id in the address isn't one ("/campaigns/undefined"): there is nothing there, whatever the server calls it.
+  const badId = error.fieldErrors.length === 1 && error.fieldErrors[0]!.field === '(body)' && /^invalid uuid/i.test(error.fieldErrors[0]!.message);
+  if (!badId && (status === 400 || status === 422)) {
     const fieldErrors = error.fieldErrors.map((f) => ({
       field: f.field,
       message: plainServerText(f.message) ?? 'Check this field.',
@@ -203,9 +210,9 @@ export function toUserMessage(error: unknown, context?: string): UserMessage {
     // The server's own reason when it gives one ("Only an Owner can invite an Owner").
     return serverText
       ? say('You don’t have access to this', serverText, 'contact_admin', false)
-      : say('You don’t have access to this', 'Ask a workspace admin.', 'contact_admin', true);
+      : say('You don’t have access to this', 'Ask an admin of your company.', 'contact_admin', true);
   }
-  if (status === 404) {
+  if (badId || status === 404) {
     return say('We couldn’t find that', 'It may have been removed, or the link is out of date.', null, false);
   }
   if (status === 409) {

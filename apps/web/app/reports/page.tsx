@@ -1,18 +1,19 @@
 'use client';
 
 /**
- * Analytics: what the agent's calls added up to this month or last, and where candidates are
- * now. Every number is counted from the workspace's own call and candidate lists; nothing is
- * estimated. A number that didn't load is shown as missing, never as 0, and the call list's
- * latest-50 limit is said out loud wherever it cuts a period short.
+ * Analytics: what HRVoice's phone calls added up to this month or last, and where candidates are now.
+ * One server summary per month, counted in the database, so a busy company shows every call.
+ * A number that didn't load is shown as missing, never as 0.
  */
 
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ChartColumn, CircleCheck, Lock, PhoneMissed, Plus } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { DayChart, ShareBars, StageBars, type StageCounts } from '@/components/analytics/charts';
+import { CallReport } from '@/components/analytics/call-report';
+import { DayChart, ShareBars, StageBars } from '@/components/analytics/charts';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -24,71 +25,65 @@ import { Segmented } from '@/components/ui/segmented';
 import { Skeleton, SkeletonGroup, useHeldLoading } from '@/components/ui/skeleton';
 import { ListCell, ListRow, ListRowPrimary, ListRows } from '@/components/ui/strip';
 import { StatusBadge } from '@/components/ui/state-tag';
-import { forReports } from '@/features/sample/sample-job';
 import { SourceCountsBars } from '@/features/sources';
-import { listJobCandidates, listJobs, listVoiceSessions, type Job, type Me, type VoiceSession } from '@/lib/api';
+import { getHiringReport, type HiringReport, type Me } from '@/lib/api';
 import { toUserMessage } from '@/lib/errors';
 import { toPublicId } from '@/lib/public-id';
 import { getStateMeta, JOB_STATUS_LABEL } from '@/lib/status-labels';
 import { useMe } from '@/lib/use-me';
 import { useOnline } from '@/lib/use-online';
 import { useUseCase } from '@/lib/use-cases';
-import {
-  buildWorkspaceUsage,
-  callOutcomes,
-  callsByDay,
-  inPeriod,
-  loadedFrom,
-  monthPeriod,
-  OPEN_PLAN_LIMITS,
-  SESSION_LIST_LIMIT,
-} from '@/lib/usage';
+import { monthKey, toDays, toOutcomes } from '@/lib/report';
+import { monthPeriod, type CallOutcomes } from '@/lib/usage';
 
 const CARD = 'rounded-card border border-border bg-canvas p-5 sm:p-6';
-const UTC_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone: 'UTC' };
 /** StatusTag's words for a call that didn't connect, reason unknown. */
 const GENERIC_MISS = getStateMeta('call', 'failed').label;
 
-interface AnalyticsData {
-  /** null: this person can't see calls. */
-  sessions: VoiceSession[] | null;
-  /** null: this person can't see jobs. */
-  jobs: Job[] | null;
-  /** Candidate totals per job id. null: this person can't see candidates. */
-  stages: Record<string, StageCounts> | null;
-}
-
-/** The same lists as before (calls, jobs, one page of each job's candidates for its totals), skipping what the person can't see. */
-async function fetchAnalytics(can: (permission: string) => boolean): Promise<AnalyticsData> {
-  const [sessions, jobs] = await Promise.all([
-    can('agents.sessions.read') ? listVoiceSessions().then((res) => res.sessions) : null,
-    can('jobs.read') ? listJobs().then((res) => forReports(res.jobs)) : null,
-  ]);
-  const stages =
-    jobs && can('candidates.read')
-      ? Object.fromEntries(
-          await Promise.all(
-            jobs.map(async (job) => [job.id, (await listJobCandidates(job.id, { limit: 1 })).totals] as const),
-          ),
-        )
-      : null;
-  return { sessions, jobs, stages };
-}
+type ReportJob = HiringReport['jobs'][number];
 
 export default function ReportsPage() {
+  // useSearchParams needs a boundary.
+  return (
+    <Suspense fallback={null}>
+      <ReportsBody />
+    </Suspense>
+  );
+}
+
+type ReportView = 'all' | 'hiring';
+
+function ReportsBody() {
   const me = useMe();
+  const view: ReportView = useSearchParams().get('view') === 'hiring' ? 'hiring' : 'all';
   return (
     <AppShell profile={me.data ?? null}>
       <PageMain>
-        <AnalyticsContent me={me} />
+        <AnalyticsContent me={me} view={view} />
       </PageMain>
     </AppShell>
   );
 }
 
+/** All calls, or the hiring numbers this page has always shown (at ?view=hiring). */
+function ViewSwitch({ view }: { view: ReportView }) {
+  const router = useRouter();
+  return (
+    <Segmented<ReportView>
+      label="Reports"
+      value={view}
+      onValueChange={(next) => router.replace(next === 'hiring' ? '/reports?view=hiring' : '/reports', { scroll: false })}
+      options={[
+        { value: 'all', label: 'All calls' },
+        { value: 'hiring', label: 'Hiring' },
+      ]}
+    />
+  );
+}
+
 const TITLE = { title: 'Reports', accent: 'on your calls' } as const;
 
-function AnalyticsContent({ me }: { me: UseQueryResult<Me> }) {
+function AnalyticsContent({ me, view }: { me: UseQueryResult<Me>; view: ReportView }) {
   const loading = useHeldLoading(me.isPending);
   if (me.data && !loading) {
     const permissions = me.data.activeOrganization?.permissions ?? null;
@@ -98,8 +93,8 @@ function AnalyticsContent({ me }: { me: UseQueryResult<Me> }) {
           <PageHeader {...TITLE} />
           <EmptyState
             icon={<Lock />}
-            title="Choose a workspace first"
-            description="Reports count the calls in a workspace. Choose one from the account menu."
+            title="Choose a company first"
+            description="Reports count the calls of one company. Choose one from the account menu."
             action={
               <Button asChild variant="secondary">
                 <Link href="/jobs">Go to Jobs</Link>
@@ -116,12 +111,17 @@ function AnalyticsContent({ me }: { me: UseQueryResult<Me> }) {
           <EmptyState
             icon={<Lock />}
             title="Reports aren’t shared with you"
-            description="Ask a workspace admin to give you access."
+            description="Ask an admin of your company to give you access."
           />
         </>
       );
     }
-    return <Workspace orgId={me.data.activeOrganization?.id ?? ''} permissions={permissions} />;
+    return (
+      <>
+        <ViewSwitch view={view} />
+        {view === 'hiring' ? <HiringReportView orgId={me.data.activeOrganization?.id ?? ''} permissions={permissions} /> : <CallReport can={(p) => permissions.includes(p)} />}
+      </>
+    );
   }
   if (me.isError) {
     return (
@@ -163,19 +163,19 @@ function LoadError({
 
 type PeriodKey = 'this' | 'last';
 
-function Workspace({ orgId, permissions }: { orgId: string; permissions: string[] }) {
+function HiringReportView({ orgId, permissions }: { orgId: string; permissions: string[] }) {
   const { labels } = useUseCase();
   const [periodKey, setPeriodKey] = useState<PeriodKey>('this');
   const [jobFilter, setJobFilter] = useState('all');
+  const period = useMemo(() => monthPeriod(periodKey === 'this' ? 0 : -1), [periodKey]);
   const query = useQuery({
-    queryKey: ['analytics', orgId],
-    queryFn: () => fetchAnalytics((permission) => permissions.includes(permission)),
+    queryKey: ['analytics', orgId, monthKey(period)],
+    queryFn: () => getHiringReport(monthKey(period)),
   });
   const loading = useHeldLoading(query.isPending);
-  const period = useMemo(() => monthPeriod(periodKey === 'this' ? 0 : -1), [periodKey]);
   const data = loading ? undefined : query.data;
   const jobs = data?.jobs ?? null;
-  const job = jobFilter === 'all' ? null : (jobs?.find((j) => j.id === jobFilter) ?? null);
+  const job = jobFilter === 'all' ? null : (jobs?.find((j) => j.jobId === jobFilter) ?? null);
   const month = period.label.split(' ')[0] ?? period.label;
 
   const header = (
@@ -199,13 +199,13 @@ function Workspace({ orgId, permissions }: { orgId: string; permissions: string[
             {jobs && jobs.length > 0 ? (
               <Select
                 aria-label={`Show one ${labels.workItem.one.toLowerCase()}`}
-                value={job ? job.id : 'all'}
+                value={job ? job.jobId : 'all'}
                 onChange={(event) => setJobFilter(event.target.value)}
                 className="w-full sm:w-60"
               >
                 <option value="all">All {labels.workItem.many.toLowerCase()}</option>
                 {jobs.map((j) => (
-                  <option key={j.id} value={j.id}>
+                  <option key={j.jobId} value={j.jobId}>
                     {j.title}
                   </option>
                 ))}
@@ -265,7 +265,7 @@ function Workspace({ orgId, permissions }: { orgId: string; permissions: string[
           These numbers are from the last time it loaded.
         </Alert>
       ) : null}
-      <Report data={data} period={period} month={month} job={job} />
+      <Report data={data} period={period} month={month} job={job} canReadPeople={permissions.includes('candidates.read')} />
     </>
   );
 }
@@ -275,51 +275,38 @@ function Report({
   period,
   month,
   job,
+  canReadPeople,
 }: {
-  data: AnalyticsData;
+  data: HiringReport;
   period: ReturnType<typeof monthPeriod>;
   month: string;
-  job: Job | null;
+  job: ReportJob | null;
+  canReadPeople: boolean;
 }) {
   const { labels, stages } = useUseCase();
   const contacts = labels.contact.many.toLowerCase();
-  const { sessions, jobs } = data;
-  const from = sessions ? loadedFrom(sessions) : null;
-  const scoped = (sessions ?? []).filter((s) => (job ? s.jobId === job.id : true) && inPeriod(s.startedAt, period));
-  const outcomes = callOutcomes(scoped);
-  const days = callsByDay(scoped, period, { from });
-  const usage = buildWorkspaceUsage({
-    jobs: jobs ?? [],
-    peopleByJob: {},
-    sessions: sessions ?? [],
-    now: period.start,
-    limits: OPEN_PLAN_LIMITS,
-  });
-  const minutes = job
-    ? (usage.jobs.find((row) => row.jobId === job.id)?.minutes ?? 0)
-    : (usage.meters.find((meter) => meter.key === 'minutes')?.used ?? 0);
-  // The list holds only the latest calls: say so when that cuts this month short.
-  const partial = from !== null && from > period.start.getTime();
-  const noneLoaded = from !== null && from >= period.end.getTime();
-  const since = from === null ? '' : new Date(from).toLocaleDateString('en-IN', UTC_DAY);
-  const showOutcomes = Boolean(sessions) && outcomes.total > 0;
-  const showStages = Boolean(jobs?.length);
+  const { jobs } = data;
+  const counts = job ? job.calls : data.total;
+  const outcomes = toOutcomes(counts);
+  const days = useMemo(() => toDays(job ? job.byDay : data.byDay, period), [job, data.byDay, period]);
+  const minutes = counts.minutes;
+  const showOutcomes = outcomes.total > 0;
+  const showStages = jobs.length > 0;
+  const stageRows = (job ? [job] : jobs).flatMap((j) => (j.stages ? [{ id: j.jobId, title: j.title, counts: j.stages }] : []));
 
-  if ((jobs?.length ?? 0) === 0 && (sessions?.length ?? 0) === 0) {
+  if (jobs.length === 0 && data.total.total === 0) {
     return (
       <EmptyState
         icon={<ChartColumn />}
         title="No calls yet"
         description={`Once HRVoice calls your ${contacts}, this page shows calls per day, how each call ended, where each ${labels.contact.one.toLowerCase()} stands and the minutes used.`}
         action={
-          jobs ? (
-            <Button asChild>
-              <Link href="/jobs?create=1">
-                <Plus aria-hidden strokeWidth={1.5} />
-                Create {labels.workItem.one.toLowerCase()}
-              </Link>
-            </Button>
-          ) : null
+          <Button asChild>
+            <Link href="/jobs?create=1">
+              <Plus aria-hidden strokeWidth={1.5} />
+              Create {labels.workItem.one.toLowerCase()}
+            </Link>
+          </Button>
         }
         className="rounded-card border border-border"
       />
@@ -328,34 +315,16 @@ function Report({
 
   return (
     <>
-      {partial && !noneLoaded ? (
-        <Alert kind="info" title={`Only the latest ${SESSION_LIST_LIMIT} calls are counted`}>
-          Calls before {since} aren’t loaded, so {month}’s numbers may be higher.
-        </Alert>
-      ) : null}
-
       <section aria-labelledby="analytics-calls" className={CARD}>
         <h2 id="analytics-calls" className="m-0 text-title font-semibold text-text">
           Calls in {month}
         </h2>
-        {!sessions ? (
-          <EmptyState
-            headingLevel={3}
-            icon={<Lock />}
-            title="Calls aren’t shared with you"
-            description="Ask a workspace admin to add you to the people who can see calls."
-            className="py-10"
-          />
-        ) : outcomes.total === 0 ? (
+        {outcomes.total === 0 ? (
           <EmptyState
             headingLevel={3}
             agent="idle"
-            title={noneLoaded ? `${month}’s calls aren’t loaded` : `No calls in ${month}`}
-            description={
-              noneLoaded
-                ? `Only the latest ${SESSION_LIST_LIMIT} calls load here, and they all came after ${month}.`
-                : 'Calls on your own jobs show up here by day, test calls included. The sample job isn’t counted.'
-            }
+            title={`No calls in ${month}`}
+            description="Calls HRVoice makes to your candidates show up here by day. Practice calls and the sample job aren’t counted, so this stays empty until real calls are made."
             className="py-10"
           />
         ) : (
@@ -366,10 +335,7 @@ function Report({
                 <span className="text-[3.5rem] font-semibold leading-none tracking-[-0.045em] text-text">
                   {outcomes.total}
                 </span>
-                <span className="text-section font-medium text-text-2">
-                  {outcomes.total === 1 ? 'call' : 'calls'}
-                  {partial ? <span className="text-label font-normal text-text-3"> at least</span> : null}
-                </span>
+                <span className="text-section font-medium text-text-2">{outcomes.total === 1 ? 'call' : 'calls'}</span>
               </p>
               <dl className="m-0 grid grid-cols-3 gap-x-6 sm:gap-x-10">
                 <Figure
@@ -378,19 +344,11 @@ function Report({
                   note={`${Math.round((outcomes.connected / outcomes.total) * 100)}% of calls`}
                 />
                 <Figure label="Didn’t connect" value={outcomes.notConnected} />
-                <Figure
-                  label="Minutes"
-                  value={minutes}
-                  note={
-                    <>
-                      Rounded up<span className="max-sm:hidden"> per call</span>
-                    </>
-                  }
-                />
+                <Figure label="Minutes" value={minutes} note="Time on calls" />
               </dl>
             </div>
             <div className="mt-8">
-              <DayChart days={days} loadedFrom={from} />
+              <DayChart days={days} loadedFrom={null} />
             </div>
           </>
         )}
@@ -401,23 +359,12 @@ function Report({
           {showOutcomes ? <Outcomes outcomes={outcomes} /> : null}
           {showStages ? (
             <section aria-labelledby="analytics-stages" className={cn(CARD, !showOutcomes && 'xl:col-span-2')}>
-              <CardTitle id="analytics-stages" title={`Where ${contacts} are now`}>
-                Each person’s current decision on each {labels.workItem.one.toLowerCase()}, whenever they were added.
-              </CardTitle>
-              {data.stages ? (
-                <StageBars
-                  rows={(job ? [job] : (jobs ?? [])).map((j) => ({
-                    id: j.id,
-                    title: j.title,
-                    counts: data.stages?.[j.id] ?? { all: 0, new: 0, screening: 0, reviewed: 0 },
-                  }))}
-                  stages={stages}
-                  emptyLabel={`No ${contacts} yet`}
-                />
+              <CardTitle id="analytics-stages" title={`Where ${contacts} are now`} />
+              {stageRows.length > 0 ? (
+                <StageBars rows={stageRows} stages={stages} emptyLabel={`No ${contacts} yet`} />
               ) : (
                 <p className="m-0 text-text-2">
-                  {labels.contact.many} aren’t shared with you. Ask a workspace admin to add you to the people who can
-                  see them.
+                  {labels.contact.many} aren’t shared with you. Ask an admin of your company to let you see them.
                 </p>
               )}
             </section>
@@ -425,19 +372,9 @@ function Report({
         </div>
       ) : null}
 
-      <SourceCountsBars jobId={job?.id} enabled={data.stages !== null} />
+      <SourceCountsBars jobId={job?.jobId} enabled={canReadPeople} />
 
-      {jobs && (jobs.length > 0 || (!job && usage.unassigned.screens > 0)) ? (
-        <ByJob
-          usage={usage}
-          jobs={job ? [job] : jobs}
-          stages={data.stages}
-          showTests={!job}
-          // Calls for a month the list never reached are unknown, not 0: leave their columns out.
-          showCalls={Boolean(sessions) && !noneLoaded}
-          month={month}
-        />
-      ) : null}
+      {jobs.length > 0 ? <ByJob jobs={job ? [job] : jobs} /> : null}
     </>
   );
 }
@@ -463,14 +400,10 @@ function CardTitle({ id, title, children }: { id: string; title: string; childre
   );
 }
 
-function Outcomes({ outcomes }: { outcomes: ReturnType<typeof callOutcomes> }) {
+function Outcomes({ outcomes }: { outcomes: CallOutcomes }) {
   return (
     <section aria-labelledby="analytics-outcomes" className={CARD}>
-      <CardTitle id="analytics-outcomes" title="How calls ended">
-        {outcomes.total === 1
-          ? 'Each bar is its share of the 1 call.'
-          : `Each bar is its share of all ${outcomes.total} calls.`}
-      </CardTitle>
+      <CardTitle id="analytics-outcomes" title="How calls ended" />
       <ShareBars
         label="How calls ended"
         total={outcomes.total}
@@ -538,7 +471,7 @@ interface JobRow {
   id: string;
   title: string;
   meta: string;
-  href?: string;
+  href: string;
   /** One value per column after the name; '' where a count doesn't apply. */
   cells: (number | '')[];
   /** The same counts as one line, for phones. */
@@ -547,64 +480,29 @@ interface JobRow {
 
 const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function ByJob({
-  usage,
-  jobs,
-  stages,
-  showTests,
-  showCalls,
-  month,
-}: {
-  usage: ReturnType<typeof buildWorkspaceUsage>;
-  jobs: Job[];
-  stages: Record<string, StageCounts> | null;
-  showTests: boolean;
-  showCalls: boolean;
-  month: string;
-}) {
+function ByJob({ jobs }: { jobs: ReportJob[] }) {
   const { labels } = useUseCase();
   const work = labels.workItem.one.toLowerCase();
   const contact = { one: labels.contact.one.toLowerCase(), many: labels.contact.many.toLowerCase() };
-  const heads = [
-    ...(stages ? [labels.contact.many] : []),
-    ...(showCalls ? ['Calls', 'Minutes', 'Didn’t connect'] : []),
-  ];
-  if (heads.length === 0) return null;
-
-  const callCells = (use: { screens: number; minutes: number; failed: number } | undefined) =>
-    showCalls ? [use?.screens ?? 0, use?.minutes ?? 0, use?.failed ?? 0] : [];
-  const callLine = (use: { screens: number; minutes: number; failed: number } | undefined) =>
-    showCalls
-      ? [
-          countOf(use?.screens ?? 0, 'call', 'calls'),
-          `${use?.minutes ?? 0} min`,
-          ...(use?.failed ? [`${use.failed} didn’t connect`] : []),
-        ]
-      : [];
+  const showPeople = jobs.every((j) => j.stages);
+  const heads = [...(showPeople ? [labels.contact.many] : []), 'Calls', 'Minutes', 'Didn’t connect'];
 
   const rows: JobRow[] = jobs.map((j) => {
-    const use = usage.jobs.find((row) => row.jobId === j.id);
-    const people = stages?.[j.id]?.all;
+    const people = j.stages?.all;
     return {
-      id: j.id,
+      id: j.jobId,
       title: j.title,
-      meta: JOB_STATUS_LABEL[j.status] ?? 'Unknown',
-      href: `/jobs/${toPublicId(j.id)}/people`,
-      cells: [...(stages ? [people ?? ('' as const)] : []), ...callCells(use)],
-      phone: [...(people === undefined ? [] : [countOf(people, contact.one, contact.many)]), ...callLine(use)].join(
-        ' · ',
-      ),
+      meta: JOB_STATUS_LABEL[j.status as keyof typeof JOB_STATUS_LABEL] ?? 'Unknown',
+      href: `/jobs/${toPublicId(j.jobId)}/people`,
+      cells: [...(showPeople ? [people ?? ('' as const)] : []), j.calls.total, j.calls.minutes, j.calls.notConnected],
+      phone: [
+        ...(people === undefined ? [] : [countOf(people, contact.one, contact.many)]),
+        countOf(j.calls.total, 'call', 'calls'),
+        `${j.calls.minutes} min`,
+        ...(j.calls.notConnected ? [`${j.calls.notConnected} didn’t connect`] : []),
+      ].join(' · '),
     };
   });
-  if (showTests && showCalls && usage.unassigned.screens > 0) {
-    rows.push({
-      id: 'tests',
-      title: 'Test calls in your browser',
-      meta: `Not on a ${work}`,
-      cells: [...(stages ? ['' as const] : []), ...callCells(usage.unassigned)],
-      phone: callLine(usage.unassigned).join(' · '),
-    });
-  }
 
   return (
     <section aria-labelledby="analytics-by-job">
@@ -612,14 +510,6 @@ function ByJob({
         <h2 id="analytics-by-job" className="m-0 text-section text-text">
           By {work}
         </h2>
-        <p className="mb-0 mt-1 text-text-2">
-          {[
-            showCalls ? `Calls, minutes and calls that didn’t connect in ${month}.` : null,
-            stages ? `${labels.contact.many}: everyone on the ${work} today.` : null,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
       </div>
       <ListRows
         aria-label={`By ${work}`}

@@ -1,0 +1,17 @@
+[
+  {
+    "name": "contactId",
+    "type": "text",
+    "label": "Contact ID"
+  },
+  {
+    "name": "optedOut",
+    "type": "boolean",
+    "label": "Opted out"
+  },
+  {
+    "name": "at",
+    "type": "date",
+    "label": "When"
+  }
+]

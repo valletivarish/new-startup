@@ -6,7 +6,7 @@ A custom connector: `apiDefinition.swagger.json` (Swagger 2.0 with `x-ms-*` exte
 |---|---|
 | `WhenCallEnds` (webhook trigger) | When a screening call ends: completed and/or failed |
 | `AddCandidate` | Add candidate (`consent` is required and can only be `true`) |
-| `StartCall` | Start screening call (placed 9:00–20:00 India time, otherwise held until 9:00) |
+| `StartCall` | Start screening call (placed in the company’s calling hours, otherwise held until they open) |
 | `RaiseTicket` | Raise support ticket |
 | `CreateJob` | Create job |
 | `FindCandidates`, `GetCall`, `GetResults` | Advanced actions |
@@ -30,7 +30,7 @@ Run `generate` and commit the result whenever the `/v1` schemas change.
 2. **General**: upload the icon (square PNG, under 1 MB), background colour `#1f2a44`. Scheme HTTPS, host `nexstopp.com`, base URL `/backend` (already filled in).
 3. **Security**: API Key; label "API key"; parameter name `Authorization`; location Header.
 4. **Definition**: nothing to change. **Create connector**.
-5. **Test**: New connection → type `Bearer hrv_test_…` (the word Bearer, a space, then a test key with scopes jobs, candidates, calls, results, webhooks, support). Run `ListJobs`, then build a flow with "When a screening call ends" and "Add candidate" to see the trigger fire on a free test call.
+5. **Test**: New connection → type `Bearer nx_test_…` (the word Bearer, a space, then a test key with scopes jobs, candidates, calls, results, webhooks, support). Run `ListJobs`, then build a flow with "When a screening call ends" and "Add candidate" to see the trigger fire on a free test call.
 
 Or from a terminal, with Microsoft's `paconn` CLI: `pip install paconn`, `paconn login`, then `paconn create --api-def apiDefinition.swagger.json --api-prop apiProperties.json --icon <icon.png>` (and `paconn update …` for later versions).
 

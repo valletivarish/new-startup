@@ -152,7 +152,8 @@ describe('no external AI or telephony provider SDK is installed', () => {
 describe('no Phase 5+ functionality exists', () => {
   // Phase 2 (agents, versions, sessions, events), Phase 3 (knowledge sources,
   // documents, chunks) and Phase 4 (tools, agent_tools, tool_executions) are
-  // deliverables and are deliberately absent from this list. Everything below
+  // deliverables and are deliberately absent from this list, as are web actions
+  // (platform release R4, schema/actions.ts). Everything below
   // still belongs to a later phase.
   const FORBIDDEN_TABLES = [
     'conversations',
@@ -161,7 +162,6 @@ describe('no Phase 5+ functionality exists', () => {
     'evaluations',
     'workflows',
     'workflow_runs',
-    'actions',
     'integrations',
     'usage_events',
     'cost_events',

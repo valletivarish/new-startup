@@ -16,4 +16,10 @@ describe('agentStateCopy', () => {
     );
     expect(agentStateCopy('mystery_state', HIRING_USE_CASE.labels).line).not.toContain('mystery');
   });
+
+  it('says "make it live", never "publish"', () => {
+    for (const status of ['draft', 'paused']) {
+      expect(agentStateCopy(status, HIRING_USE_CASE.labels).line.toLowerCase()).not.toContain('publish');
+    }
+  });
 });

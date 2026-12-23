@@ -11,7 +11,7 @@ import { callStateKey } from '../../lib/status-labels';
 
 // Call states while the call is still happening: the timer runs, End call shows.
 const IN_PROGRESS = new Set(['pending', 'dialing', 'ringing', 'calling', 'active', 'transferring']);
-// Reasons another call can't fix: the number, or the workspace's phone line, has to change first.
+// Reasons another call can't fix: the number, or the company's phone line, has to change first.
 const NO_RETRY = new Set(['invalid_number', 'line_not_connected']);
 
 export interface LiveCallCardProps {

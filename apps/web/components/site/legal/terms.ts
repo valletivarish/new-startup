@@ -36,7 +36,7 @@ export const TERMS: LegalDoc = {
             'Use HRVoice only to screen candidates for jobs you are hiring for. Not for sales, collections, surveys, marketing or anything else.',
             'Call only people who have agreed to be called. Before you add a candidate through the API, a connector or an upload, you must have their consent to an automated, recorded screening call from you. The careers-page form collects this consent for you. When you send consent through the API you are telling us it exists, and you must be able to show it.',
             'Tell candidates the call is automated and recorded before it happens, in the form or message where they agree.',
-            'Follow Indian telecom rules, including the Do-Not-Disturb (NCPR) registry and the Telecom Commercial Communications Customer Preference Regulations, and any other law that applies to calling people. HRVoice places calls only between 9 am and 8 pm Indian Standard Time, but checking whether a number may lawfully be called is your responsibility.',
+            'Follow Indian telecom rules, including the Do-Not-Disturb (NCPR) registry and the Telecom Commercial Communications Customer Preference Regulations, and any other law that applies to calling people. HRVoice places calls only in the calling hours you set (9 am to 8 pm Indian Standard Time unless you change them). Choosing hours that are lawful and reasonable for the people you call, and checking whether a number may lawfully be called, are your responsibility.',
             'Not add anyone under 18.',
             'Follow the law on personal data (see Data and privacy below) and on equal opportunity in hiring.',
           ],
@@ -62,9 +62,18 @@ export const TERMS: LegalDoc = {
       id: 'price',
       title: 'Price, billing and tax',
       blocks: [
-        'The price is ₹20 per completed call, plus 18% GST. A call is completed when the candidate answered, spoke with HRVoice, and the call lasted at least 20 seconds. Calls that don’t connect are free, and so are test calls you make in your browser. There is no fee per user, no monthly minimum and no lock-in.',
-        `We invoice each month, after the calls are made, for the completed calls in that month. ${founder('confirm billing cycle and payment terms: invoice month, due days, accepted payment methods, interest on late payment')}.`,
-        'Prices exclude taxes. If the law requires us to charge tax, we add it. If we change the price, we will tell you in advance, and the new price applies only to calls made after the change.',
+        // CA to confirm: GST treatment of prepaid memberships (one tax invoice for the full term at
+        // purchase, SAC code), the non-refundable wording, and settling billing errors in minutes.
+        'HRVoice is paid for in advance, with a membership of minutes. One minute is 60 seconds of a connected call. A call is connected when a person answers it and it lasts longer than 10 seconds; it is then charged by the second from the moment they answer. Calls nobody answers, busy lines, calls that reach voicemail and calls of 10 seconds or less use no minutes. Premium voices (Anika, Tara, Raju and Aakash) and Malayalam calls use 1.5× minutes, because they cost more to run.',
+        'There are three plans: Starter, 500 minutes every 30 days for ₹2,000; Growth, 2,000 minutes for ₹7,200; and Scale, 5,000 minutes for ₹17,500. You buy a plan for 1, 3, 6 or 12 months and pay for the whole term in one payment. A 6-month term is 5% off and a 12-month term 7% off. We issue an invoice for the full amount when you pay. There is no fee per user.',
+        'Your plan’s minutes are given every 30 days, from the day your membership starts. Minutes you don’t use in those 30 days expire and do not carry over. If you run out, you can buy extra minutes at ₹4 each, from ₹1,000; they expire with the current 30 days. We issue an invoice for each purchase of extra minutes.',
+        'Memberships do not renew by themselves. We email the workspace owner and administrators 7 days and 1 day before a membership ends, with a link to renew. You can move to a bigger plan during a term: it starts at your next 30 days, and you pay the difference for the rest of the term. You cannot move to a smaller plan during a term.',
+        'A 3-month term includes 10 days you can pause, a 6-month term 20 days and a 12-month term 45 days; a 1-month term has none. A pause starts at the end of the day you set it, India time, and you can end it early. Only full days count. While paused, no calls go out, calls you schedule wait until the pause ends, and incoming calls hear that the line isn’t taking calls. Minutes left in your current 30 days are kept, and your 30 days and your membership end move later by the days you paused. Your data, settings and number stay as they are.',
+        'Memberships are non-refundable. You can cancel any time; your membership keeps working until its end date, and it won’t renew. You can undo a cancellation until that date. If we bill you by mistake, or a confirmed fault on our side stops calls from working, we put it right by giving you minutes.',
+        'Minutes are a prepaid right to use HRVoice. They are not money, not a wallet or stored balance, cannot be exchanged for cash, and cannot be transferred to another account or person.',
+        'We may give free minutes, for example when you open an account or finish your first real call. Free minutes have no cash value, cannot be refunded or transferred, are used before paid minutes, and expire 30 days after we give them.',
+        'A hiring call ends after 8 minutes unless your workspace sets another limit. A call in progress is never cut off because your minutes run out: it finishes, and the minutes it used beyond what you had are taken from your next minutes. With no minutes left, new calls wait and go out once you have minutes again. We email you when about a fifth of your minutes is left and when they run out.',
+        'If we change the price, we will tell you at least 30 days in advance. A price change never affects a membership or minutes you have already paid for.',
       ],
     },
     {

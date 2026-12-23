@@ -25,9 +25,9 @@ export async function withIdempotency(
   const header = req.headers['idempotency-key'];
   const clientKey = Array.isArray(header) ? header[0] : header;
   if (!clientKey) return handler();
-  if (clientKey.length > 255) {
+  if (clientKey.length > 255 || clientKey.includes('\0')) {
     throw ApiError.validation([
-      { field: 'Idempotency-Key', message: 'Idempotency-Key must be at most 255 characters' },
+      { field: 'Idempotency-Key', message: 'Idempotency-Key must be at most 255 characters, without a null character' },
     ]);
   }
   // Scoped per caller, so two API keys of one company never replay each other's bodies.

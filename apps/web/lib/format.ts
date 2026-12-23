@@ -17,17 +17,23 @@ export function timeOf(value: string | null | undefined): number {
 }
 
 /** en-IN date and 24-hour time: "1 Oct, 14:05". Adds the year outside the current one. '' when missing. */
-export function formatWhen(iso: string | null | undefined, now: Date = new Date()): string {
+export const INDIA_TIME = 'Asia/Kolkata';
+
+/** `timeZone` fixes the clock (India's, where campaigns and Reports count days); without it the browser's own is used. */
+export function formatWhen(iso: string | null | undefined, now: Date = new Date(), timeZone?: string): string {
   const t = timeOf(iso);
   if (Number.isNaN(t)) return '';
   const d = new Date(t);
+  const year = (x: Date) => x.toLocaleDateString('en-IN', { year: 'numeric', timeZone });
   const date = d.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
-    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    timeZone,
+    ...(year(d) === year(now) ? {} : { year: 'numeric' }),
   });
-  const time = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  return `${date}, ${time}`;
+  // A fixed clock is named and written as campaigns write it ("7:48 am, India time"); the browser's own stays as it is.
+  if (timeZone) return `${date}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone })}${timeZone === INDIA_TIME ? ', India time' : ''}`;
+  return `${date}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
 }
 
 /** Call length as m:ss ("5:47"). '' when missing. */
@@ -42,8 +48,10 @@ export function formatPhone(phone: string | null | undefined): string {
   if (!phone?.trim()) return '';
   const { dial, national } = splitE164(phone);
   if (!national) return phone.trim();
-  // Ten digits read in two fives, as Indian mobiles are written; other lengths stay whole.
-  return `+${dial} ${national.length === 10 ? `${national.slice(0, 5)} ${national.slice(5)}` : national}`;
+  // Ten digits read in two fives as Indian mobiles are written, or 3-3-4 for +1; other lengths stay whole.
+  const text =
+    national.length !== 10 ? national : dial === '1' ? `${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}` : `${national.slice(0, 5)} ${national.slice(5)}`;
+  return `+${dial} ${text}`;
 }
 
 /** Phone with the middle hidden: "+91 98•••• 4410". '' when missing. */

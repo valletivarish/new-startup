@@ -68,8 +68,13 @@ export async function loadPromptKnowledge(
   sourceIds: readonly string[],
   maxChars: number,
   scope: KnowledgeIssue['scope'],
+  /** Rows read at most; a caller that only needs a few thousand characters need not read thousands of rows. */
+  rowLimit = CHUNK_ROW_LIMIT,
+  /** An assistant's documents go in its own order (I7), not by name. Job prompts keep theirs. */
+  inListOrder = false,
 ): Promise<{ content: string; issues: KnowledgeIssue[] }> {
   if (sourceIds.length === 0) return { content: '', issues: [] };
+  const first = (column: string) => (inListOrder ? sql`array_position(array[${inList(sourceIds)}], ${sql.raw(column)}), ` : sql``);
 
   const docs = await tx.execute<{ id: string; name: string; status: string; chunks: number }>(sql`
     select d.id, d.name, d.status, count(c.id)::int as chunks
@@ -83,7 +88,7 @@ export async function loadPromptKnowledge(
       and d.status <> 'deleted'
       ${scope === 'job' ? AUTO_JD_COPY : sql``}
     group by d.id, d.name, d.status
-    order by d.name
+    order by ${first('d.source_id')} d.name
   `);
   const chunkRows = await tx.execute<{ document_id: string; content: string; document_name: string }>(sql`
     select c.document_id, c.content, d.name as document_name
@@ -96,8 +101,8 @@ export async function loadPromptKnowledge(
       and d.indexed_version = c.document_version
       and c.source_id in (${inList(sourceIds)})
       ${scope === 'job' ? AUTO_JD_COPY : sql``}
-    order by d.name, c.chunk_index
-    limit ${CHUNK_ROW_LIMIT}
+    order by ${first('c.source_id')} d.name, c.chunk_index
+    limit ${rowLimit}
   `);
 
   const parts: string[] = [];
@@ -143,5 +148,7 @@ export async function jobKnowledgeIssues(
     description.length > JD_PROMPT_MAX
       ? [{ document: 'the job description', reason: 'too_long', scope: 'job' }]
       : [];
-  return [...jd, ...job.issues, ...comp.issues];
+  // Documents past the prompt budget are searched during the call (I6), not left out: only the ones still being read, or failed, are worth a warning.
+  const kept = (i: KnowledgeIssue) => i.reason !== 'too_long';
+  return [...jd, ...job.issues.filter(kept), ...comp.issues.filter(kept)];
 }

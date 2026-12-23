@@ -1,7 +1,9 @@
 /**
  * The voices HRVoice offers (docs/voice-selection.md, widened 14 Dec 2026): eight voices, all available
  * in every Indian language we call in, plus four Indian-accent voices from a second voice engine
- * (14 Dec 2026; which engine speaks each voice lives in the provider adapter). Kore (female) is the default.
+ * (14 Dec 2026; which engine speaks each voice lives in the provider adapter). Anika is the default
+ * since 23 Dec 2026: the most natural in our test calls. She is a premium voice (1.5 minutes a minute), so jobs
+ * made before that keep the voice they had (migration 0059).
  * The web app keeps the same list in apps/web/lib/voices.ts; the database checks it (migration 0046).
  */
 export const VOICES = {
@@ -21,7 +23,7 @@ export const VOICES = {
 
 export const VOICE_PERSONAS = Object.keys(VOICES) as [keyof typeof VOICES, ...(keyof typeof VOICES)[]];
 export type VoicePersona = keyof typeof VOICES;
-export const DEFAULT_VOICE: VoicePersona = 'kore';
+export const DEFAULT_VOICE: VoicePersona = 'anika';
 
 /** How the call sounds: the voice's delivery and the script's tone. Null on a job = warm. */
 export const VOICE_STYLES = ['warm', 'professional', 'upbeat'] as const;

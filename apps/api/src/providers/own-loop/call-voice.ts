@@ -27,6 +27,13 @@ export function callVoice(language: string, persona: string): CallVoice {
   };
 }
 
+/** The same persona in our own voice: what speaks when the premium voice cannot. */
+export function plainVoice(language: string, persona: string): CallVoice {
+  const sttProvider = sttProviderFor(language);
+  const engine = 'own_loop_google_voice' as const;
+  return { engine, voiceId: googleVoiceId(language, persona), sttProvider, premium: isPremiumCall(engine, sttProvider) };
+}
+
 /** Where a browser joins a call by voice. */
 export const browserStreamUrl = (env: Env): string =>
   `${(env.VOICE_PUBLIC_URL || env.VOICE_SERVICE_URL).replace(/\/$/, '').replace(/^http/, 'ws')}/voice/exotel`;

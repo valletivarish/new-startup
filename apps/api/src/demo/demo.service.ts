@@ -23,12 +23,11 @@ import { ApiError } from '../errors.js';
 import { evaluateFit, type CallFit } from '../hiring/requirements.js';
 import { extractScreeningResult } from '../hiring/screening-extract.js';
 import { voiceSpeaker } from '../hiring/voice.js';
-import { googleVoiceId } from '../providers/elevenlabs/voice-session.service.js';
 import { DEFAULT_CALLING_WINDOW, IST_DAY_START } from '../integrations/calling-hours.js';
 import { llmConfig } from '../llm/registry.js';
 import { buildVoiceProvisionConfig } from '../providers/elevenlabs/provision-config.js';
 import { PREMIUM_VOICE_ENGINE, premiumVoiceCredit } from '../providers/elevenlabs/voice-credit.js';
-import { browserStreamUrl, callVoice } from '../providers/own-loop/call-voice.js';
+import { browserStreamUrl, callVoice, plainVoice, type CallVoice } from '../providers/own-loop/call-voice.js';
 import type { CallPlan, CallResult } from '../providers/own-loop/own-loop.service.js';
 import type { ToolSchema } from '../receptionist/tools.js';
 import { DEMO_COMPANY, makeUpJob, type DemoJob } from './demo-job.js';
@@ -130,6 +129,8 @@ const BUSY = 'All the demo lines are in use. Try again in two minutes.';
 
 interface Entry {
   plan: CallPlan & { mainVoiceOnly: true };
+  /** What spoke, for the cost. */
+  engine: CallVoice['engine'];
   startedAt: number;
   joined?: boolean;
   job: DemoJob | null;
@@ -224,9 +225,7 @@ export function createDemoService(deps: {
     });
   }
 
-  function planOf(id: string, premium: boolean): Entry['plan'] {
-    const { sttProvider, ...main } = callVoice('en', VOICE);
-    const { engine, voiceId } = premium ? main : { engine: 'own_loop_google_voice' as const, voiceId: googleVoiceId('en', VOICE) };
+  function planOf(id: string, { engine, voiceId, sttProvider }: CallVoice): Entry['plan'] {
     const script = buildVoiceProvisionConfig({
       agentPurpose: 'Screen candidates against the job description and requirements.',
       agentType: 'hiring',
@@ -274,7 +273,8 @@ export function createDemoService(deps: {
       const id = randomUUID();
       const callId = `${DEMO_PREFIX}${id}`;
       await claim(id, ip);
-      calls.set(callId, { plan: planOf(id, await voiceReady()), startedAt: now(), job: null, jobsMade: 0, result: { state: 'talking', job: null } });
+      const voice = (await voiceReady()) ? callVoice('en', VOICE) : plainVoice('en', VOICE);
+      calls.set(callId, { plan: planOf(id, voice), engine: voice.engine, startedAt: now(), job: null, jobsMade: 0, result: { state: 'talking', job: null } });
       setTimeout(() => calls.delete(callId), KEEP_MS).unref();
       return { id: callId, streamUrl: browserStreamUrl(env) };
     },
@@ -330,7 +330,7 @@ export function createDemoService(deps: {
     async saveCallResult(callId, result) {
       const entry = entryOf(callId);
       if (entry.result.state !== 'talking') return; // the voice service sends a result again when our answer was slow
-      if (entry.plan.engine === PREMIUM_VOICE_ENGINE) voiceFailures = result.failedSuppliers?.includes('speaking') ? voiceFailures + 1 : 0;
+      if (entry.engine === PREMIUM_VOICE_ENGINE) voiceFailures = result.failedSuppliers?.includes('speaking') ? voiceFailures + 1 : 0;
       if (voiceFailures > 0) credit.until = 0; // the credit may be what ran out: looked at again before the next call
       if (voiceFailures >= 2) voiceDownUntil = now() + 15 * 60_000;
       const turns = result.transcript.filter((t) => t.message.trim());
@@ -339,7 +339,7 @@ export function createDemoService(deps: {
       // A cost that cannot be saved leaves the estimate standing; the visitor's result does not wait for it.
       await db(async (tx) => {
         const price = priceCall(
-          { engine: plan.engine === PREMIUM_VOICE_ENGINE ? PREMIUM_VOICE_ENGINE : 'own_loop_google_voice', callSeconds: result.durationSeconds, telephonyBilledInr: 0, sttProvider: plan.sttProvider, ...result.usage },
+          { engine: entry.engine, callSeconds: result.durationSeconds, telephonyBilledInr: 0, sttProvider: plan.sttProvider, ...result.usage },
           await loadRates(tx),
         );
         await tx.execute(sql`update demo_calls set seconds = ${Math.round(result.durationSeconds)}, cost_inr = ${price.total} where id = ${idOf(callId)}`);
